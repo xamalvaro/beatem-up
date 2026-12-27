@@ -12,6 +12,9 @@ const SPAWN_MARGIN := 20.0
 const SPAWN_GAP := 26.0
 ## Zombies per group. The last size repeats.
 const GROUPS: Array[int] = [1, 2, 3, 4]
+const AXE_X := 370.0
+## A new axe appears this long after the last one was thrown.
+const NEW_AXE_TICKS := 300
 const NEXT_GROUP_TICKS := 70
 const RESTART_TICKS := 130
 
@@ -23,6 +26,7 @@ var _struggle: StrugglePrompt
 var _shake := 0.0
 var _group := 0
 var _wait := 0
+var _axe_wait := 0
 
 
 func _ready() -> void:
@@ -46,6 +50,7 @@ func _physics_process(_delta: float) -> void:
 	if Input.is_action_just_pressed("toggle_help"):
 		_hud.toggle_help()
 	_run_groups()
+	_bring_new_axe()
 
 
 func _start_fight() -> void:
@@ -70,6 +75,8 @@ func _start_fight() -> void:
 	_camera.position.x = _camera_target()
 	_group = 0
 	_wait = 0
+	_axe_wait = 0
+	arena.add_axe(AXE_X)
 
 
 func _run_groups() -> void:
@@ -84,6 +91,15 @@ func _run_groups() -> void:
 			_wait = 0
 			_send_group(GROUPS[mini(_group, GROUPS.size() - 1)])
 			_group += 1
+
+
+func _bring_new_axe() -> void:
+	if arena.hero.has_axe or not arena.axes.is_empty() or not arena.thrown_axes.is_empty():
+		_axe_wait = 0
+		return
+	_axe_wait += 1
+	if _axe_wait >= NEW_AXE_TICKS:
+		arena.add_axe(AXE_X)
 
 
 ## New zombies walk in from both sides, just out of view. At either end of the

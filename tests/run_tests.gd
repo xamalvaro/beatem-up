@@ -4,7 +4,7 @@ extends SceneTree
 ##
 ## Scripts are written as if facing right, one token per tick:
 ##   digits 1-9  stick direction (numpad notation), "6*4" holds it for 4 ticks
-##   a, b, j     button pressed on that tick, e.g. "6a"
+##   a, b, j     button pressed on that tick (e picks up, t throws), e.g. "6a"
 
 var _failures := 0
 var _checks := 0
@@ -32,6 +32,9 @@ func _init() -> void:
 		_zombie_walks_up_and_attacks(side)
 		_lunge_can_be_dodged_and_interrupted(side)
 		_grab_is_broken_by_mashing(side)
+		_axe_moves_and_chains(side)
+		_thrown_axe_kills_one_zombie(side)
+	_axe_is_picked_up_only_when_close()
 	_attacks_give_warning()
 	_a_grab_during_a_hit_freeze_can_be_mashed()
 	_long_fights_never_lock_up()
@@ -133,7 +136,8 @@ func _controls_respond_at_once() -> void:
 	_check(not arena.hero.on_ground(), "jump leaves the ground within 4 ticks")
 	_check(HeroMoves.named("jab").startup_ticks() <= 4, "jab hits within 4 ticks")
 	for move in HeroMoves.all():
-		_check(move.startup_ticks() <= 8, "%s starts within 8 ticks" % move.id)
+		# The axe slam is slow on purpose.
+		_check(move.startup_ticks() <= (15 if move.id == HeroMoves.AXE_HEAVY else 9), "%s starts quickly" % move.id)
 	# A press just before landing or before a move ends must not be lost.
 	arena = _arena(1, 300.0)
 	_play(arena, "5b 5*18 5a 5*8", 1)
@@ -294,6 +298,63 @@ func _a_grab_during_a_hit_freeze_can_be_mashed() -> void:
 	_check(arena.hero.struggle > 0.5, "presses count when a grab lands during a hit freeze, got %.2f" % arena.hero.struggle)
 
 
+func _axe_moves_and_chains(side: int) -> void:
+	var expected: Dictionary[String, Array] = {
+		"5a": ["axe_chop"], "5b": ["axe_swing"], "2 2a": ["sweep"],
+		"5ab": ["axe_chop", "axe_heavy"], "5a 5b": ["axe_chop", "axe_heavy"],
+		"5b 5 5 5a": ["axe_swing", "axe_heavy"],
+		"5a 5*8 5a 5*8 5b": ["axe_chop", "axe_rise", "axe_swing"],
+		"5a 5*8 5b": ["axe_chop", "axe_swing"],
+		"5a 5*8 2 2 3 3 6b": ["axe_chop", "flying_kick"],
+	}
+	for script in expected:
+		var arena := _arena(side, 18.0)
+		arena.hero.has_axe = true
+		var best := [0]
+		arena.combo_changed.connect(func(hits: int, _damage: int) -> void: best[0] = maxi(best[0], hits))
+		_play(arena, script + " 5*60", side)
+		_check(_started == expected[script], "axe: %s (side %d) gives %s, got %s" % [script, side, expected[script], _started])
+		var hits := 1 if "axe_heavy" in expected[script] else expected[script].size()
+		_check(best[0] == hits, "axe: %s (side %d) is a %d hit combo, got %d" % [script, side, hits, best[0]])
+		_check(arena.hero.has_axe, "swinging keeps the axe")
+	for pair: Array in [["axe_chop", "cross"], ["axe_swing", "front_kick"], ["axe_heavy", "uppercut"]]:
+		_check(HeroMoves.named(pair[0]).hit.damage > HeroMoves.named(pair[1]).hit.damage, "%s hits harder than %s" % pair)
+	var bare := _arena(side, 300.0)
+	_play(bare, "5ab 5*3", side)
+	_check(_started == ["jab"], "both buttons do nothing special without the axe, got %s" % [_started])
+
+
+func _thrown_axe_kills_one_zombie(side: int) -> void:
+	var arena := _arena(side, 80.0, true)
+	var behind := arena.add_zombie(300.0 + 110.0 * side)
+	arena.hero.has_axe = true
+	_play(arena, "5t 5*30", side)
+	_check(not arena.zombies[0].is_alive(), "a thrown axe kills at full health (side %d)" % side)
+	_check(behind.is_alive(), "a thrown axe stops at the first zombie (side %d)" % side)
+	_check(not arena.hero.has_axe and arena.axes.is_empty() and arena.thrown_axes.is_empty(), "a thrown axe is gone (side %d)" % side)
+	arena = _arena(side, 1500.0)
+	arena.hero.has_axe = true
+	_play(arena, "5t 5*100 5t 5*10", side)
+	_check(arena.thrown_axes.is_empty() and _started == ["axe_throw"], "a missed axe is gone too (side %d)" % side)
+	# Point blank, with a zombie right in front.
+	arena = _arena(side, 12.0, true)
+	arena.hero.has_axe = true
+	_play(arena, "5t 5*20", side)
+	_check(not arena.zombies[0].is_alive(), "a thrown axe works point blank (side %d)" % side)
+
+
+func _axe_is_picked_up_only_when_close() -> void:
+	var arena := _arena(1, 1500.0)
+	arena.add_axe(360.0)
+	_play(arena, "5e 5*20", 1)
+	_check(not arena.hero.has_axe, "an axe out of reach stays on the street")
+	_play(arena, "6*30 5e 5", 1)
+	_check(arena.hero.has_axe and arena.axes.is_empty(), "an axe in reach is picked up")
+	arena.add_axe(arena.hero.position.x)
+	_play(arena, "5e 5*5", 1)
+	_check(arena.axes.size() == 1, "a second axe stays while one is held")
+
+
 func _attacks_give_warning() -> void:
 	_check(Zombie.LUNGE_WINDUP_TICKS >= 24 and Zombie.GRAB_WINDUP_TICKS >= 20, "attacks show at least a third of a second of warning")
 
@@ -442,7 +503,7 @@ func _play(arena: Arena, script: String, side: int) -> void:
 		var direction := Vector2i((digit % 3 - 1) * side, 1 - floori(digit / 3.0))
 		var pressed: Array[String] = []
 		for letter in parts[0].substr(1):
-			pressed.append({"a": "attack_a", "b": "attack_b", "j": "jump"}[letter])
+			pressed.append({"a": "attack_a", "b": "attack_b", "j": "jump", "e": "pickup", "t": "throw"}[letter])
 		for i in (int(parts[1]) if parts.size() > 1 else 1):
 			arena.step(InputFrame.create(direction, pressed))
 

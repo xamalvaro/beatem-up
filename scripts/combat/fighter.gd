@@ -12,6 +12,8 @@ var half_width := 6.0
 var height := 28.0
 var _flash := 0
 var _cel: Cel
+var _held: Cel
+var _held_offset := Vector2.ZERO
 var _jitter := 0.0
 
 
@@ -52,8 +54,11 @@ func flash() -> void:
 	_flash = 4
 
 
-func show_cel(cel: Cel) -> void:
+## `held` is an extra drawing on top, moved by `held_offset`.
+func show_cel(cel: Cel, held: Cel = null, held_offset := Vector2.ZERO) -> void:
 	_cel = cel
+	_held = held if held else cel.overlay
+	_held_offset = held_offset
 	queue_redraw()
 
 
@@ -64,6 +69,14 @@ func _draw() -> void:
 	draw_rect(feet_shadow, Color(0, 0, 0, 0.35))
 	var flipped := (facing < 0) != _cel.mirrored
 	draw_set_transform(Vector2(_jitter, 0), 0.0, Vector2(-1 if flipped else 1, 1))
-	var source := Rect2(_cel.column * Cel.SIZE, _cel.row * Cel.SIZE, Cel.SIZE, Cel.SIZE)
+	_draw_cel(_cel, Vector2.ZERO)
+	if _held:
+		_draw_cel(_held, _held_offset)
+
+
+## Every sheet has the fighter's middle 16 pixels in and the feet at the bottom.
+func _draw_cel(cel: Cel, offset: Vector2) -> void:
+	var size := Vector2(cel.size, cel.size)
+	var source := Rect2(Vector2(cel.column, cel.row) * cel.size, size)
 	var tint := Color(8, 8, 8) if _flash > 0 else Color.WHITE
-	draw_texture_rect_region(_cel.sheet, Rect2(-16, -32, 32, 32), source, tint)
+	draw_texture_rect_region(cel.sheet, Rect2(Vector2(-16, -cel.size) + offset, size), source, tint)

@@ -10,6 +10,7 @@ S S S / S S D / S S Down+S  chains
 Down, Down-Fwd, Fwd + S  shove    + D  flying kick
 Down, Down-Back, Back + D  spinning sweep
 Fwd, Down, Down-Fwd + S  uppercut, then Space, S
+E pick up axe   T throw it   S+D together: axe slam
 Grabbed? Mash any button to break free
 Gamepad: X punch  Y kick  A jump      Tab hides this"""
 

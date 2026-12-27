@@ -17,6 +17,8 @@ const CANCEL_BUFFER := 28
 const CHAIN_GRACE := 12
 ## A normal can turn into a special this early, for a button pressed too soon.
 const UPGRADE_TICKS := 5
+## Two buttons this close together count as pressed at once.
+const TOGETHER_TICKS := 3
 
 const MAX_HEALTH := 100
 const HURT_TICKS := 20
@@ -29,10 +31,15 @@ const STRUGGLE_DRAIN := 0.0025
 
 signal move_started(move: Move)
 signal health_changed(health: int)
+signal axe_thrown
+signal axe_picked_up
 
 var state := State.FREE
 var health := MAX_HEALTH
 var safe_ticks := 0
+var has_axe := false
+## Set by the Arena while an axe lies close enough to grab.
+var axe_in_reach := false
 ## 0 to 1. At 1 the hero breaks free of a grab.
 var struggle := 0.0
 var move: Move
@@ -129,7 +136,7 @@ func lose_health(amount: int) -> void:
 
 
 func is_hitting() -> bool:
-	return state == State.ATTACK and hitstop == 0 and move.is_active_at(move_tick)
+	return state == State.ATTACK and hitstop == 0 and move.hit != null and move.is_active_at(move_tick)
 
 
 func hit_box() -> Rect2:
@@ -172,7 +179,7 @@ func _tick_pre_jump(frame: InputFrame) -> void:
 
 func _tick_air(frame: InputFrame) -> void:
 	for press in history.waiting_presses(BUFFER):
-		if press.button != "jump":
+		if press.button.begins_with("attack_"):
 			history.consume(press)
 			_start(HeroMoves.named("drop_kick"), _aim(frame))
 			return
@@ -200,6 +207,9 @@ func _tick_attack(frame: InputFrame) -> void:
 	move_tick += 1
 	if move_tick == move.startup_ticks():
 		velocity = Vector2(move.leap.x * facing, move.leap.y)
+		if move.throws_axe:
+			has_axe = false
+			axe_thrown.emit()
 	var landed := move_body(0.25)
 	if move.is_air:
 		if landed:
@@ -230,6 +240,17 @@ func _act_on(press: InputHistory.Press, frame: InputFrame, from: Move) -> bool:
 		facing = _aim(frame)
 		_enter(State.PRE_JUMP)
 		return true
+	if press.button == "pickup":
+		if cancelling or not axe_in_reach or has_axe:
+			return false
+		has_axe = true
+		axe_picked_up.emit()
+		return true
+	if press.button == "throw":
+		if cancelling or not has_axe:
+			return false
+		_start(HeroMoves.named(HeroMoves.AXE_THROW), _aim(frame))
+		return true
 	if not (cancelling and move.is_special) and _start_special(press):
 		return true
 	var command := press.button.trim_prefix("attack_")
@@ -239,7 +260,7 @@ func _act_on(press: InputHistory.Press, frame: InputFrame, from: Move) -> bool:
 	if from and from.chains.has(command):
 		next = from.chains[command]
 	elif not cancelling:
-		next = HeroMoves.NORMALS[command]
+		next = (HeroMoves.AXE_NORMALS if has_axe else HeroMoves.NORMALS)[command]
 	if next == "":
 		return false
 	_last_press = press
@@ -255,7 +276,22 @@ func _aim(frame: InputFrame) -> int:
 func _upgrade_to_special() -> bool:
 	if move.is_special or move.is_air or _contact or move_tick > UPGRADE_TICKS or _last_press == null:
 		return false
-	return _start_special(_last_press)
+	return _start_special(_last_press) or _start_axe_heavy()
+
+
+## Both attack buttons rarely land on the same tick, so the first one starts a
+## normal swing and the second turns it into the heavy one.
+func _start_axe_heavy() -> bool:
+	if not has_axe or history.held_down_at(_last_press.tick):
+		return false
+	var other := "attack_b" if _last_press.button == "attack_a" else "attack_a"
+	var partner := history.pressed_together(_last_press, other, TOGETHER_TICKS)
+	if partner == null:
+		return false
+	history.consume(partner)
+	_last_press = null
+	_start(HeroMoves.named(HeroMoves.AXE_HEAVY), facing)
+	return true
 
 
 func _start_special(press: InputHistory.Press) -> bool:
@@ -280,7 +316,7 @@ func _start(new_move: Move, new_facing: int) -> void:
 	facing = new_facing
 	_contact = false
 	_hit_targets.clear()
-	if new_move.is_special:
+	if new_move.is_special or new_move.throws_axe:
 		_last_press = null
 	if not new_move.is_air:
 		velocity = Vector2.ZERO
@@ -298,17 +334,17 @@ func _show() -> void:
 	match state:
 		State.FREE:
 			if history.held_down_at(history.now):
-				show_cel(Cel.at(HeroMoves.crouch, _state_tick))
+				_show_with_axe(Cel.at(HeroMoves.crouch, _state_tick), Vector2(0, 5))
 			elif velocity.x != 0.0:
-				show_cel(Cel.at(HeroMoves.run, _state_tick, true))
+				_show_with_axe(Cel.at(HeroMoves.run, _state_tick, true))
 			else:
-				show_cel(Cel.at(HeroMoves.idle, _state_tick, true))
+				_show_with_axe(Cel.at(HeroMoves.idle, _state_tick, true))
 		State.PRE_JUMP:
-			show_cel(Cel.at(HeroMoves.pre_jump, 0))
+			_show_with_axe(Cel.at(HeroMoves.pre_jump, 0), Vector2(0, 3))
 		State.AIR:
-			show_cel(Cel.at(HeroMoves.rise if velocity.y < 0 else HeroMoves.fall, _state_tick))
+			_show_with_axe(Cel.at(HeroMoves.rise if velocity.y < 0 else HeroMoves.fall, _state_tick))
 		State.LAND:
-			show_cel(Cel.at(HeroMoves.land, 0))
+			_show_with_axe(Cel.at(HeroMoves.land, 0), Vector2(0, 3))
 		State.ATTACK:
 			show_cel(move.cel_at(move_tick))
 		State.HURT:
@@ -317,3 +353,7 @@ func _show() -> void:
 			show_cel(Cel.at(HeroMoves.struggle, _state_tick, true))
 		State.KNOCKED_OUT:
 			show_cel(Cel.at(HeroMoves.knocked_out, _state_tick))
+
+
+func _show_with_axe(cel: Cel, offset := Vector2.ZERO) -> void:
+	show_cel(cel, HeroMoves.carried_axe if has_axe else null, offset)

@@ -1,6 +1,6 @@
 class_name Cel
 extends RefCounted
-## One drawing from a 32x32 sprite sheet, shown for a number of ticks.
+## One drawing from a sprite sheet, shown for a number of ticks.
 
 const SIZE := 32
 
@@ -9,6 +9,10 @@ var row: int
 var column: int
 var ticks: int
 var mirrored: bool
+## Width and height of the drawing on its sheet.
+var size := SIZE
+## A second drawing on top, such as the axe in the hero's hands.
+var overlay: Cel
 
 
 func _init(p_sheet: Texture2D, p_row: int, p_column: int, p_ticks := 1, p_mirrored := false) -> void:

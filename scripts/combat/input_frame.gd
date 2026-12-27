@@ -2,7 +2,7 @@ class_name InputFrame
 extends RefCounted
 ## What the player is holding and what they just pressed during one tick.
 
-const BUTTONS: Array[String] = ["attack_a", "attack_b", "jump"]
+const BUTTONS: Array[String] = ["attack_a", "attack_b", "jump", "pickup", "throw"]
 
 ## x: -1 left, 1 right. y: -1 up, 1 down.
 var direction := Vector2i.ZERO

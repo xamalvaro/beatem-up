@@ -61,6 +61,14 @@ func consume(press: Press) -> void:
 		pass
 
 
+## The waiting press of `button` made within `gap` ticks of `press`, or null.
+func pressed_together(press: Press, button: String, gap: int) -> Press:
+	for other in _queue:
+		if other.button == button and absi(other.tick - press.tick) <= gap:
+			return other
+	return null
+
+
 func forget_presses() -> void:
 	_queue.clear()
 

@@ -23,6 +23,8 @@ const CROWD_PUSH := 0.4
 
 var hero := Hero.new()
 var zombies: Array[Zombie] = []
+var axes: Array[AxePickup] = []
+var thrown_axes: Array[ThrownAxe] = []
 var combo_hits := 0
 var combo_damage := 0
 var left_wall := 12.0
@@ -32,6 +34,8 @@ var right_wall := 600.0
 func _init() -> void:
 	add_child(hero)
 	hero.z_index = 1
+	hero.axe_thrown.connect(_on_axe_thrown)
+	hero.axe_picked_up.connect(_on_axe_picked_up)
 
 
 func add_zombie(x: float) -> Zombie:
@@ -45,13 +49,25 @@ func add_zombie(x: float) -> Zombie:
 	return zombie
 
 
+func add_axe(x: float) -> AxePickup:
+	var axe := AxePickup.new()
+	axe.position.x = x
+	axes.append(axe)
+	add_child(axe)
+	return axe
+
+
 func step(frame: InputFrame) -> void:
+	for axe in axes:
+		axe.tick(hero)
+	hero.axe_in_reach = axes.any(func(axe: AxePickup) -> bool: return axe.in_reach)
 	hero.tick(frame)
 	_tick_zombies()
 	_spread_out_crowd()
 	_push_bodies_apart()
 	_land_hero_hits()
 	_land_bowling_hits()
+	_fly_axes()
 	_land_zombie_strikes()
 	_clear_the_dead()
 	if combo_hits > 0 and not zombies.any(func(zombie: Zombie) -> bool: return zombie.is_reeling()):
@@ -73,6 +89,37 @@ func _tick_zombies() -> void:
 		var place := queue.find(zombie)
 		zombie.tick(hero, may_attack, place >= 0 and place < MAX_ATTACKERS)
 		attackers += int(zombie.is_attacking()) - int(was_attacking)
+
+
+func _fly_axes() -> void:
+	for i in range(thrown_axes.size() - 1, -1, -1):
+		var axe := thrown_axes[i]
+		axe.tick()
+		var target: Zombie = null
+		for zombie in zombies:
+			if zombie.can_be_hit() and axe.hit_box().intersects(zombie.body_box()):
+				if target == null or _distance(zombie) < _distance(target):
+					target = zombie
+		if target:
+			_apply(HeroMoves.thrown_axe_hit, target, axe.direction, true)
+			axe.done = true
+		if axe.done:
+			thrown_axes.remove_at(i)
+			axe.queue_free()
+
+
+func _on_axe_thrown() -> void:
+	var axe := ThrownAxe.new(hero.position, hero.facing)
+	thrown_axes.append(axe)
+	add_child(axe)
+
+
+func _on_axe_picked_up() -> void:
+	for axe in axes:
+		if axe.in_reach:
+			axes.erase(axe)
+			axe.queue_free()
+			return
 
 
 func _land_zombie_strikes() -> void:
@@ -137,8 +184,10 @@ func _land_bowling_hits() -> void:
 				_apply(HeroMoves.bowl_hit, other, 1 if ball.velocity.x > 0 else -1)
 
 
-func _apply(hit: Hit, zombie: Zombie, away: int) -> void:
+func _apply(hit: Hit, zombie: Zombie, away: int, full_damage := false) -> void:
 	var scale_by := clampf(1.0 - DAMAGE_FALLOFF * (combo_hits - 1), MIN_DAMAGE_SCALE, 1.0)
+	if full_damage:
+		scale_by = 1.0
 	var damage := maxi(roundi(hit.damage * scale_by), 1)
 	zombie.take_hit(hit, damage, away)
 	combo_hits += 1
