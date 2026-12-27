@@ -11,6 +11,8 @@ const SPECIALS: Array[Dictionary] = [
 	{"motion": "236", "button": "attack_a", "move": "shove"},
 	{"motion": "236", "button": "attack_b", "move": "flying_kick"},
 	{"motion": "214", "button": "attack_b", "move": "spin_sweep"},
+	# A quarter circle toward the other side turns the hero around.
+	{"motion": "236", "button": "attack_a", "move": "shove", "either_way": true},
 ]
 const NORMALS: Dictionary[String, String] = {
 	"a": "jab", "b": "front_kick", "down_a": "sweep", "down_b": "low_kick",
@@ -25,6 +27,9 @@ static var pre_jump: Array[Cel] = [_body(2, 4)]
 static var rise: Array[Cel] = [_body(2, 5, 6), _body(2, 6)]
 static var fall: Array[Cel] = [_body(2, 6)]
 static var land: Array[Cel] = [_body(2, 4)]
+
+## What a shoved zombie does to the ones it slides into.
+static var bowl_hit := _bowl_hit()
 
 static var _moves: Dictionary[String, Move] = _build()
 
@@ -84,6 +89,7 @@ static func _build() -> Dictionary[String, Move]:
 	drop_kick.startup = [_body(2, 7, 2), _body(2, 8, 2)]
 	drop_kick.active = [_body(2, 9, 2), _body(2, 10, 40)]
 	drop_kick.leap = Vector2(2.4, 1.2)
+	drop_kick.rebound = Vector2(0.6, -2.6)
 	drop_kick.hit = _hit(Rect2(-4, -26, 24, 26), 14, 9, 26, 1.8)
 	drop_kick.hit.shake = 2.0
 
@@ -143,6 +149,12 @@ static func _hit(box: Rect2, damage: int, hitstop: int, stun: int, push: float) 
 	hit.hitstop = hitstop
 	hit.stun = stun
 	hit.push = push
+	return hit
+
+
+static func _bowl_hit() -> Hit:
+	var hit := _hit(Rect2(), 6, 4, 0, 0.0)
+	hit.launch = Vector2(1.6, -2.6)
 	return hit
 
 

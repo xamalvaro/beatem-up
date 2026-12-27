@@ -16,6 +16,8 @@ var jump_cancel := false
 ## Speed given to the hero when the move becomes active.
 var leap := Vector2.ZERO
 var is_air := false
+## Speed the hero bounces off with when an air move hits, x pointing backward.
+var rebound := Vector2.ZERO
 
 
 func startup_ticks() -> int:

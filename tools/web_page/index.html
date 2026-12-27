@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Firefighter combat test</title>
+<meta name="claude:search" content="A playable browser build of a 2D pixel art beat 'em up. A firefighter practices punches, kicks, chains and quarter circle specials on zombies on a night street. Played with a keyboard or gamepad on a computer.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#05050d;color:#e8e9f5;font:16px/1.5 system-ui,sans-serif;overflow:hidden}
+canvas{display:block;outline:none}
+#cover{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:16px;padding:24px;text-align:center;background:#05050d}
+#cover[hidden]{display:none}
+h1{margin:0;font-size:32px;line-height:1.1}
+p{margin:0;max-width:44ch}
+progress{width:min(320px,80vw);height:12px;accent-color:#d63030}
+button{font:inherit;font-weight:600;min-height:48px;padding:0 28px;border:0;border-radius:6px;background:#d63030;color:#fff;cursor:pointer}
+button:focus-visible{outline:3px solid #ffd65a;outline-offset:3px}
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0"></canvas>
+<div id="cover">
+<h1>Firefighter combat test</h1>
+<p id="status">Loading the game…</p>
+<progress id="bar" max="100" value="0"></progress>
+<button id="play" hidden>Play</button>
+<p>Needs a keyboard or gamepad. Arrows move, S punches, D kicks, Space jumps. The move list is on screen.</p>
+</div>
+<script src="index.js"></script>
+<script>
+{
+  const parts = /*PARTS*/[];
+  const size = /*SIZE*/0;
+  const status = document.getElementById('status'), bar = document.getElementById('bar');
+  const cover = document.getElementById('cover'), play = document.getElementById('play');
+  const canvas = document.getElementById('canvas');
+
+  // The engine is stored in pieces to fit the host's file size limit. Join them here.
+  const loadEngine = async () => {
+    let got = 0;
+    const pieces = await Promise.all(parts.map(async (name) => {
+      const reply = await fetch(name);
+      if (!reply.ok) throw new Error(`${name}: ${reply.status}`);
+      const reader = reply.body.getReader(), chunks = [];
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) return new Blob(chunks);
+        chunks.push(value);
+        got += value.length;
+        bar.value = 100 * got / size;
+      }
+    }));
+    return new Blob(pieces, { type: 'application/wasm' });
+  };
+  const realFetch = window.fetch.bind(window);
+
+  const start = async () => {
+    const wasm = await loadEngine();
+    window.fetch = (what, options) => String(what.url || what).endsWith('index.wasm')
+      ? Promise.resolve(new Response(wasm, { headers: { 'Content-Type': 'application/wasm' } }))
+      : realFetch(what, options);
+    const engine = new Engine({
+      canvas, executable: 'index', mainPack: 'game-data.wasm', args: [],
+      canvasResizePolicy: 2, focusCanvas: true, experimentalVK: false,
+      fileSizes: { 'game-data.wasm': /*PCK*/0, 'index.wasm': size }, gdextensionLibs: [],
+      ensureCrossOriginIsolationHeaders: false,
+    });
+    await engine.startGame();
+    status.textContent = 'Ready.';
+    bar.hidden = true;
+    play.hidden = false;
+    play.focus();
+  };
+  play.addEventListener('click', () => { cover.hidden = true; canvas.focus(); });
+  start().catch((error) => { status.textContent = `The game could not start: ${error.message || error}`; bar.hidden = true; });
+}
+</script>
+</body>
+</html>

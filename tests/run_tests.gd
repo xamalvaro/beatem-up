@@ -21,6 +21,10 @@ func _init() -> void:
 		_spin_hits_both_sides(side)
 		_flying_kick_goes_through_a_crowd(side)
 	_controls_respond_at_once()
+	_extra_presses_do_not_block_later_ones()
+	_the_hero_attacks_where_the_player_points()
+	_bodies_stay_solid()
+	_air_hits_do_not_give_extra_jumps()
 	_mashing_never_locks_up()
 	_combos_end_and_zombies_recover()
 	_same_inputs_give_same_fight()
@@ -49,6 +53,11 @@ func _chains_are_real_combos(side: int) -> void:
 	_expect_combo("5a 5*6 5a 5*4 2 2 1 1 4b", side, ["jab", "cross", "spin_sweep"])
 	_expect_combo("5a 5*6 5a 5*4 6 6 2 2 3a", side, ["jab", "cross", "uppercut"])
 	_expect_combo("5a 5*6 5a 5*6 5b 5*6 2 2 3 3 6b", side, ["jab", "cross", "front_kick", "flying_kick"])
+	_expect_combo("5a 5*6 5b", side, ["jab", "front_kick"])
+	_expect_combo("5a 2*6 2a", side, ["jab", "sweep"])
+	_expect_combo("5a 2*6 2b", side, ["jab", "low_kick"])
+	_expect_combo("5a 5*6 5a 2*6 2b", side, ["jab", "cross", "low_kick"])
+	_expect_combo("5a 5*6 5a 5*6 5a 2*8 2a", side, ["jab", "cross", "low_kick", "sweep"])
 	# Launch, jump after it, and kick it out of the air.
 	_expect_combo("6 6 2 2 3a 5*8 6j 6*18 6a", side, ["uppercut", "drop_kick"])
 
@@ -76,7 +85,10 @@ func _plain_inputs_do_not_misfire(side: int) -> void:
 func _shove_bowls_over_the_crowd(side: int) -> void:
 	var arena := _arena(side, 18.0)
 	var behind := arena.add_zombie(300.0 + 50.0 * side)
+	var hits := [0]
+	arena.hit_landed.connect(func(_at: Vector2, _hit: Hit) -> void: hits[0] += 1)
 	_play(arena, "2 2 3 3 6a 5*40", side)
+	_check(hits[0] == 2, "a shoved zombie hits each other zombie once (side %d), got %d hits" % [side, hits[0]])
 	_check(behind.is_reeling(), "shoved zombie knocks over the one behind (side %d)" % side)
 
 
@@ -116,17 +128,64 @@ func _controls_respond_at_once() -> void:
 	_check(_started == ["front_kick", "jab"], "early press comes out after a miss, got %s" % [_started])
 
 
+func _extra_presses_do_not_block_later_ones() -> void:
+	var arena := _arena(1, 18.0)
+	_play(arena, "5a 5*6 5a 5*6 5a 5*4 5a 5*2 2 2 3 3 6b 5*20", 1)
+	_check(_started.back() == "flying_kick", "an extra press does not eat a special, got %s" % [_started])
+	arena = _arena(1, 18.0)
+	_play(arena, "5a 5*5 5j 5a 5*20", 1)
+	_check(_started.slice(0, 2) == ["jab", "cross"], "a stray jump does not stop a chain, got %s" % [_started])
+	arena = _arena(1, 300.0)
+	_play(arena, "5a 5*20 5a 5*5", 1)
+	_check(_started == ["jab", "jab"], "a miss does not chain, got %s" % [_started])
+
+
+func _the_hero_attacks_where_the_player_points() -> void:
+	for script: String in ["4a", "4b", "1a", "4j 5*8 5a", "5j 5*8 4a"]:
+		var arena := _arena(1, 300.0)
+		_play(arena, script + " 5", 1)
+		_check(arena.hero.facing == -1, "%s faces the held direction" % script)
+
+
+func _bodies_stay_solid() -> void:
+	for side: int in [1, -1]:
+		var arena := _arena(side, 30.0)
+		_play(arena, "6*120", side)
+		_check((arena.zombies[0].position.x - arena.hero.position.x) * side > 8.0, "hero can't walk through a zombie")
+	var arena := _arena(1, 30.0)
+	arena.right_wall = 340.0
+	_play(arena, "6*120", 1)
+	_check(arena.hero.position.x < 332.0, "hero can't walk through a zombie at the wall")
+
+
+func _air_hits_do_not_give_extra_jumps() -> void:
+	var arena := _arena(1, 40.0)
+	var highest := [0.0]
+	for script: String in ["6j 6*20 6a 6 6 2 2 3a 3*8 3j 5*50", "6 6 2 2 3a 5*8 6j 6*18 6a 6 6 2 2 3a 5j 5*60"]:
+		arena = _arena(1, 26.0)
+		for token in script.split(" "):
+			for i in (int(token.split("*")[1]) if "*" in token else 1):
+				_play(arena, token.split("*")[0], 1)
+				highest[0] = minf(highest[0], arena.hero.position.y)
+	_check(highest[0] > -46.0, "no second jump in the air, reached %.1f" % highest[0])
+
+
 func _mashing_never_locks_up() -> void:
 	var random := RandomNumberGenerator.new()
 	random.seed = 7
 	var arena := _arena(1, 40.0)
-	arena.add_zombie(340.0)
+	for x: float in [340.0, 346.0, 352.0, 260.0]:
+		arena.add_zombie(x)
+	var biggest_step := 0.0
 	for i in 20000:
 		var pressed: Array[String] = []
 		for button in InputFrame.BUTTONS:
 			if random.randf() < 0.12:
 				pressed.append(button)
+		var before := arena.hero.position.x
 		arena.step(InputFrame.create(Vector2i(random.randi_range(-1, 1), random.randi_range(0, 1)), pressed))
+		biggest_step = maxf(biggest_step, absf(arena.hero.position.x - before))
+	_check(biggest_step < 7.0, "hero never jumps to a new spot, moved %.1f in one tick" % biggest_step)
 	_play(arena, "5*120", 1)
 	_check(arena.hero.state == Hero.State.FREE and arena.hero.on_ground(), "hero is free after mashing")
 

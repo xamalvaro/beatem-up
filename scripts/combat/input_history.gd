@@ -15,7 +15,7 @@ const STEP_GAP := 11
 const PRESS_AFTER := 8
 ## How long before finishing a motion the button already counts.
 const PRESS_BEFORE := 4
-const MAX_QUEUED := 2
+const MAX_QUEUED := 3
 
 class Press:
 	var button: String
@@ -50,15 +50,15 @@ func record(frame: InputFrame, facing: int) -> void:
 		_queue.append(Press.new(button, now))
 
 
-## The oldest press that is still fresh enough to act on, or null.
-func next_press(max_age: int) -> Press:
-	while not _queue.is_empty() and now - _queue[0].tick > max_age:
-		_queue.pop_front()
-	return null if _queue.is_empty() else _queue[0]
+## Presses still fresh enough to act on, oldest first.
+func waiting_presses(max_age: int) -> Array[Press]:
+	return _queue.filter(func(press: Press) -> bool: return now - press.tick <= max_age)
 
 
-func consume() -> void:
-	_queue.pop_front()
+## Forgets this press and any older ones it overtook.
+func consume(press: Press) -> void:
+	while not _queue.is_empty() and _queue.pop_front() != press:
+		pass
 
 
 func held_down_at(tick: int) -> bool:

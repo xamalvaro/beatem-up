@@ -80,11 +80,11 @@ func on_hit_landed(target: Fighter) -> void:
 	_contact = true
 	hitstop = move.hit.hitstop
 	if move.is_air:
-		velocity = Vector2(-0.6 * facing, -2.6)
+		velocity = Vector2(-move.rebound.x * facing, move.rebound.y)
 
 
 func _tick_free(frame: InputFrame) -> void:
-	if _act(BUFFER, _chain_from if _chain_ticks > 0 else null):
+	if _act(frame, BUFFER, _chain_from if _chain_ticks > 0 else null):
 		return
 	if frame.direction.x != 0:
 		facing = frame.direction.x
@@ -102,18 +102,18 @@ func _tick_pre_jump(frame: InputFrame) -> void:
 
 
 func _tick_air(frame: InputFrame) -> void:
-	var press := history.next_press(BUFFER)
-	if press and press.button != "jump":
-		history.consume()
-		_start(HeroMoves.named("drop_kick"), facing)
-		return
+	for press in history.waiting_presses(BUFFER):
+		if press.button != "jump":
+			history.consume(press)
+			_start(HeroMoves.named("drop_kick"), _aim(frame))
+			return
 	velocity.x = clampf(velocity.x + frame.direction.x * AIR_STEER, -WALK_SPEED, WALK_SPEED)
 	if move_body():
 		_enter(State.LAND)
 
 
 func _tick_attack(frame: InputFrame) -> void:
-	if _contact and _act(CANCEL_BUFFER, move):
+	if _contact and on_ground() and _act(frame, CANCEL_BUFFER, move):
 		return
 	if _upgrade_to_special():
 		return
@@ -126,26 +126,31 @@ func _tick_attack(frame: InputFrame) -> void:
 			_enter(State.LAND)
 	elif move_tick >= move.total_ticks() and on_ground():
 		_chain_from = move
-		_chain_ticks = CHAIN_GRACE
+		_chain_ticks = CHAIN_GRACE if _contact else 0
 		_enter(State.FREE)
 		_tick_free(frame)
 
 
-## Starts whatever the oldest waiting press asks for, if it is allowed now.
+## Starts the oldest waiting press that is allowed now. A press that isn't
+## allowed must not hold up the ones after it.
 ## `from` is the move being continued, or null when starting fresh.
-func _act(max_age: int, from: Move) -> bool:
-	var press := history.next_press(max_age)
-	if press == null:
-		return false
+func _act(frame: InputFrame, max_age: int, from: Move) -> bool:
+	for press in history.waiting_presses(max_age):
+		if _act_on(press, frame, from):
+			history.consume(press)
+			return true
+	return false
+
+
+func _act_on(press: InputHistory.Press, frame: InputFrame, from: Move) -> bool:
 	var cancelling := state == State.ATTACK
 	if press.button == "jump":
 		if cancelling and not move.jump_cancel:
 			return false
-		history.consume()
+		facing = _aim(frame)
 		_enter(State.PRE_JUMP)
 		return true
 	if not (cancelling and move.is_special) and _start_special(press):
-		history.consume()
 		return true
 	var command := press.button.trim_prefix("attack_")
 	if history.held_down_at(press.tick):
@@ -157,10 +162,14 @@ func _act(max_age: int, from: Move) -> bool:
 		next = HeroMoves.NORMALS[command]
 	if next == "":
 		return false
-	history.consume()
 	_last_press = press
-	_start(HeroMoves.named(next), facing)
+	_start(HeroMoves.named(next), facing if cancelling else _aim(frame))
 	return true
+
+
+## The way the player is pointing, or where the hero already looks.
+func _aim(frame: InputFrame) -> int:
+	return frame.direction.x if frame.direction.x != 0 else facing
 
 
 func _upgrade_to_special() -> bool:
@@ -173,15 +182,13 @@ func _start_special(press: InputHistory.Press) -> bool:
 	for special in HeroMoves.SPECIALS:
 		if special["button"] != press.button:
 			continue
-		var found := history.match_motion(special["motion"], press)
+		var found: InputHistory.MotionMatch
+		if special.get("either_way", false):
+			found = history.match_motion_either_way(special["motion"], press)
+		else:
+			found = history.match_motion(special["motion"], press)
 		if found:
 			_start(HeroMoves.named(special["move"]), found.facing)
-			return true
-	if press.button == "attack_a":
-		# A quarter circle toward the other side turns the hero around.
-		var turned := history.match_motion_either_way("236", press)
-		if turned:
-			_start(HeroMoves.named("shove"), turned.facing)
 			return true
 	return false
 

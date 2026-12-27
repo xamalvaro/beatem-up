@@ -21,7 +21,9 @@ static var _rising: Array[Cel] = [Cel.new(SHEET, 3, 3, 8), Cel.new(SHEET, 4, 2, 
 
 var state := State.IDLE
 var health := MAX_HEALTH
-var bowling: Hit
+## True while it slides from a shove and knocks others over.
+var is_bowling := false
+var bowled_over: Array[Zombie] = []
 var _state_tick := 0
 var _stun_left := 0
 var _air_hits := 0
@@ -42,7 +44,8 @@ func take_hit(hit: Hit, damage: int, away: int) -> void:
 	health = maxi(health - damage, 0)
 	hitstop = hit.hitstop
 	facing = -away
-	bowling = hit if hit.bowls else null
+	is_bowling = hit.bowls
+	bowled_over.clear()
 	flash()
 	var airborne := state == State.AIRBORNE
 	if airborne or hit.launch != Vector2.ZERO:
@@ -84,7 +87,7 @@ func tick() -> void:
 
 
 func _recover() -> void:
-	bowling = null
+	is_bowling = false
 	health = MAX_HEALTH
 	_air_hits = 0
 	_enter(State.IDLE)

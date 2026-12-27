@@ -9,7 +9,9 @@ signal combo_changed(hits: int, damage: int)
 ## Each hit after the second does 10% less, down to 40%.
 const DAMAGE_FALLOFF := 0.1
 const MIN_DAMAGE_SCALE := 0.4
-const PUSH_APART := 1.2
+const PUSH_ZOMBIE := 1.0
+const PUSH_HERO := 3.0
+const MIN_BOWL_SPEED := 1.0
 
 var hero := Hero.new()
 var zombies: Array[Zombie] = []
@@ -62,17 +64,14 @@ func _land_hero_hits() -> void:
 
 func _land_bowling_hits() -> void:
 	for ball in zombies:
-		if ball.bowling == null or ball.hitstop > 0 or absf(ball.velocity.x) < 1.0:
+		if not ball.is_bowling or ball.hitstop > 0 or absf(ball.velocity.x) < MIN_BOWL_SPEED:
 			continue
 		for other in zombies:
-			if other == ball or other.bowling or not other.can_be_hit():
+			if other == ball or other.is_bowling or other in ball.bowled_over or not other.can_be_hit():
 				continue
 			if ball.body_box().intersects(other.body_box()):
-				var knock := Hit.new()
-				knock.damage = 6
-				knock.hitstop = 4
-				knock.launch = Vector2(1.6, -2.6)
-				_apply(knock, other, 1 if ball.velocity.x > 0 else -1)
+				ball.bowled_over.append(other)
+				_apply(HeroMoves.bowl_hit, other, 1 if ball.velocity.x > 0 else -1)
 
 
 func _apply(hit: Hit, zombie: Zombie, away: int) -> void:
@@ -86,13 +85,22 @@ func _apply(hit: Hit, zombie: Zombie, away: int) -> void:
 
 
 ## Keeps fighters from standing inside each other, and inside the street.
+## The zombie gives way first, then the hero, a little per tick so nobody jumps.
 func _push_bodies_apart() -> void:
+	var hero_push_left := PUSH_HERO
 	for zombie in zombies:
-		if hero.on_ground() and zombie.on_ground() and zombie.can_be_hit() and hero.hitstop == 0:
+		var solid := hero.on_ground() and zombie.on_ground() and zombie.can_be_hit() and hero.hitstop == 0
+		if solid:
 			var gap := zombie.position.x - hero.position.x
-			var overlap := hero.half_width + zombie.half_width - absf(gap)
-			if overlap > 0.0:
-				var side := signf(gap) if gap != 0.0 else float(hero.facing)
-				zombie.position.x += side * minf(overlap, PUSH_APART)
+			var side := signf(gap) if gap != 0.0 else float(hero.facing)
+			zombie.position.x += side * minf(_overlap(zombie), PUSH_ZOMBIE)
+			zombie.position.x = clampf(zombie.position.x, left_wall, right_wall)
+			var hero_push := minf(_overlap(zombie), hero_push_left)
+			hero.position.x -= side * hero_push
+			hero_push_left -= hero_push
 		zombie.position.x = clampf(zombie.position.x, left_wall, right_wall)
 	hero.position.x = clampf(hero.position.x, left_wall, right_wall)
+
+
+func _overlap(zombie: Zombie) -> float:
+	return maxf(hero.half_width + zombie.half_width - absf(zombie.position.x - hero.position.x), 0.0)
