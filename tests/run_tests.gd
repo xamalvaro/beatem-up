@@ -33,6 +33,7 @@ func _init() -> void:
 		_lunge_can_be_dodged_and_interrupted(side)
 		_grab_is_broken_by_mashing(side)
 	_attacks_give_warning()
+	_a_grab_during_a_hit_freeze_can_be_mashed()
 	_long_fights_never_lock_up()
 	_a_crowd_takes_turns()
 	_hero_gets_a_break_after_being_hurt()
@@ -95,7 +96,7 @@ func _plain_inputs_do_not_misfire(side: int) -> void:
 
 func _shove_bowls_over_the_crowd(side: int) -> void:
 	var arena := _arena(side, 18.0)
-	var behind := arena.add_zombie(300.0 + 50.0 * side)
+	var behind := _add_partner(arena, 300.0 + 50.0 * side)
 	var hits := [0]
 	arena.hit_landed.connect(func(_at: Vector2, _hit: Hit) -> void: hits[0] += 1)
 	_play(arena, "2 2 3 3 6a 5*40", side)
@@ -105,7 +106,7 @@ func _shove_bowls_over_the_crowd(side: int) -> void:
 
 func _spin_hits_both_sides(side: int) -> void:
 	var arena := _arena(side, 18.0)
-	var other := arena.add_zombie(300.0 - 18.0 * side)
+	var other := _add_partner(arena, 300.0 - 18.0 * side)
 	_play(arena, "2 2 1 1 4b 5*20", side)
 	_check(arena.zombies[0].is_reeling() and other.is_reeling(), "spin hits both sides (side %d)" % side)
 	_check(signf(other.position.x - 300.0) == -side, "spin throws outward (side %d)" % side)
@@ -113,8 +114,8 @@ func _spin_hits_both_sides(side: int) -> void:
 
 func _flying_kick_goes_through_a_crowd(side: int) -> void:
 	var arena := _arena(side, 22.0)
-	arena.add_zombie(300.0 + 36.0 * side)
-	arena.add_zombie(300.0 + 50.0 * side)
+	_add_partner(arena, 300.0 + 36.0 * side)
+	_add_partner(arena, 300.0 + 50.0 * side)
 	_play(arena, "2 2 3 3 6b 5*36", side)
 	_check(arena.combo_hits == 3, "flying kick hits 3 in a line (side %d), got %d" % [side, arena.combo_hits])
 
@@ -186,7 +187,7 @@ func _mashing_never_locks_up() -> void:
 	random.seed = 7
 	var arena := _arena(1, 40.0)
 	for x: float in [340.0, 346.0, 352.0, 260.0]:
-		arena.add_zombie(x)
+		_add_partner(arena, x)
 	var biggest_step := 0.0
 	for i in 20000:
 		var pressed: Array[String] = []
@@ -252,11 +253,14 @@ func _grab_is_broken_by_mashing(side: int) -> void:
 	_play(arena, "5*60", side)
 	_check(arena.hero.state == Hero.State.GRABBED, "the grab holds without mashing (side %d)" % side)
 	_check(arena.hero.health < Hero.MAX_HEALTH, "a grab hurts (side %d)" % side)
+	var hero_x := arena.hero.position.x
 	for i in 7:
 		_play(arena, "5a 5*5", side)
+	_play(arena, "5*20", side)
+	_check(arena.hero.position.x == hero_x, "breaking free does not move the hero (side %d)" % side)
 	_check(arena.hero.state != Hero.State.GRABBED, "mashing breaks free (side %d)" % side)
 	var zombie := arena.zombies[0]
-	_check((zombie.position.x - arena.hero.position.x) * side > 9.0, "breaking free throws the zombie off (side %d)" % side)
+	_check((zombie.position.x - arena.hero.position.x) * side > 20.0, "breaking free throws the zombie off (side %d)" % side)
 
 
 func _long_fights_never_lock_up() -> void:
@@ -279,6 +283,15 @@ func _long_fights_never_lock_up() -> void:
 		stuck = stuck + 1 if helpless else 0
 		longest = maxi(longest, stuck)
 	_check(longest < 150, "the hero always gets control back, longest wait %d ticks" % longest)
+
+
+func _a_grab_during_a_hit_freeze_can_be_mashed() -> void:
+	var arena := _arena(1, 14.0, true)
+	arena.hero.hitstop = 10
+	arena.zombies[0].facing = -1
+	arena.hero.get_grabbed(arena.zombies[0])
+	_play(arena, "5a 5a 5a", 1)
+	_check(arena.hero.struggle > 0.5, "presses count when a grab lands during a hit freeze, got %.2f" % arena.hero.struggle)
 
 
 func _attacks_give_warning() -> void:
@@ -411,12 +424,15 @@ func _arena(side: int, distance: float, fights_back := false) -> Arena:
 	arena.zombies[0].facing = -side
 	_started = []
 	arena.hero.move_started.connect(func(move: Move) -> void: _started.append(move.id))
-	arena.child_entered_tree.connect(func(child: Node) -> void:
-		if child is Zombie:
-			child.fights_back = fights_back)
 	arena.zombies[0].fights_back = fights_back
 	root.add_child(arena)
 	return arena
+
+
+func _add_partner(arena: Arena, x: float) -> Zombie:
+	var zombie := arena.add_zombie(x)
+	zombie.fights_back = false
+	return zombie
 
 
 func _play(arena: Arena, script: String, side: int) -> void:

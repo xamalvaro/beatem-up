@@ -107,6 +107,8 @@ func get_grabbed(zombie: Zombie) -> bool:
 	if not can_be_attacked() or not on_ground():
 		return false
 	_grabber = zombie
+	# A hit freeze must not swallow the first presses of the struggle.
+	hitstop = 0
 	struggle = 0.0
 	velocity = Vector2.ZERO
 	facing = -zombie.facing
@@ -183,7 +185,7 @@ func _tick_grabbed(frame: InputFrame) -> void:
 	struggle = clampf(struggle - STRUGGLE_DRAIN + STRUGGLE_PER_PRESS * frame.pressed.size(), 0.0, 1.0)
 	if struggle < 1.0:
 		return
-	_grabber.shake_off(-facing if _grabber.position.x < position.x else facing)
+	_grabber.shake_off(facing)
 	_grabber = null
 	safe_ticks = SAFE_AFTER_GRAB
 	history.forget_presses()

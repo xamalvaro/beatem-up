@@ -46,7 +46,9 @@ static var _idle: Array[Cel] = [_cel_at(0, 0, 24), _cel_at(0, 1, 24)]
 static var _walk: Array[Cel] = [
 	_cel_at(0, 0, 9), _cel_at(0, 1, 9), _cel_at(0, 2, 9),
 	_cel_at(0, 3, 9), _cel_at(0, 4, 9), _cel_at(0, 5, 9)]
-static var _windup: Array[Cel] = [_cel_at(2, 5, 8), _cel_at(2, 4)]
+## Leaning back means a lunge is coming, arms out means a grab.
+static var _lunge_windup: Array[Cel] = [_cel_at(5, 3, 8), _cel_at(5, 4)]
+static var _grab_windup: Array[Cel] = [_cel_at(2, 5, 8), _cel_at(2, 4)]
 static var _lunge: Array[Cel] = [_cel_at(3, 1, 4), _cel_at(3, 2)]
 static var _prone: Array[Cel] = [_cel_at(3, 3, 5), _cel_at(3, 4)]
 static var _grabbing: Array[Cel] = [_cel_at(2, 4, 12), _cel_at(3, 1, 12)]
@@ -286,8 +288,10 @@ func _show() -> void:
 			show_cel(Cel.at(_idle, _state_tick, true))
 		State.WALK:
 			show_cel(Cel.at(_walk, _state_tick, true))
-		State.LUNGE_WINDUP, State.GRAB_WINDUP:
-			show_cel(Cel.at(_windup, _state_tick))
+		State.LUNGE_WINDUP:
+			show_cel(Cel.at(_lunge_windup, _state_tick))
+		State.GRAB_WINDUP:
+			show_cel(Cel.at(_grab_windup, _state_tick))
 		State.LUNGE:
 			show_cel(Cel.at(_lunge, _state_tick))
 		State.PRONE:
@@ -295,7 +299,7 @@ func _show() -> void:
 		State.GRABBING:
 			show_cel(Cel.at(_grabbing, _state_tick, true))
 		State.RECOVER:
-			show_cel(Cel.at(_windup, 0))
+			show_cel(Cel.at(_grab_windup, 0))
 		State.STUNNED:
 			show_cel(Cel.at(_stunned, _state_tick))
 		State.AIRBORNE:

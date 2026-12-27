@@ -12,7 +12,7 @@
 ### 2026-12-27: Zombies that fight back
 - Done: zombies walk up, lunge, grab, take turns (two attack at most), and die. The hero can be hurt, mash free of a grab, and be knocked out. The practice street sends groups of 1 to 4.
 - Brought forward from step 4: a simple health bar, because fights can't be judged without it.
-- Evidence: `tools/test.sh`, including dodging, interrupting, crowds and long random fights.
+- Evidence: `tools/test.sh`, including dodging, interrupting, crowds and long random fights. A fresh review found 5 problems (a throw in the wrong direction, lost mash presses, look-alike attacks, two weak tests); all fixed.
 - Merge danger: two-way door, same as step 1.
 - Decision (Alvaro): keep the original axe, bat and gun aiming drawings, not the straightened copies.
 ### 2026-12-27: Movement and combat core

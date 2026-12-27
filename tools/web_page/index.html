@@ -55,8 +55,8 @@ button:focus-visible{outline:3px solid #ffd65a;outline-offset:3px}
   };
   const realFetch = window.fetch.bind(window);
 
-  const start = async () => {
-    const wasm = await loadEngine();
+  // Start only after Play, so no zombie attacks while the player is still reading.
+  const start = async (wasm) => {
     window.fetch = (what, options) => String(what.url || what).endsWith('index.wasm')
       ? Promise.resolve(new Response(wasm, { headers: { 'Content-Type': 'application/wasm' } }))
       : realFetch(what, options);
@@ -67,13 +67,24 @@ button:focus-visible{outline:3px solid #ffd65a;outline-offset:3px}
       ensureCrossOriginIsolationHeaders: false,
     });
     await engine.startGame();
+    cover.hidden = true;
+    canvas.focus();
+  };
+  const fail = (error) => {
+    status.textContent = `The game could not start: ${error.message || error}`;
+    bar.hidden = play.hidden = true;
+  };
+  loadEngine().then((wasm) => {
     status.textContent = 'Ready.';
     bar.hidden = true;
     play.hidden = false;
     play.focus();
-  };
-  play.addEventListener('click', () => { cover.hidden = true; canvas.focus(); });
-  start().catch((error) => { status.textContent = `The game could not start: ${error.message || error}`; bar.hidden = true; });
+    play.addEventListener('click', () => {
+      play.disabled = true;
+      status.textContent = 'Starting…';
+      start(wasm).catch(fail);
+    }, { once: true });
+  }).catch(fail);
 }
 </script>
 </body>
