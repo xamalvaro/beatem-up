@@ -475,6 +475,7 @@ func _the_street_can_be_won() -> void:
 		run.step(_simple_player(run.arena, i))
 		seen_alive = maxi(seen_alive, run.arena.zombies.filter(func(z: Zombie) -> bool: return z.is_alive()).size())
 	_check(run.state == StreetRun.State.WON, "a simple player reaches the end, got to wave %d" % (run.wave_index + 1))
+	_check(run.view_left() == run.waves[-1].center - StreetRun.VIEW / 2.0, "the camera stays put after winning")
 	_check(seen_alive <= StreetRun.MAX_ALIVE, "never more than %d zombies at once, saw %d" % [StreetRun.MAX_ALIVE, seen_alive])
 
 

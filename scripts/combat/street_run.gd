@@ -90,10 +90,10 @@ func _run_wave() -> void:
 
 func _clear_wave() -> void:
 	wave_cleared.emit(wave_index + 1)
-	wave_index += 1
-	if wave_index == waves.size():
+	if wave_index == waves.size() - 1:
 		_end(State.WON)
 		return
+	wave_index += 1
 	state = State.WALKING
 	_open_street()
 
