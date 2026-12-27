@@ -11,6 +11,7 @@ enum State {
 }
 
 const SHEET: Texture2D = preload("res://assets/Don's sprite animation/zombie1_1.png")
+const NEW_SHEET: Texture2D = preload("res://assets/zombie/zombie_moves.png")
 const MAX_HEALTH := 60
 const HEIGHT := 28.0
 const PRONE_HEIGHT := 10.0
@@ -42,23 +43,30 @@ const ATTACK_DELAY := 80
 const DELAY_SPREAD := 19
 const DEAD_TICKS := 70
 
-static var _idle: Array[Cel] = [_cel_at(0, 0, 24), _cel_at(0, 1, 24)]
+static var _idle: Array[Cel] = [_new(0, 0, 13), _new(0, 1, 11), _new(0, 2, 13), _new(0, 3, 11)]
 static var _walk: Array[Cel] = [
-	_cel_at(0, 0, 9), _cel_at(0, 1, 9), _cel_at(0, 2, 9),
-	_cel_at(0, 3, 9), _cel_at(0, 4, 9), _cel_at(0, 5, 9)]
-## Leaning back means a lunge is coming, arms out means a grab.
-static var _lunge_windup: Array[Cel] = [_cel_at(5, 3, 8), _cel_at(5, 4)]
-static var _grab_windup: Array[Cel] = [_cel_at(2, 5, 8), _cel_at(2, 4)]
-static var _lunge: Array[Cel] = [_cel_at(3, 1, 4), _cel_at(3, 2)]
-static var _prone: Array[Cel] = [_cel_at(3, 3, 5), _cel_at(3, 4)]
-static var _grabbing: Array[Cel] = [_cel_at(2, 4, 12), _cel_at(3, 1, 12)]
-static var _stunned: Array[Cel] = [_cel_at(5, 4, 8), _cel_at(5, 3)]
-static var _airborne: Array[Cel] = [_cel_at(5, 5)]
-static var _down: Array[Cel] = [_cel_at(3, 4)]
-static var _rising: Array[Cel] = [_cel_at(3, 3, 6), _cel_at(3, 2, 5), _cel_at(3, 1, 5)]
-static var _dying: Array[Cel] = [
-	_cel_at(4, 1, 7), _cel_at(4, 2, 7), _cel_at(4, 3, 7), _cel_at(4, 4, 7), _cel_at(4, 5, 7), _cel_at(5, 0, 7)]
-static var _dead: Array[Cel] = [_cel_at(5, 1)]
+	_old(0, 0, 9), _old(0, 1, 9), _old(0, 2, 9), _old(0, 3, 9), _old(0, 4, 9), _old(0, 5, 9)]
+## Every other zombie limps, so a crowd doesn't move in step.
+static var _limp: Array[Cel] = [
+	_new(8, 0, 9), _new(8, 1, 8), _new(8, 2, 8), _new(8, 3, 7), _new(8, 4, 7), _new(8, 5, 8)]
+## Crouching back means a lunge is coming, arms out means a grab.
+static var _lunge_windup: Array[Cel] = [_new(1, 0, 7), _new(1, 1, 8), _new(1, 2, 13)]
+static var _grab_windup: Array[Cel] = [_new(2, 0, 7), _new(2, 1, 8), _new(2, 2, 9)]
+static var _lunge: Array[Cel] = [_old(3, 1, 4), _old(3, 2)]
+static var _prone: Array[Cel] = [_old(3, 3, 5), _new(7, 0)]
+static var _bite: Array[Cel] = [_new(3, 0, 8), _new(3, 1, 5), _new(3, 2, 9), _new(3, 3, 7)]
+static var _recovering: Array[Cel] = [_new(2, 1, 8), _new(2, 0, 8), _new(0, 0)]
+static var _hit_high: Array[Cel] = [_new(4, 0, 4), _new(4, 1, 11), _new(4, 2)]
+static var _hit_low: Array[Cel] = [_new(5, 0, 4), _new(5, 1, 12), _new(5, 2)]
+static var _thrown_back: Array[Cel] = [_old(5, 4, 8), _old(5, 3)]
+static var _launched: Array[Cel] = [_new(6, 0, 6), _new(6, 1, 6), _new(6, 2, 6), _new(6, 3, 6)]
+static var _down: Array[Cel] = [_new(7, 0)]
+static var _rising: Array[Cel] = [_new(7, 0, 4), _new(7, 1, 3), _new(7, 2, 3), _new(7, 3, 3), _new(7, 4, 3)]
+static var _collapse: Array[Cel] = [
+	_old(4, 1, 7), _old(4, 2, 7), _old(4, 3, 7), _old(4, 4, 7), _old(4, 5, 7), _old(5, 0, 7)]
+static var _collapsed: Array[Cel] = [_old(5, 1)]
+static var _fall_back: Array[Cel] = [_new(9, 0, 4), _new(9, 1, 5), _new(9, 2, 5), _new(9, 3, 5), _new(9, 4, 5)]
+static var _fallen_back: Array[Cel] = [_new(9, 5)]
 
 ## Off for a training partner, which stands still, never dies, and heals.
 var fights_back := true
@@ -75,11 +83,16 @@ var _state_tick := 0
 var _stun_left := 0
 var _air_hits := 0
 var _spread := 0
+var _limps := false
+var _reaction := _hit_high
+## Heavy blows knock it over backward, light ones make it crumple.
+var _falls_back := false
 
 
 func set_order(index: int) -> void:
 	_spread = index % 4 * DELAY_SPREAD
 	attack_delay += _spread
+	_limps = index % 2 == 1
 
 
 func can_be_hit() -> bool:
@@ -134,6 +147,7 @@ func shake_off(away: int) -> void:
 	velocity = Vector2(2.6 * away, 0)
 	facing = -away
 	_stun_left = 50
+	_reaction = _thrown_back
 	_enter(State.STUNNED)
 
 
@@ -152,6 +166,8 @@ func take_hit(hit: Hit, damage: int, away: int) -> void:
 	is_bowling = hit.bowls
 	bowled_over.clear()
 	flash()
+	_reaction = _thrown_back if hit.bowls else (_hit_low if hit.low else _hit_high)
+	_falls_back = hit.shake > 0.0
 	var airborne := state == State.AIRBORNE
 	if airborne or hit.launch != Vector2.ZERO:
 		if airborne:
@@ -208,6 +224,7 @@ func tick(hero: Hero, may_attack: bool, in_front: bool) -> void:
 		State.AIRBORNE:
 			if landed:
 				velocity.x = 0.0
+				_falls_back = true
 				_enter(State.DOWN if is_alive() else State.DEAD)
 		State.DOWN:
 			if _state_tick >= DOWN_TICKS:
@@ -216,7 +233,7 @@ func tick(hero: Hero, may_attack: bool, in_front: bool) -> void:
 			if _state_tick >= Cel.length_of(_rising):
 				_recover()
 		State.DYING:
-			if _state_tick >= Cel.length_of(_dying):
+			if _state_tick >= Cel.length_of(_death()):
 				_enter(State.DEAD)
 	height = PRONE_HEIGHT if state == State.PRONE else HEIGHT
 	_show()
@@ -287,7 +304,7 @@ func _show() -> void:
 		State.IDLE:
 			show_cel(Cel.at(_idle, _state_tick, true))
 		State.WALK:
-			show_cel(Cel.at(_walk, _state_tick, true))
+			show_cel(Cel.at(_limp if _limps else _walk, _state_tick, true))
 		State.LUNGE_WINDUP:
 			show_cel(Cel.at(_lunge_windup, _state_tick))
 		State.GRAB_WINDUP:
@@ -297,23 +314,31 @@ func _show() -> void:
 		State.PRONE:
 			show_cel(Cel.at(_prone, _state_tick))
 		State.GRABBING:
-			show_cel(Cel.at(_grabbing, _state_tick, true))
+			show_cel(Cel.at(_bite, _state_tick, true))
 		State.RECOVER:
-			show_cel(Cel.at(_grab_windup, 0))
+			show_cel(Cel.at(_recovering, _state_tick))
 		State.STUNNED:
-			show_cel(Cel.at(_stunned, _state_tick))
+			show_cel(Cel.at(_reaction, _state_tick))
 		State.AIRBORNE:
-			show_cel(Cel.at(_airborne, _state_tick))
+			show_cel(Cel.at(_launched, _state_tick, true))
 		State.DOWN:
 			show_cel(Cel.at(_down, _state_tick))
 		State.RISING:
 			show_cel(Cel.at(_rising, _state_tick))
 		State.DYING:
-			show_cel(Cel.at(_dying, _state_tick))
+			show_cel(Cel.at(_death(), _state_tick))
 		State.DEAD:
-			show_cel(Cel.at(_dead, 0))
+			show_cel(Cel.at(_fallen_back if _falls_back else _collapsed, 0))
 			modulate.a = clampf(2.0 - 2.0 * _state_tick / DEAD_TICKS, 0.0, 1.0)
 
 
-static func _cel_at(row: int, column: int, ticks := 1) -> Cel:
+func _death() -> Array[Cel]:
+	return _fall_back if _falls_back else _collapse
+
+
+static func _old(row: int, column: int, ticks := 1) -> Cel:
 	return Cel.new(SHEET, row, column, ticks)
+
+
+static func _new(row: int, column: int, ticks := 1) -> Cel:
+	return Cel.new(NEW_SHEET, row, column, ticks)

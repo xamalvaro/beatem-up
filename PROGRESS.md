@@ -2,13 +2,17 @@
 
 ## Now
 - Runs in: Claude Projects
-- In progress: steps 1 and 2 (PR 15 open)
-- Next up: step 3, the axe
-- Then: step 4, the full night street, waves, and win and retry screens
+- In progress: steps 1 to 3 (PR 15 open)
+- Next up: step 4, the full night street, waves, and win and retry screens
 - Final polish: not yet
 - Scope: https://claude.ai/artifact/Q39274NZE4pncKSpULsE9Y
 
 ## Log (newest first)
+### 2026-12-27: Fireman axe and new zombie animations
+- Done: the axe is picked up from the street, chops, swings, slams (both buttons) and can be thrown for one instant kill. Zombies have ten new animations: sway, limp, lunge and grab wind-ups, bite, two hit reactions, tumble, get up, and a second death.
+- Evidence: `tools/test.sh`. A fresh review of the axe found 6 problems, all fixed with checks.
+- Merge danger: two-way door, same as step 1.
+- Notes: Alvaro asked for more zombie animations. The drawings are in `assets/zombie/zombie_moves.png`, one row each, so a row can be redrawn without touching code.
 ### 2026-12-27: Zombies that fight back
 - Done: zombies walk up, lunge, grab, take turns (two attack at most), and die. The hero can be hurt, mash free of a grab, and be knocked out. The practice street sends groups of 1 to 4.
 - Brought forward from step 4: a simple health bar, because fights can't be judged without it.

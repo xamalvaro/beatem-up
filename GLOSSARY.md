@@ -18,3 +18,4 @@
 - **Lunge**: a zombie throwing itself forward. If it misses, it lies face down for a moment.
 - **Grab**: a zombie holding and biting the hero until the player mashes free.
 - **Training partner**: a zombie with `fights_back` off, used by the tests.
+- **Slam**: the heavy axe attack from pressing both attack buttons together.

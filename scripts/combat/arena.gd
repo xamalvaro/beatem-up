@@ -97,7 +97,7 @@ func _fly_axes() -> void:
 		axe.tick()
 		var target: Zombie = null
 		for zombie in zombies:
-			if zombie.can_be_hit() and axe.hit_box().intersects(zombie.body_box()):
+			if zombie.is_alive() and zombie.can_be_hit() and axe.hit_box().intersects(zombie.body_box()):
 				if target == null or _distance(zombie) < _distance(target):
 					target = zombie
 		if target:

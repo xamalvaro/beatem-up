@@ -57,6 +57,8 @@ func waiting_presses(max_age: int) -> Array[Press]:
 
 ## Forgets this press and any older ones it overtook.
 func consume(press: Press) -> void:
+	if press not in _queue:
+		return
 	while not _queue.is_empty() and _queue.pop_front() != press:
 		pass
 

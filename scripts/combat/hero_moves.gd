@@ -19,8 +19,9 @@ const SPECIALS: Array[Dictionary] = [
 const NORMALS: Dictionary[String, String] = {
 	"a": "jab", "b": "front_kick", "down_a": "sweep", "down_b": "low_kick",
 }
-const AXE_NORMALS: Dictionary[String, String] = {
-	"a": "axe_chop", "b": "axe_swing", "down_a": "sweep", "down_b": "low_kick",
+## With the axe in hand, these bare-hand moves become swings.
+const WITH_AXE: Dictionary[String, String] = {
+	"jab": "axe_chop", "cross": "axe_rise", "front_kick": "axe_swing",
 }
 ## Both attack buttons at once, with the axe.
 const AXE_HEAVY := "axe_heavy"
@@ -81,6 +82,7 @@ static func _build() -> Dictionary[String, Move]:
 	low_kick.recovery = [_body(6, 2, 6), _body(6, 3, 4)]
 	low_kick.leap = Vector2(1.6, 0)
 	low_kick.hit = _hit(Rect2(0, -16, 22, 16), 8, 6, 20, 1.0)
+	low_kick.hit.low = true
 	low_kick.chains = {"b": "front_kick", "down_a": "sweep"}
 
 	var front_kick := _move(moves, "front_kick", "Front kick")
@@ -90,6 +92,7 @@ static func _build() -> Dictionary[String, Move]:
 	front_kick.leap = Vector2(1.8, 0)
 	front_kick.hit = _hit(Rect2(0, -24, 24, 14), 14, 9, 26, 2.2)
 	front_kick.hit.shake = 2.0
+	front_kick.hit.low = true
 
 	var sweep := _move(moves, "sweep", "Sweep")
 	sweep.startup = [_body(4, 9, 2), _body(5, 0, 3)]
@@ -97,6 +100,7 @@ static func _build() -> Dictionary[String, Move]:
 	sweep.recovery = [_body(5, 3, 5), _body(5, 4, 4), _body(5, 5, 4)]
 	sweep.leap = Vector2(1.6, 0)
 	sweep.hit = _hit(Rect2(0, -12, 24, 12), 10, 8, 0, 0.0)
+	sweep.axe_offset = Vector2(0, 7)
 	sweep.hit.launch = Vector2(0.8, -2.4)
 
 	var drop_kick := _move(moves, "drop_kick", "Drop kick")
@@ -141,6 +145,7 @@ static func _build() -> Dictionary[String, Move]:
 	spin.active = [_body(5, 1, 3), _body(5, 2, 3, true), _body(5, 1, 3), _body(5, 2, 3, true)]
 	spin.recovery = [_body(5, 3, 4), _body(5, 4, 4), _body(5, 5, 4)]
 	spin.hit = _hit(Rect2(-26, -16, 52, 16), 14, 8, 0, 0.0)
+	spin.axe_offset = Vector2(0, 7)
 	spin.hit.both_sides = true
 	spin.hit.launch = Vector2(1.6, -3.0)
 	spin.hit.shake = 3.0

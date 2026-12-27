@@ -136,8 +136,8 @@ func _controls_respond_at_once() -> void:
 	_check(not arena.hero.on_ground(), "jump leaves the ground within 4 ticks")
 	_check(HeroMoves.named("jab").startup_ticks() <= 4, "jab hits within 4 ticks")
 	for move in HeroMoves.all():
-		# The axe slam is slow on purpose.
-		_check(move.startup_ticks() <= (15 if move.id == HeroMoves.AXE_HEAVY else 9), "%s starts quickly" % move.id)
+		# Big axe swings are slower on purpose.
+		_check(move.startup_ticks() <= (15 if move.id == HeroMoves.AXE_HEAVY else 9 if move.id == "axe_swing" else 8), "%s starts quickly" % move.id)
 	# A press just before landing or before a move ends must not be lost.
 	arena = _arena(1, 300.0)
 	_play(arena, "5b 5*18 5a 5*8", 1)
@@ -274,6 +274,8 @@ func _long_fights_never_lock_up() -> void:
 	var stuck := 0
 	var longest := 0
 	for i in 12000:
+		if arena.axes.is_empty():
+			arena.add_axe(arena.hero.position.x)
 		if arena.zombies.size() < 4:
 			arena.add_zombie(300.0 + random.randi_range(-200, 200))
 		arena.hero.health = Hero.MAX_HEALTH
@@ -301,10 +303,12 @@ func _a_grab_during_a_hit_freeze_can_be_mashed() -> void:
 func _axe_moves_and_chains(side: int) -> void:
 	var expected: Dictionary[String, Array] = {
 		"5a": ["axe_chop"], "5b": ["axe_swing"], "2 2a": ["sweep"],
-		"5ab": ["axe_chop", "axe_heavy"], "5a 5b": ["axe_chop", "axe_heavy"],
+		"5ab": ["axe_heavy"], "5a 5b": ["axe_chop", "axe_heavy"],
 		"5b 5 5 5a": ["axe_swing", "axe_heavy"],
 		"5a 5*8 5a 5*8 5b": ["axe_chop", "axe_rise", "axe_swing"],
 		"5a 5*8 5b": ["axe_chop", "axe_swing"],
+		"5a 5*8 5a 5*8 5ab": ["axe_chop", "axe_rise", "axe_heavy"],
+		"2b 5*8 5b": ["low_kick", "axe_swing"],
 		"5a 5*8 2 2 3 3 6b": ["axe_chop", "flying_kick"],
 	}
 	for script in expected:
@@ -314,7 +318,9 @@ func _axe_moves_and_chains(side: int) -> void:
 		arena.combo_changed.connect(func(hits: int, _damage: int) -> void: best[0] = maxi(best[0], hits))
 		_play(arena, script + " 5*60", side)
 		_check(_started == expected[script], "axe: %s (side %d) gives %s, got %s" % [script, side, expected[script], _started])
-		var hits := 1 if "axe_heavy" in expected[script] else expected[script].size()
+		var hits: int = expected[script].size()
+		if script in ["5a 5b", "5b 5 5 5a"]:
+			hits = 1
 		_check(best[0] == hits, "axe: %s (side %d) is a %d hit combo, got %d" % [script, side, hits, best[0]])
 		_check(arena.hero.has_axe, "swinging keeps the axe")
 	for pair: Array in [["axe_chop", "cross"], ["axe_swing", "front_kick"], ["axe_heavy", "uppercut"]]:
@@ -331,11 +337,32 @@ func _thrown_axe_kills_one_zombie(side: int) -> void:
 	_play(arena, "5t 5*30", side)
 	_check(not arena.zombies[0].is_alive(), "a thrown axe kills at full health (side %d)" % side)
 	_check(behind.is_alive(), "a thrown axe stops at the first zombie (side %d)" % side)
-	_check(not arena.hero.has_axe and arena.axes.is_empty() and arena.thrown_axes.is_empty(), "a thrown axe is gone (side %d)" % side)
+	_check(not arena.hero.has_axe and arena.axes.is_empty() and arena.thrown_axes.is_empty(), "a thrown axe leaves nothing behind (side %d)" % side)
 	arena = _arena(side, 1500.0)
 	arena.hero.has_axe = true
 	_play(arena, "5t 5*100 5t 5*10", side)
 	_check(arena.thrown_axes.is_empty() and _started == ["axe_throw"], "a missed axe is gone too (side %d)" % side)
+	# After a swing connects, at any moment.
+	for wait: int in [2, 6, 9, 14, 20, 26]:
+		arena = _arena(side, 18.0)
+		arena.hero.has_axe = true
+		_play(arena, "5b 5*%d 5t 5*30" % wait, side)
+		_check(_started == ["axe_swing", "axe_throw"], "a throw %d ticks after a swing comes out (side %d), got %s" % [wait, side, _started])
+	# A dead zombie in the air must not soak it up, and one on the ground must not dodge it.
+	arena = _arena(side, 40.0, true)
+	behind = arena.add_zombie(300.0 + 70.0 * side)
+	arena.zombies[0].health = 0
+	arena.zombies[0].state = Zombie.State.AIRBORNE
+	arena.zombies[0].position.y = -8.0
+	arena.zombies[0].velocity.y = -3.0
+	arena.hero.has_axe = true
+	_play(arena, "5t 5*30", side)
+	_check(not behind.is_alive(), "a thrown axe passes a dead zombie (side %d)" % side)
+	arena = _arena(side, 60.0, true)
+	arena.zombies[0].state = Zombie.State.PRONE
+	arena.hero.has_axe = true
+	_play(arena, "5t 5*30", side)
+	_check(not arena.zombies[0].is_alive(), "a thrown axe hits a zombie on the ground (side %d)" % side)
 	# Point blank, with a zombie right in front.
 	arena = _arena(side, 12.0, true)
 	arena.hero.has_axe = true

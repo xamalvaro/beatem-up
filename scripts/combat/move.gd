@@ -16,6 +16,8 @@ var jump_cancel := false
 ## Speed given to the hero when the move becomes active.
 var leap := Vector2.ZERO
 var is_air := false
+## Where the carried axe sits during a move with free hands.
+var axe_offset := Vector2.ZERO
 ## Lets go of the axe when the move becomes active.
 var throws_axe := false
 ## Speed the hero bounces off with when an air move hits, x pointing backward.

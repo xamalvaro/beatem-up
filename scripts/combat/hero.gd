@@ -247,11 +247,13 @@ func _act_on(press: InputHistory.Press, frame: InputFrame, from: Move) -> bool:
 		axe_picked_up.emit()
 		return true
 	if press.button == "throw":
-		if cancelling or not has_axe:
+		if not has_axe or (cancelling and move.is_special):
 			return false
 		_start(HeroMoves.named(HeroMoves.AXE_THROW), _aim(frame))
 		return true
 	if not (cancelling and move.is_special) and _start_special(press):
+		return true
+	if _start_axe_heavy(press):
 		return true
 	var command := press.button.trim_prefix("attack_")
 	if history.held_down_at(press.tick):
@@ -260,9 +262,11 @@ func _act_on(press: InputHistory.Press, frame: InputFrame, from: Move) -> bool:
 	if from and from.chains.has(command):
 		next = from.chains[command]
 	elif not cancelling:
-		next = (HeroMoves.AXE_NORMALS if has_axe else HeroMoves.NORMALS)[command]
+		next = HeroMoves.NORMALS[command]
 	if next == "":
 		return false
+	if has_axe:
+		next = HeroMoves.WITH_AXE.get(next, next)
 	_last_press = press
 	_start(HeroMoves.named(next), facing if cancelling else _aim(frame))
 	return true
@@ -276,16 +280,16 @@ func _aim(frame: InputFrame) -> int:
 func _upgrade_to_special() -> bool:
 	if move.is_special or move.is_air or _contact or move_tick > UPGRADE_TICKS or _last_press == null:
 		return false
-	return _start_special(_last_press) or _start_axe_heavy()
+	return _start_special(_last_press) or _start_axe_heavy(_last_press)
 
 
-## Both attack buttons rarely land on the same tick, so the first one starts a
-## normal swing and the second turns it into the heavy one.
-func _start_axe_heavy() -> bool:
-	if not has_axe or history.held_down_at(_last_press.tick):
+## Both attack buttons rarely land on the same tick. When the second comes a
+## little later, the swing the first one started turns into the heavy one.
+func _start_axe_heavy(press: InputHistory.Press) -> bool:
+	if not has_axe or history.held_down_at(press.tick):
 		return false
-	var other := "attack_b" if _last_press.button == "attack_a" else "attack_a"
-	var partner := history.pressed_together(_last_press, other, TOGETHER_TICKS)
+	var other := "attack_b" if press.button == "attack_a" else "attack_a"
+	var partner := history.pressed_together(press, other, TOGETHER_TICKS)
 	if partner == null:
 		return false
 	history.consume(partner)
@@ -346,11 +350,15 @@ func _show() -> void:
 		State.LAND:
 			_show_with_axe(Cel.at(HeroMoves.land, 0), Vector2(0, 3))
 		State.ATTACK:
-			show_cel(move.cel_at(move_tick))
+			var cel := move.cel_at(move_tick)
+			if cel.overlay or move.throws_axe:
+				show_cel(cel)
+			else:
+				_show_with_axe(cel, move.axe_offset)
 		State.HURT:
-			show_cel(Cel.at(HeroMoves.hurt, _state_tick))
+			_show_with_axe(Cel.at(HeroMoves.hurt, _state_tick))
 		State.GRABBED:
-			show_cel(Cel.at(HeroMoves.struggle, _state_tick, true))
+			_show_with_axe(Cel.at(HeroMoves.struggle, _state_tick, true))
 		State.KNOCKED_OUT:
 			show_cel(Cel.at(HeroMoves.knocked_out, _state_tick))
 

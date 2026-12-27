@@ -14,4 +14,6 @@ var launch := Vector2.ZERO
 var both_sides := false
 ## The target knocks over others it slides into.
 var bowls := false
+## Hits the body or legs, so the target folds over instead of snapping back.
+var low := false
 var shake := 0.0
