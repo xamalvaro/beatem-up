@@ -1,0 +1,224 @@
+class_name Hero
+extends Fighter
+## The player's firefighter. Feed it one InputFrame per tick.
+
+enum State { FREE, PRE_JUMP, AIR, ATTACK, LAND }
+
+const WALK_SPEED := 1.75
+const JUMP_SPEED := -5.2
+const PRE_JUMP_TICKS := 3
+const LAND_TICKS := 3
+const AIR_STEER := 0.12
+## A press this many ticks early still counts once the hero is free.
+const BUFFER := 10
+## During a move, a press waits longer because hits freeze time.
+const CANCEL_BUFFER := 28
+## After a move ends, the chain can still continue for this long.
+const CHAIN_GRACE := 12
+## A normal can turn into a special this early, for a button pressed too soon.
+const UPGRADE_TICKS := 5
+
+signal move_started(move: Move)
+
+var state := State.FREE
+var move: Move
+var move_tick := 0
+var history := InputHistory.new()
+var _state_tick := 0
+var _contact := false
+var _hit_targets: Array[Fighter] = []
+var _last_press: InputHistory.Press
+var _chain_from: Move
+var _chain_ticks := 0
+
+
+func _init() -> void:
+	half_width = 5.0
+
+
+func tick(frame: InputFrame) -> void:
+	history.record(frame, facing)
+	if tick_hitstop():
+		return
+	_state_tick += 1
+	_chain_ticks = maxi(_chain_ticks - 1, 0)
+	match state:
+		State.FREE:
+			_tick_free(frame)
+		State.PRE_JUMP:
+			_tick_pre_jump(frame)
+		State.AIR:
+			_tick_air(frame)
+		State.ATTACK:
+			_tick_attack(frame)
+		State.LAND:
+			velocity.x = 0.0
+			if _state_tick >= LAND_TICKS:
+				_enter(State.FREE)
+				_tick_free(frame)
+	_show()
+
+
+func is_hitting() -> bool:
+	return state == State.ATTACK and hitstop == 0 and move.is_active_at(move_tick)
+
+
+func hit_box() -> Rect2:
+	var box := move.hit.box
+	if facing < 0:
+		box.position.x = -box.end.x
+	box.position += position
+	return box
+
+
+func can_hit(target: Fighter) -> bool:
+	return target not in _hit_targets
+
+
+func on_hit_landed(target: Fighter) -> void:
+	_hit_targets.append(target)
+	_contact = true
+	hitstop = move.hit.hitstop
+	if move.is_air:
+		velocity = Vector2(-0.6 * facing, -2.6)
+
+
+func _tick_free(frame: InputFrame) -> void:
+	if _act(BUFFER, _chain_from if _chain_ticks > 0 else null):
+		return
+	if frame.direction.x != 0:
+		facing = frame.direction.x
+	velocity.x = 0.0 if frame.direction.y > 0 else frame.direction.x * WALK_SPEED
+	move_body()
+
+
+func _tick_pre_jump(frame: InputFrame) -> void:
+	velocity.x = 0.0
+	if _state_tick < PRE_JUMP_TICKS:
+		return
+	velocity = Vector2(frame.direction.x * WALK_SPEED, JUMP_SPEED)
+	_enter(State.AIR)
+	move_body()
+
+
+func _tick_air(frame: InputFrame) -> void:
+	var press := history.next_press(BUFFER)
+	if press and press.button != "jump":
+		history.consume()
+		_start(HeroMoves.named("drop_kick"), facing)
+		return
+	velocity.x = clampf(velocity.x + frame.direction.x * AIR_STEER, -WALK_SPEED, WALK_SPEED)
+	if move_body():
+		_enter(State.LAND)
+
+
+func _tick_attack(frame: InputFrame) -> void:
+	if _contact and _act(CANCEL_BUFFER, move):
+		return
+	if _upgrade_to_special():
+		return
+	move_tick += 1
+	if move_tick == move.startup_ticks():
+		velocity = Vector2(move.leap.x * facing, move.leap.y)
+	var landed := move_body(0.25)
+	if move.is_air:
+		if landed:
+			_enter(State.LAND)
+	elif move_tick >= move.total_ticks() and on_ground():
+		_chain_from = move
+		_chain_ticks = CHAIN_GRACE
+		_enter(State.FREE)
+		_tick_free(frame)
+
+
+## Starts whatever the oldest waiting press asks for, if it is allowed now.
+## `from` is the move being continued, or null when starting fresh.
+func _act(max_age: int, from: Move) -> bool:
+	var press := history.next_press(max_age)
+	if press == null:
+		return false
+	var cancelling := state == State.ATTACK
+	if press.button == "jump":
+		if cancelling and not move.jump_cancel:
+			return false
+		history.consume()
+		_enter(State.PRE_JUMP)
+		return true
+	if not (cancelling and move.is_special) and _start_special(press):
+		history.consume()
+		return true
+	var command := press.button.trim_prefix("attack_")
+	if history.held_down_at(press.tick):
+		command = "down_" + command
+	var next := ""
+	if from and from.chains.has(command):
+		next = from.chains[command]
+	elif not cancelling:
+		next = HeroMoves.NORMALS[command]
+	if next == "":
+		return false
+	history.consume()
+	_last_press = press
+	_start(HeroMoves.named(next), facing)
+	return true
+
+
+func _upgrade_to_special() -> bool:
+	if move.is_special or move.is_air or _contact or move_tick > UPGRADE_TICKS or _last_press == null:
+		return false
+	return _start_special(_last_press)
+
+
+func _start_special(press: InputHistory.Press) -> bool:
+	for special in HeroMoves.SPECIALS:
+		if special["button"] != press.button:
+			continue
+		var found := history.match_motion(special["motion"], press)
+		if found:
+			_start(HeroMoves.named(special["move"]), found.facing)
+			return true
+	if press.button == "attack_a":
+		# A quarter circle toward the other side turns the hero around.
+		var turned := history.match_motion_either_way("236", press)
+		if turned:
+			_start(HeroMoves.named("shove"), turned.facing)
+			return true
+	return false
+
+
+func _start(new_move: Move, new_facing: int) -> void:
+	_enter(State.ATTACK)
+	move = new_move
+	move_tick = 0
+	facing = new_facing
+	_contact = false
+	_hit_targets.clear()
+	if new_move.is_special:
+		_last_press = null
+	if not new_move.is_air:
+		velocity = Vector2.ZERO
+	move_started.emit(new_move)
+
+
+func _enter(new_state: State) -> void:
+	state = new_state
+	_state_tick = 0
+
+
+func _show() -> void:
+	match state:
+		State.FREE:
+			if history.held_down_at(history.now):
+				show_cel(Cel.at(HeroMoves.crouch, _state_tick))
+			elif velocity.x != 0.0:
+				show_cel(Cel.at(HeroMoves.run, _state_tick, true))
+			else:
+				show_cel(Cel.at(HeroMoves.idle, _state_tick, true))
+		State.PRE_JUMP:
+			show_cel(Cel.at(HeroMoves.pre_jump, 0))
+		State.AIR:
+			show_cel(Cel.at(HeroMoves.rise if velocity.y < 0 else HeroMoves.fall, _state_tick))
+		State.LAND:
+			show_cel(Cel.at(HeroMoves.land, 0))
+		State.ATTACK:
+			show_cel(move.cel_at(move_tick))

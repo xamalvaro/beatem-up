@@ -1,0 +1,154 @@
+class_name HeroMoves
+extends RefCounted
+## Every hero move and drawing in one place. Tune the feel of combat here.
+
+const BODY: Texture2D = preload("res://assets/Don's sprite animation/Player_Concept_3.png")
+const NEW: Texture2D = preload("res://assets/hero/hero_moves.png")
+
+## Checked in order, so 623 wins over 236 when both fit.
+const SPECIALS: Array[Dictionary] = [
+	{"motion": "623", "button": "attack_a", "move": "uppercut"},
+	{"motion": "236", "button": "attack_a", "move": "shove"},
+	{"motion": "236", "button": "attack_b", "move": "flying_kick"},
+	{"motion": "214", "button": "attack_b", "move": "spin_sweep"},
+]
+const NORMALS: Dictionary[String, String] = {
+	"a": "jab", "b": "front_kick", "down_a": "sweep", "down_b": "low_kick",
+}
+
+static var idle: Array[Cel] = [_body(0, 1, 14), _body(0, 2, 14), _body(0, 3, 14), _body(0, 1, 14)]
+static var run: Array[Cel] = [
+	_body(1, 6, 5), _body(1, 7, 5), _body(1, 8, 5), _body(1, 9, 5),
+	_body(1, 10, 5), _body(2, 0, 5), _body(2, 1, 5), _body(2, 2, 5)]
+static var crouch: Array[Cel] = [_body(4, 0, 3), _body(4, 7, 1)]
+static var pre_jump: Array[Cel] = [_body(2, 4)]
+static var rise: Array[Cel] = [_body(2, 5, 6), _body(2, 6)]
+static var fall: Array[Cel] = [_body(2, 6)]
+static var land: Array[Cel] = [_body(2, 4)]
+
+static var _moves: Dictionary[String, Move] = _build()
+
+
+static func named(id: String) -> Move:
+	return _moves[id]
+
+
+static func all() -> Array[Move]:
+	return _moves.values()
+
+
+static func _build() -> Dictionary[String, Move]:
+	var moves: Dictionary[String, Move] = {}
+
+	var jab := _move(moves, "jab", "Jab")
+	jab.startup = [_new(0, 0, 1), _new(0, 1, 3)]
+	jab.active = [_new(0, 2, 3)]
+	jab.recovery = [_new(0, 2, 2), _new(0, 3, 3), _new(0, 4, 3)]
+	jab.hit = _hit(Rect2(0, -28, 20, 14), 6, 5, 18, 0.9)
+	jab.chains = {"a": "cross", "b": "front_kick", "down_a": "sweep", "down_b": "low_kick"}
+
+	var cross := _move(moves, "cross", "Cross")
+	cross.startup = [_new(1, 1, 3), _new(1, 2, 2)]
+	cross.active = [_new(1, 3, 3)]
+	cross.recovery = [_new(1, 3, 4), _new(1, 4, 4), _new(1, 5, 3)]
+	cross.leap = Vector2(1.6, 0)
+	cross.hit = _hit(Rect2(0, -28, 22, 14), 8, 6, 20, 1.1)
+	cross.chains = {"a": "low_kick", "b": "front_kick", "down_a": "sweep", "down_b": "low_kick"}
+
+	var low_kick := _move(moves, "low_kick", "Low kick")
+	low_kick.startup = [_body(5, 10, 3), _body(6, 0, 2)]
+	low_kick.active = [_body(6, 1, 3)]
+	low_kick.recovery = [_body(6, 2, 6), _body(6, 3, 4)]
+	low_kick.leap = Vector2(1.6, 0)
+	low_kick.hit = _hit(Rect2(0, -16, 22, 16), 8, 6, 20, 1.0)
+	low_kick.chains = {"b": "front_kick", "down_a": "sweep"}
+
+	var front_kick := _move(moves, "front_kick", "Front kick")
+	front_kick.startup = [_body(6, 4, 2), _body(6, 6, 3), _body(6, 8, 2)]
+	front_kick.active = [_body(6, 9, 4)]
+	front_kick.recovery = [_body(6, 9, 4), _body(6, 10, 5), _body(7, 0, 5)]
+	front_kick.leap = Vector2(1.8, 0)
+	front_kick.hit = _hit(Rect2(0, -24, 24, 14), 14, 9, 26, 2.2)
+	front_kick.hit.shake = 2.0
+
+	var sweep := _move(moves, "sweep", "Sweep")
+	sweep.startup = [_body(4, 9, 2), _body(5, 0, 3)]
+	sweep.active = [_body(5, 1, 2), _body(5, 2, 2)]
+	sweep.recovery = [_body(5, 3, 5), _body(5, 4, 4), _body(5, 5, 4)]
+	sweep.leap = Vector2(1.6, 0)
+	sweep.hit = _hit(Rect2(0, -12, 24, 12), 10, 8, 0, 0.0)
+	sweep.hit.launch = Vector2(0.8, -2.4)
+
+	var drop_kick := _move(moves, "drop_kick", "Drop kick")
+	drop_kick.is_air = true
+	drop_kick.startup = [_body(2, 7, 2), _body(2, 8, 2)]
+	drop_kick.active = [_body(2, 9, 2), _body(2, 10, 40)]
+	drop_kick.leap = Vector2(2.4, 1.2)
+	drop_kick.hit = _hit(Rect2(-4, -26, 24, 26), 14, 9, 26, 1.8)
+	drop_kick.hit.shake = 2.0
+
+	var uppercut := _move(moves, "uppercut", "Rising uppercut", true)
+	uppercut.startup = [_new(2, 1, 3), _new(2, 2, 2)]
+	uppercut.active = [_new(2, 3, 5)]
+	uppercut.recovery = [_new(2, 3, 7), _new(2, 4, 6), _new(2, 5, 5)]
+	uppercut.jump_cancel = true
+	uppercut.leap = Vector2(1.6, 0)
+	uppercut.hit = _hit(Rect2(-2, -36, 22, 34), 18, 11, 0, 0.0)
+	uppercut.hit.launch = Vector2(0.9, -5.4)
+	uppercut.hit.shake = 3.0
+
+	var shove := _move(moves, "shove", "Breach shove", true)
+	shove.startup = [_new(3, 0, 2), _new(3, 1, 5)]
+	shove.active = [_new(3, 2, 5)]
+	shove.recovery = [_new(3, 2, 6), _new(3, 3, 5), _new(3, 4, 4)]
+	shove.leap = Vector2(2.6, 0)
+	shove.hit = _hit(Rect2(0, -28, 24, 20), 12, 10, 40, 5.0)
+	shove.hit.bowls = true
+	shove.hit.shake = 3.0
+
+	var flying_kick := _move(moves, "flying_kick", "Flying kick", true)
+	flying_kick.startup = [_body(2, 4, 3), _body(2, 7, 2), _body(2, 8, 3)]
+	flying_kick.active = [_body(2, 9, 2), _body(2, 10, 18)]
+	flying_kick.recovery = [_body(2, 4, 8)]
+	flying_kick.leap = Vector2(3.6, -2.4)
+	flying_kick.hit = _hit(Rect2(-4, -26, 26, 26), 18, 7, 0, 0.0)
+	flying_kick.hit.launch = Vector2(2.4, -2.8)
+	flying_kick.hit.shake = 3.0
+
+	var spin := _move(moves, "spin_sweep", "Spinning sweep", true)
+	spin.startup = [_body(4, 9, 2), _body(5, 0, 3)]
+	spin.active = [_body(5, 1, 3), _body(5, 2, 3, true), _body(5, 1, 3), _body(5, 2, 3, true)]
+	spin.recovery = [_body(5, 3, 4), _body(5, 4, 4), _body(5, 5, 4)]
+	spin.hit = _hit(Rect2(-26, -16, 52, 16), 14, 8, 0, 0.0)
+	spin.hit.both_sides = true
+	spin.hit.launch = Vector2(1.6, -3.0)
+	spin.hit.shake = 3.0
+
+	return moves
+
+
+static func _move(moves: Dictionary[String, Move], id: String, title: String, special := false) -> Move:
+	var move := Move.new()
+	move.id = id
+	move.title = title
+	move.is_special = special
+	moves[id] = move
+	return move
+
+
+static func _hit(box: Rect2, damage: int, hitstop: int, stun: int, push: float) -> Hit:
+	var hit := Hit.new()
+	hit.box = box
+	hit.damage = damage
+	hit.hitstop = hitstop
+	hit.stun = stun
+	hit.push = push
+	return hit
+
+
+static func _body(row: int, column: int, ticks := 1, mirrored := false) -> Cel:
+	return Cel.new(BODY, row, column, ticks, mirrored)
+
+
+static func _new(row: int, column: int, ticks := 1) -> Cel:
+	return Cel.new(NEW, row, column, ticks)
