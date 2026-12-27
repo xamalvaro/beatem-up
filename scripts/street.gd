@@ -12,6 +12,7 @@ var run: StreetRun
 var _camera := Camera2D.new()
 var _hud: CombatHud
 var _sparks: HitSparks
+var _blood: Blood
 var _struggle: StrugglePrompt
 var _shake := 0.0
 var _ended_for := 0
@@ -35,6 +36,8 @@ func _input(event: InputEvent) -> void:
 func _physics_process(_delta: float) -> void:
 	run.step(InputFrame.from_devices())
 	_sparks.tick()
+	_drip_blood()
+	_blood.tick()
 	_struggle.tick()
 	_hud.tick(run.arena.combo_hits > 0)
 	_camera.position.x = lerpf(_camera.position.x, run.view_left(), CAMERA_SPEED)
@@ -60,12 +63,17 @@ func _start_run(show_help: bool) -> void:
 	var arena := run.arena
 	arena.position.y = GROUND_Y
 	add_child(arena)
+	_blood = Blood.new()
+	_blood.z_index = 1
+	arena.add_child(_blood)
 	_sparks = HitSparks.new()
 	arena.add_child(_sparks)
 	_struggle = StrugglePrompt.new(arena.hero)
 	arena.add_child(_struggle)
 	arena.hit_landed.connect(_on_hit_landed)
 	arena.hero_hurt.connect(_on_hero_hurt)
+	arena.axe_stuck.connect(func(at: Vector2) -> void: _blood.spray(at, arena.hero.facing, 26, 2.6))
+	arena.hero.axe_kicked_free.connect(func() -> void: _blood.spray(_wound(), arena.hero.facing, 34, 3.2))
 	arena.combo_changed.connect(_hud.show_combo)
 	arena.hero.move_started.connect(_hud.show_move)
 	arena.hero.health_changed.connect(_hud.show_health)
@@ -73,6 +81,22 @@ func _start_run(show_help: bool) -> void:
 	run.wave_cleared.connect(_on_wave_cleared)
 	run.ended.connect(_on_ended)
 	_camera.position.x = run.view_left()
+
+
+## Where the axe head is in the zombie it is stuck in.
+func _wound() -> Vector2:
+	var hero := run.arena.hero
+	return hero.position + Vector2(Arena.STUCK_AT.x * hero.facing, Arena.STUCK_AT.y)
+
+
+## A stuck axe keeps smearing. A dripping axe warns that the next hit sticks.
+func _drip_blood() -> void:
+	var hero := run.arena.hero
+	var now := Engine.get_physics_frames()
+	if hero.state == Hero.State.STUCK and now % 4 == 0:
+		_blood.spray(_wound(), -hero.facing, 2, 1.2)
+	elif hero.axe_is_bloody() and now % 9 == 0:
+		_blood.spray(hero.position + Vector2(8 * hero.facing, -13), hero.facing, 1, 0.3)
 
 
 func _on_wave_started(number: int) -> void:

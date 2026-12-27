@@ -11,6 +11,10 @@ var stun := 16
 var push := 1.0
 ## Not zero: the target leaves the ground at this speed.
 var launch := Vector2.ZERO
+## Takes all of the target's health, however long the combo is.
+var kills := false
+## Stops at the nearest target instead of going through a crowd.
+var one_target := false
 var both_sides := false
 ## The target knocks over others it slides into.
 var bowls := false

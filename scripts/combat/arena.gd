@@ -5,6 +5,7 @@ extends Node2D
 
 signal hit_landed(at: Vector2, hit: Hit)
 signal combo_changed(hits: int, damage: int)
+signal axe_stuck(at: Vector2)
 signal hero_hurt(at: Vector2)
 
 ## Fighters stay this far inside the edges of the screen or street.
@@ -20,6 +21,8 @@ const MIN_BOWL_SPEED := 1.0
 const MAX_ATTACKERS := 2
 const STRIKE_FREEZE := 7
 ## Standing zombies keep this far apart, moving at most this much per tick.
+## Where the axe head sits in a zombie, from the hero's feet, facing right.
+const STUCK_AT := Vector2(12, -22)
 const CROWD_SPACING := 14.0
 const CROWD_PUSH := 0.4
 
@@ -114,7 +117,7 @@ func _fly_axes() -> void:
 				if target == null or _distance(zombie) < _distance(target):
 					target = zombie
 		if target:
-			_apply(HeroMoves.thrown_axe_hit, target, axe.direction, true)
+			_apply(HeroMoves.thrown_axe_hit, target, axe.direction)
 			axe.done = true
 		if axe.done:
 			thrown_axes.remove_at(i)
@@ -184,14 +187,22 @@ func _land_hero_hits() -> void:
 		return
 	var hit := hero.move.hit
 	var box := hero.hit_box()
-	for zombie in zombies:
-		if not zombie.can_be_hit() or not hero.can_hit(zombie) or not box.intersects(zombie.body_box()):
+	var reached := zombies.filter(func(zombie: Zombie) -> bool: return zombie.can_be_hit() and box.intersects(zombie.body_box()))
+	reached.sort_custom(func(a: Zombie, b: Zombie) -> bool: return _distance(a) < _distance(b))
+	for zombie: Zombie in reached:
+		if not hero.can_hit(zombie):
 			continue
 		var away := hero.facing
 		if hit.both_sides and zombie.position.x != hero.position.x:
 			away = 1 if zombie.position.x > hero.position.x else -1
+		var sticks := hero.will_stick() and zombie.state != Zombie.State.AIRBORNE
 		_apply(hit, zombie, away)
 		hero.on_hit_landed(zombie)
+		if sticks:
+			zombie.get_stuck()
+			hero.stick_axe_in(zombie)
+			axe_stuck.emit(hero.position + Vector2(STUCK_AT.x * hero.facing, STUCK_AT.y))
+			return
 
 
 func _land_bowling_hits() -> void:
@@ -206,9 +217,9 @@ func _land_bowling_hits() -> void:
 				_apply(HeroMoves.bowl_hit, other, 1 if ball.velocity.x > 0 else -1)
 
 
-func _apply(hit: Hit, zombie: Zombie, away: int, full_damage := false) -> void:
+func _apply(hit: Hit, zombie: Zombie, away: int) -> void:
 	var scale_by := clampf(1.0 - DAMAGE_FALLOFF * (combo_hits - 1), MIN_DAMAGE_SCALE, 1.0)
-	if full_damage:
+	if hit.kills:
 		scale_by = 1.0
 	var damage := maxi(roundi(hit.damage * scale_by), 1)
 	zombie.take_hit(hit, damage, away)

@@ -21,4 +21,7 @@
 - **Street run**: one attempt at the street, from the start until the hero wins or is knocked out.
 - **Wave**: one group of zombies. The screen is locked until all of them are dead.
 - **Bandage**: heals the hero on touch. It stays on the street while they are at full health.
+- **Drop kick**: the attack from a jump. It kills the nearest zombie in one hit, then leaves the hero down, hit or miss.
+- **Down**: the hero is on the ground after a drop kick, can't act, and can be hurt or grabbed.
+- **Stuck axe**: after three axe hits in a row, the fourth stays in the zombie until the hero kicks it off. Any other hit resets the count.
 - **Slam**: the heavy axe attack from pressing both attack buttons together.

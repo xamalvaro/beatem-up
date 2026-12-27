@@ -2,7 +2,7 @@ class_name Hero
 extends Fighter
 ## The player's firefighter. Feed it one InputFrame per tick.
 
-enum State { FREE, PRE_JUMP, AIR, ATTACK, LAND, HURT, GRABBED, KNOCKED_OUT }
+enum State { FREE, PRE_JUMP, AIR, ATTACK, LAND, DOWN, STUCK, HURT, GRABBED, KNOCKED_OUT }
 
 const WALK_SPEED := 1.75
 const JUMP_SPEED := -5.2
@@ -21,6 +21,13 @@ const UPGRADE_TICKS := 5
 const TOGETHER_TICKS := 3
 
 const MAX_HEALTH := 100
+## This many axe hits in a row are clean, and the next one gets stuck.
+const CLEAN_AXE_HITS := 3
+## The hero tugs at least this long before a kick can free the axe.
+const STUCK_TICKS := 26
+## Without a kick from the player, the hero does it alone this late.
+const STUCK_TICKS_ALONE := 80
+
 const HURT_TICKS := 20
 ## After getting up from a hit or a grab, nothing can touch the hero this long.
 const SAFE_AFTER_HURT := 40
@@ -33,6 +40,7 @@ signal move_started(move: Move)
 signal health_changed(health: int)
 signal axe_thrown
 signal axe_picked_up
+signal axe_kicked_free
 
 var state := State.FREE
 var health := MAX_HEALTH
@@ -47,11 +55,14 @@ var move_tick := 0
 var history := InputHistory.new()
 var _state_tick := 0
 var _contact := false
+var _contact_tick := 0
 var _hit_targets: Array[Fighter] = []
 var _last_press: InputHistory.Press
 var _chain_from: Move
 var _chain_ticks := 0
 var _grabber: Zombie
+var _axe_hits := 0
+var _stuck_in: Zombie
 
 
 func _init() -> void:
@@ -79,6 +90,13 @@ func tick(frame: InputFrame) -> void:
 			if _state_tick >= LAND_TICKS:
 				_enter(State.FREE)
 				_tick_free(frame)
+		State.DOWN:
+			move_body(0.12)
+			if _state_tick >= Cel.length_of(HeroMoves.get_up):
+				_enter(State.FREE)
+				_tick_free(frame)
+		State.STUCK:
+			_tick_stuck()
 		State.HURT:
 			move_body(0.12)
 			if _state_tick >= HURT_TICKS and on_ground():
@@ -93,6 +111,28 @@ func tick(frame: InputFrame) -> void:
 
 func can_be_attacked() -> bool:
 	return safe_ticks == 0 and state not in [State.HURT, State.GRABBED, State.KNOCKED_OUT]
+
+
+## Helpless for a while, which draws the zombies in.
+func is_exposed() -> bool:
+	return state == State.DOWN or state == State.STUCK
+
+
+## The axe is so bloody that its next hit gets stuck. Any other hit wipes it.
+func axe_is_bloody() -> bool:
+	return has_axe and _axe_hits >= CLEAN_AXE_HITS
+
+
+func will_stick() -> bool:
+	return axe_is_bloody() and move.swings_axe and not _contact
+
+
+func stick_axe_in(zombie: Zombie) -> void:
+	velocity = Vector2.ZERO
+	history.forget_presses()
+	_axe_hits = 0
+	_enter(State.STUCK)
+	_stuck_in = zombie
 
 
 ## Returns false when the hero can't be hurt right now.
@@ -157,12 +197,15 @@ func hit_box() -> Rect2:
 
 
 func can_hit(target: Fighter) -> bool:
-	return target not in _hit_targets
+	return target not in _hit_targets and not (_contact and move.hit.one_target)
 
 
 func on_hit_landed(target: Fighter) -> void:
 	_hit_targets.append(target)
+	if not _contact:
+		_axe_hits = _axe_hits + 1 if move.swings_axe else 0
 	_contact = true
+	_contact_tick = move_tick
 	hitstop = move.hit.hitstop
 	if move.is_air:
 		velocity = Vector2(-move.rebound.x * facing, move.rebound.y)
@@ -208,6 +251,16 @@ func _tick_grabbed(frame: InputFrame) -> void:
 	_enter(State.FREE)
 
 
+func _tick_stuck() -> void:
+	if _state_tick < STUCK_TICKS:
+		return
+	var kick := history.waiting_presses(STUCK_TICKS_ALONE).any(func(press: InputHistory.Press) -> bool: return press.button == "attack_b")
+	if kick or _state_tick >= STUCK_TICKS_ALONE:
+		history.forget_presses()
+		_start(HeroMoves.named(HeroMoves.AXE_KICK_FREE), facing)
+		axe_kicked_free.emit()
+
+
 func _tick_attack(frame: InputFrame) -> void:
 	if _contact and on_ground() and _act(frame, CANCEL_BUFFER, move):
 		return
@@ -222,7 +275,7 @@ func _tick_attack(frame: InputFrame) -> void:
 	var landed := move_body(0.25)
 	if move.is_air:
 		if landed:
-			_enter(State.LAND)
+			_enter(State.DOWN if move.falls_down else State.LAND)
 	elif move_tick >= move.total_ticks() and on_ground():
 		_chain_from = move
 		_chain_ticks = CHAIN_GRACE if _contact else 0
@@ -253,6 +306,7 @@ func _act_on(press: InputHistory.Press, frame: InputFrame, from: Move) -> bool:
 		if cancelling or not axe_in_reach or has_axe:
 			return false
 		has_axe = true
+		_axe_hits = 0
 		axe_picked_up.emit()
 		return true
 	if press.button == "throw":
@@ -337,6 +391,9 @@ func _start(new_move: Move, new_facing: int) -> void:
 
 
 func _enter(new_state: State) -> void:
+	if _stuck_in:
+		_stuck_in.come_loose()
+		_stuck_in = null
 	state = new_state
 	_state_tick = 0
 
@@ -349,21 +406,30 @@ func _show() -> void:
 			if history.held_down_at(history.now):
 				_show_with_axe(Cel.at(HeroMoves.crouch, _state_tick), Vector2(0, 5))
 			elif velocity.x != 0.0:
-				_show_with_axe(Cel.at(HeroMoves.run, _state_tick, true))
+				_show_axe_on_back(Cel.at(HeroMoves.run, _state_tick, true))
 			else:
 				_show_with_axe(Cel.at(HeroMoves.idle, _state_tick, true))
 		State.PRE_JUMP:
 			_show_with_axe(Cel.at(HeroMoves.pre_jump, 0), Vector2(0, 3))
 		State.AIR:
-			_show_with_axe(Cel.at(HeroMoves.rise if velocity.y < 0 else HeroMoves.fall, _state_tick))
+			_show_axe_on_back(Cel.at(HeroMoves.rise if velocity.y < 0 else HeroMoves.fall, _state_tick))
 		State.LAND:
 			_show_with_axe(Cel.at(HeroMoves.land, 0), Vector2(0, 3))
 		State.ATTACK:
 			var cel := move.cel_at(move_tick)
+			if _contact and not move.after_hit.is_empty():
+				cel = Cel.at(move.after_hit, move_tick - _contact_tick)
 			if cel.overlay or move.throws_axe:
 				show_cel(cel)
+			elif move.is_air:
+				_show_with_axe(cel, Vector2(0, 5), true)
 			else:
 				_show_with_axe(cel, move.axe_offset)
+		State.DOWN:
+			_show_with_axe(Cel.at(HeroMoves.get_up, _state_tick), Vector2(0, 4))
+		State.STUCK:
+			_jitter = 1.0 if _state_tick / 3 % 4 == 0 else 0.0
+			show_cel(HeroMoves.axe_stuck[0])
 		State.HURT:
 			_show_with_axe(Cel.at(HeroMoves.hurt, _state_tick))
 		State.GRABBED:
@@ -372,5 +438,9 @@ func _show() -> void:
 			show_cel(Cel.at(HeroMoves.knocked_out, _state_tick))
 
 
-func _show_with_axe(cel: Cel, offset := Vector2.ZERO) -> void:
-	show_cel(cel, HeroMoves.carried_axe if has_axe else null, offset)
+func _show_with_axe(cel: Cel, offset := Vector2.ZERO, behind := false) -> void:
+	show_cel(cel, HeroMoves.carried_axe if has_axe else null, offset, behind)
+
+
+func _show_axe_on_back(cel: Cel) -> void:
+	show_cel(cel, HeroMoves.axe_on_back if has_axe else null, Vector2(5, 1), true)

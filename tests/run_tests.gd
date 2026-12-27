@@ -35,6 +35,13 @@ func _init() -> void:
 		_axe_moves_and_chains(side)
 		_thrown_axe_kills_one_zombie(side)
 	_axe_is_picked_up_only_when_close()
+	_the_drop_kick_kills_and_leaves_the_hero_down(1)
+	_the_drop_kick_kills_and_leaves_the_hero_down(-1)
+	_a_missed_drop_kick_is_open_to_attack()
+	_the_fourth_axe_hit_sticks(1)
+	_the_fourth_axe_hit_sticks(-1)
+	_the_axe_comes_free_alone_or_when_hurt()
+	_other_hits_wipe_the_axe()
 	_bandages_heal_once()
 	_the_street_locks_and_opens()
 	_the_locked_screen_holds()
@@ -387,6 +394,98 @@ func _axe_is_picked_up_only_when_close() -> void:
 	arena.add_axe(arena.hero.position.x)
 	_play(arena, "5e 5*5", 1)
 	_check(arena.axes.size() == 1, "a second axe stays while one is held")
+
+
+func _the_drop_kick_kills_and_leaves_the_hero_down(side: int) -> void:
+	var arena := _arena(side, 30.0)
+	arena.zombies[0].fights_back = true
+	arena.zombies[0].attack_delay = 9999
+	var second := arena.add_zombie(arena.zombies[0].position.x + 4.0 * side)
+	second.attack_delay = 9999
+	_play(arena, "5j 6*14 6a", side)
+	var hero := arena.hero
+	for i in 90:
+		if hero.state != Hero.State.DOWN:
+			_play(arena, "5", side)
+	_check(hero.state == Hero.State.DOWN, "a drop kick leaves the hero down (side %d)" % side)
+	var dead := 0
+	for zombie in [arena.zombies[0], second]:
+		dead += int(not zombie.is_alive())
+	_check(dead == 1, "a drop kick kills one zombie, killed %d (side %d)" % [dead, side])
+	_play(arena, "6a 6j 4b 5*20", side)
+	_check(hero.state == Hero.State.DOWN and hero.can_be_attacked(), "mashing doesn't cut the fall short (side %d)" % side)
+	for zombie in arena.zombies:
+		zombie.position.x += 400.0 * side
+	_play(arena, "5*60", side)
+	_check(hero.state == Hero.State.FREE, "the hero gets back up (side %d)" % side)
+
+
+func _the_fourth_axe_hit_sticks(side: int) -> void:
+	var arena := _bloody_axe(side)
+	var zombie := arena.zombies[0]
+	var hero := arena.hero
+	_play(arena, "5b 5*14", side)
+	_check(hero.state == Hero.State.STUCK and zombie.state == Zombie.State.STUCK, "the fourth axe hit sticks (side %d)" % side)
+	_play(arena, "5a 6j 4 5*8", side)
+	_check(hero.state == Hero.State.STUCK, "nothing but a kick frees the axe (side %d)" % side)
+	_play(arena, "5b 5*30", side)
+	_check(_started.back() == "axe_kick_free" and hero.state != Hero.State.STUCK, "kicking frees the axe (side %d)" % side)
+	_check(zombie.state != Zombie.State.STUCK and hero.has_axe, "the zombie comes off and the hero keeps the axe (side %d)" % side)
+	_play(arena, "5*60", side)
+	_check(hero.state == Hero.State.FREE and not hero.axe_is_bloody(), "the count starts over (side %d)" % side)
+
+
+func _the_axe_comes_free_alone_or_when_hurt() -> void:
+	var arena := _bloody_axe(1)
+	_play(arena, "5b 5*130", 1)
+	_check(_started.back() == "axe_kick_free", "the hero frees the axe alone in the end")
+	arena = _bloody_axe(1)
+	_play(arena, "5b 5*14", 1)
+	arena.hero.take_hit(10, -1, 0)
+	_check(arena.zombies[0].state == Zombie.State.STUNNED and arena.hero.has_axe, "a hit on the hero lets the zombie go")
+	arena = _bloody_axe(1)
+	_play(arena, "5b 5*14", 1)
+	arena.hero.lose_health(Hero.MAX_HEALTH)
+	_play(arena, "5*60", 1)
+	_check(arena.zombies[0].state != Zombie.State.STUCK, "a knockout lets the zombie go")
+	arena = _bloody_axe(1)
+	arena.zombies[0].fights_back = true
+	arena.zombies[0].health = 1
+	_play(arena, "5b 5*14", 1)
+	_check(arena.zombies[0].state == Zombie.State.STUCK, "a dead zombie stays on the axe")
+	_play(arena, "5b 5*300", 1)
+	_check(arena.zombies.is_empty(), "a dead zombie is cleared after the kick")
+
+
+func _other_hits_wipe_the_axe() -> void:
+	var arena := _bloody_axe(1)
+	_play(arena, "2b 5*50", 1)
+	_check(not arena.hero.axe_is_bloody(), "a kick resets the count")
+
+
+## An axe that has landed three hits in a row on a training partner.
+func _bloody_axe(side: int) -> Arena:
+	var arena := _arena(side, 18.0)
+	arena.hero.has_axe = true
+	for i in 3:
+		arena.zombies[0].position.x = arena.hero.position.x + 18.0 * side
+		_play(arena, "5a 5*60", side)
+	arena.zombies[0].position.x = arena.hero.position.x + 18.0 * side
+	_check(arena.hero.axe_is_bloody(), "three axe hits bloody the axe (side %d)" % side)
+	return arena
+
+
+func _a_missed_drop_kick_is_open_to_attack() -> void:
+	var arena := _arena(1, 1500.0)
+	_play(arena, "5j 5*14 5a", 1)
+	for i in 90:
+		if arena.hero.state != Hero.State.DOWN:
+			_play(arena, "5", 1)
+	_check(arena.hero.state == Hero.State.DOWN, "a missed drop kick leaves the hero down")
+	var zombie := arena.add_zombie(arena.hero.position.x + 30.0)
+	zombie.attack_delay = 0
+	_play(arena, "5*50", 1)
+	_check(arena.hero.health < Hero.MAX_HEALTH or arena.hero.state == Hero.State.GRABBED, "a zombie can punish it")
 
 
 func _bandages_heal_once() -> void:

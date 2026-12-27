@@ -5,6 +5,7 @@ extends RefCounted
 const BODY: Texture2D = preload("res://assets/Don's sprite animation/Player_Concept_3.png")
 const SWINGS: Texture2D = preload("res://assets/Don's sprite animation/Swing_Animations.png")
 const SWING_SIZE := 36
+const SPIN: Texture2D = preload("res://assets/hero/spinning_sweep.png")
 const NEW: Texture2D = preload("res://assets/hero/hero_moves.png")
 
 ## Checked in order, so 623 wins over 236 when both fit.
@@ -26,6 +27,8 @@ const WITH_AXE: Dictionary[String, String] = {
 ## Both attack buttons at once, with the axe.
 const AXE_HEAVY := "axe_heavy"
 const AXE_THROW := "axe_throw"
+## Boots a zombie off the stuck axe.
+const AXE_KICK_FREE := "axe_kick_free"
 
 static var idle: Array[Cel] = [_body(0, 1, 14), _body(0, 2, 14), _body(0, 3, 14), _body(0, 1, 14)]
 static var run: Array[Cel] = [
@@ -38,10 +41,17 @@ static var fall: Array[Cel] = [_body(2, 6)]
 static var land: Array[Cel] = [_body(2, 4)]
 static var hurt: Array[Cel] = [_new(5, 0, 7), _new(5, 1, 8), _new(5, 2, 5)]
 static var knocked_out: Array[Cel] = [_new(6, 0, 7), _new(6, 1, 12), _new(6, 2, 6), _new(6, 3)]
+## Flat on the ground after a drop kick, then slowly back up.
+static var get_up: Array[Cel] = [
+	_body(3, 1, 3), _body(3, 2, 26), _body(3, 3, 12), _body(3, 8, 12), _body(3, 9, 11), _body(3, 10, 10)]
 static var struggle: Array[Cel] = [_body(0, 4, 5), _body(0, 5, 5), _body(0, 6, 5), _body(0, 7, 5)]
 
-## The axe at the hero's side, drawn over any pose with free hands.
+## The axe at the hero's side while standing.
 static var carried_axe := _axe_only(0)
+## The axe on the hero's back, drawn behind the body.
+static var axe_on_back := _axe_only(3)
+## Both hands on the axe while it is stuck in a zombie.
+static var axe_stuck: Array[Cel] = [_swing(7, 1)]
 
 ## What a shoved zombie does to the ones it slides into.
 static var bowl_hit := _bowl_hit()
@@ -109,8 +119,13 @@ static func _build() -> Dictionary[String, Move]:
 	drop_kick.active = [_body(2, 9, 2), _body(2, 10, 40)]
 	drop_kick.leap = Vector2(2.4, 1.2)
 	drop_kick.rebound = Vector2(0.6, -2.6)
-	drop_kick.hit = _hit(Rect2(-4, -26, 24, 26), 14, 9, 26, 1.8)
-	drop_kick.hit.shake = 2.0
+	drop_kick.after_hit = [_body(2, 10, 8), _body(3, 0, 10), _body(3, 1)]
+	drop_kick.falls_down = true
+	drop_kick.hit = _hit(Rect2(-4, -26, 24, 26), Zombie.MAX_HEALTH, 13, 0, 0.0)
+	drop_kick.hit.kills = true
+	drop_kick.hit.one_target = true
+	drop_kick.hit.launch = Vector2(3.2, -2.8)
+	drop_kick.hit.shake = 4.0
 
 	var uppercut := _move(moves, "uppercut", "Rising uppercut", true)
 	uppercut.startup = [_new(2, 1, 3), _new(2, 2, 2)]
@@ -141,9 +156,9 @@ static func _build() -> Dictionary[String, Move]:
 	flying_kick.hit.shake = 3.0
 
 	var spin := _move(moves, "spin_sweep", "Spinning sweep", true)
-	spin.startup = [_body(4, 9, 2), _body(5, 0, 3)]
-	spin.active = [_body(5, 1, 3), _body(5, 2, 3, true), _body(5, 1, 3), _body(5, 2, 3, true)]
-	spin.recovery = [_body(5, 3, 4), _body(5, 4, 4), _body(5, 5, 4)]
+	spin.startup = [_turn(0, 3), _turn(1, 5)]
+	spin.active = [_turn(2, 4), _turn(3, 4), _turn(4, 4), _turn(5, 5), _turn(6, 4), _turn(7, 5)]
+	spin.recovery = [_turn(7, 3), _turn(8, 7)]
 	spin.hit = _hit(Rect2(-26, -16, 52, 16), 14, 8, 0, 0.0)
 	spin.axe_offset = Vector2(0, 7)
 	spin.hit.both_sides = true
@@ -159,6 +174,7 @@ static func _add_axe_moves(moves: Dictionary[String, Move]) -> void:
 	chop.startup = [_swing(3, 3), _swing(5, 2)]
 	chop.active = [_swing(6, 3)]
 	chop.recovery = [_swing(7, 6), _swing(2, 4)]
+	chop.swings_axe = true
 	chop.leap = Vector2(1.2, 0)
 	chop.hit = _hit(Rect2(0, -34, 26, 28), 14, 7, 22, 1.0)
 	chop.chains = {"a": "axe_rise", "b": "axe_swing", "down_a": "sweep", "down_b": "low_kick"}
@@ -167,6 +183,7 @@ static func _add_axe_moves(moves: Dictionary[String, Move]) -> void:
 	rise.startup = [_swing(9, 4)]
 	rise.active = [_swing(8, 3)]
 	rise.recovery = [_swing(7, 6), _swing(3, 4)]
+	rise.swings_axe = true
 	rise.leap = Vector2(1.6, 0)
 	rise.hit = _hit(Rect2(0, -28, 26, 26), 14, 7, 24, 1.0)
 	rise.chains = {"b": "axe_swing", "down_a": "sweep", "down_b": "low_kick"}
@@ -175,6 +192,7 @@ static func _add_axe_moves(moves: Dictionary[String, Move]) -> void:
 	swing.startup = [_swing(3, 2), _swing(4, 3), _swing(5, 4)]
 	swing.active = [_swing(6, 2), _swing(8, 3)]
 	swing.recovery = [_swing(9, 9), _swing(2, 5)]
+	swing.swings_axe = true
 	swing.leap = Vector2(2.0, 0)
 	swing.hit = _hit(Rect2(0, -36, 28, 34), 24, 11, 28, 2.6)
 	swing.hit.shake = 3.0
@@ -183,10 +201,19 @@ static func _add_axe_moves(moves: Dictionary[String, Move]) -> void:
 	heavy.startup = [_swing(4, 6), _swing(5, 9)]
 	heavy.active = [_swing(6, 2), _swing(8, 4)]
 	heavy.recovery = [_swing(9, 14), _swing(2, 6)]
+	heavy.swings_axe = true
 	heavy.leap = Vector2(3.0, 0)
 	heavy.hit = _hit(Rect2(-2, -38, 32, 38), 40, 14, 0, 0.0)
 	heavy.hit.launch = Vector2(2.0, -3.6)
 	heavy.hit.shake = 5.0
+
+	var kick_free := _move(moves, AXE_KICK_FREE, "Kick free", true)
+	kick_free.startup = [_with_stuck_axe(_body(6, 6, 4)), _with_stuck_axe(_body(6, 8, 3))]
+	kick_free.active = [_with_stuck_axe(_body(6, 9, 4))]
+	kick_free.recovery = [_with_stuck_axe(_body(6, 9, 5)), _with_stuck_axe(_body(6, 10, 6)), _with_stuck_axe(_body(7, 0, 5))]
+	kick_free.hit = _hit(Rect2(0, -26, 26, 18), 10, 9, 0, 0.0)
+	kick_free.hit.launch = Vector2(2.6, -2.4)
+	kick_free.hit.shake = 3.0
 
 	var throwing := _move(moves, AXE_THROW, "Axe throw")
 	var windup := _new(4, 0, 7)
@@ -219,6 +246,7 @@ static func _hit(box: Rect2, damage: int, hitstop: int, stun: int, push: float) 
 
 static func _thrown_axe_hit() -> Hit:
 	var hit := _hit(Rect2(), Zombie.MAX_HEALTH, 12, 0, 0.0)
+	hit.kills = true
 	hit.launch = Vector2(2.4, -3.0)
 	hit.shake = 4.0
 	return hit
@@ -241,6 +269,16 @@ static func _swing(frame: int, ticks: int) -> Cel:
 	var cel := Cel.new(SWINGS, 4 + body / 5, body % 5, ticks)
 	cel.size = SWING_SIZE
 	cel.overlay = _axe_only(frame)
+	return cel
+
+
+## One frame of the spinning sweep's full turn.
+static func _turn(frame: int, ticks: int) -> Cel:
+	return Cel.new(SPIN, 0, frame, ticks)
+
+
+static func _with_stuck_axe(cel: Cel) -> Cel:
+	cel.overlay = _axe_only(7)
 	return cel
 
 

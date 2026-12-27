@@ -12,6 +12,8 @@ Down, Down-Fwd, Fwd + S  shove    + D  flying kick
 Down, Down-Back, Back + D  spinning sweep
 Fwd, Down, Down-Fwd + S  uppercut, then Space, S
 E pick up axe   T throw it   S+D together: axe slam
+Jump, then S or D  drop kick: kills, but leaves you down
+Axe dripping? Its next hit sticks: kick (D) to free it
 Grabbed? Mash any button to break free
 Gamepad: X punch  Y kick  A jump  B pick up  RB throw
 Tab or Back hides this"""

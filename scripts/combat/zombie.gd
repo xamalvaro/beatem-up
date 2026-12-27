@@ -6,7 +6,7 @@ extends Fighter
 enum State {
 	IDLE, WALK,
 	LUNGE_WINDUP, LUNGE, PRONE,
-	GRAB_WINDUP, GRABBING, RECOVER,
+	GRAB_WINDUP, GRABBING, STUCK, RECOVER,
 	STUNNED, AIRBORNE, DOWN, RISING, DYING, DEAD,
 }
 
@@ -29,12 +29,16 @@ const LUNGE_TICKS := 14
 const LUNGE_SPEED := 2.6
 const LUNGE_DAMAGE := 10
 const PRONE_TICKS := 40
+## Zombies hurry toward a hero who is down or has the axe stuck.
+const HURRY_SPEED := 1.1
 const GRAB_RANGE := 17.0
 const GRAB_WINDUP_TICKS := 24
 const GRAB_COOLDOWN := 240
 ## Holding on, it bites for this much every so many ticks.
 const BITE_DAMAGE := 2
 const BITE_EVERY := 24
+const STUCK_DISTANCE := 15.0
+const LOOSE_STUN := 24
 const HOLD_DISTANCE := 9.0
 const RECOVER_TICKS := 26
 const FIRST_ATTACK_DELAY := 40
@@ -103,13 +107,13 @@ func can_be_hit() -> bool:
 	match state:
 		State.AIRBORNE:
 			return _air_hits < MAX_AIR_HITS
-		State.DOWN, State.RISING, State.GRABBING, State.DYING, State.DEAD:
+		State.DOWN, State.RISING, State.GRABBING, State.STUCK, State.DYING, State.DEAD:
 			return false
 	return true
 
 
 func is_reeling() -> bool:
-	return state in [State.STUNNED, State.AIRBORNE, State.DOWN, State.DYING]
+	return state in [State.STUNNED, State.AIRBORNE, State.DOWN, State.STUCK, State.DYING]
 
 
 ## Busy with an attack, and so using up one of the crowd's turns.
@@ -158,6 +162,19 @@ func release() -> void:
 	if state == State.GRABBING:
 		grab_delay = GRAB_COOLDOWN
 		_enter(State.RECOVER)
+
+
+## The axe holds this zombie up, dead or alive, until the hero kicks it off.
+func get_stuck() -> void:
+	velocity = Vector2.ZERO
+	_reaction = _hit_high
+	_enter(State.STUCK)
+
+
+func come_loose() -> void:
+	if state == State.STUCK:
+		_stun_left = LOOSE_STUN
+		_enter(State.STUNNED)
 
 
 ## `away` is 1 or -1, the side the hit pushes toward.
@@ -213,6 +230,8 @@ func tick(hero: Hero, may_attack: bool, in_front: bool) -> void:
 				_try_grab(hero)
 		State.GRABBING:
 			_hold(hero)
+		State.STUCK:
+			position.x = move_toward(position.x, hero.position.x - STUCK_DISTANCE * facing, 2.0)
 		State.RECOVER:
 			if _state_tick >= RECOVER_TICKS:
 				_recover()
@@ -251,7 +270,7 @@ func _hunt(hero: Hero, may_attack: bool, in_front: bool) -> void:
 		if state != State.WALK:
 			_enter(State.WALK)
 		return
-	if may_attack and attack_delay == 0:
+	if may_attack and (attack_delay == 0 or hero.is_exposed()):
 		if distance <= GRAB_RANGE and grab_delay == 0:
 			_begin_attack(State.GRAB_WINDUP)
 			return
@@ -260,7 +279,7 @@ func _hunt(hero: Hero, may_attack: bool, in_front: bool) -> void:
 			return
 	var stop_at := GRAB_RANGE - 2.0 if in_front else WAIT_DISTANCE
 	if distance > stop_at:
-		velocity.x = WALK_SPEED * facing
+		velocity.x = (HURRY_SPEED if hero.is_exposed() else WALK_SPEED) * facing
 		if state != State.WALK:
 			_enter(State.WALK)
 	else:
@@ -321,7 +340,7 @@ func _show() -> void:
 			show_cel(Cel.at(_bite, _state_tick, true))
 		State.RECOVER:
 			show_cel(Cel.at(_recovering, _state_tick))
-		State.STUNNED:
+		State.STUNNED, State.STUCK:
 			show_cel(Cel.at(_reaction, _state_tick))
 		State.AIRBORNE:
 			show_cel(Cel.at(_launched, _state_tick, true))

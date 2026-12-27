@@ -14,6 +14,7 @@ var _flash := 0
 var _cel: Cel
 var _held: Cel
 var _held_offset := Vector2.ZERO
+var _held_behind := false
 var _jitter := 0.0
 
 
@@ -54,11 +55,12 @@ func flash() -> void:
 	_flash = 4
 
 
-## `held` is an extra drawing on top, moved by `held_offset`.
-func show_cel(cel: Cel, held: Cel = null, held_offset := Vector2.ZERO) -> void:
+## `held` is an extra drawing on top or behind, moved by `held_offset`.
+func show_cel(cel: Cel, held: Cel = null, held_offset := Vector2.ZERO, held_behind := false) -> void:
 	_cel = cel
 	_held = held if held else cel.overlay
 	_held_offset = held_offset
+	_held_behind = held_behind
 	queue_redraw()
 
 
@@ -69,8 +71,10 @@ func _draw() -> void:
 	draw_rect(feet_shadow, Color(0, 0, 0, 0.35))
 	var flipped := (facing < 0) != _cel.mirrored
 	draw_set_transform(Vector2(_jitter, 0), 0.0, Vector2(-1 if flipped else 1, 1))
+	if _held and _held_behind:
+		_draw_cel(_held, _held_offset)
 	_draw_cel(_cel, Vector2.ZERO)
-	if _held:
+	if _held and not _held_behind:
 		_draw_cel(_held, _held_offset)
 
 

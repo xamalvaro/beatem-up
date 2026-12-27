@@ -18,8 +18,14 @@ var leap := Vector2.ZERO
 var is_air := false
 ## Where the carried axe sits during a move with free hands.
 var axe_offset := Vector2.ZERO
+## A swing of the axe, which counts toward getting it stuck.
+var swings_axe := false
 ## Lets go of the axe when the move becomes active.
 var throws_axe := false
+## Shown instead of the active drawings once an air move has hit.
+var after_hit: Array[Cel] = []
+## The hero ends up on the ground, open to attack, hit or miss.
+var falls_down := false
 ## Speed the hero bounces off with when an air move hits, x pointing backward.
 var rebound := Vector2.ZERO
 
