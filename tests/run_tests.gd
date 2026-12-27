@@ -35,6 +35,10 @@ func _init() -> void:
 		_axe_moves_and_chains(side)
 		_thrown_axe_kills_one_zombie(side)
 	_axe_is_picked_up_only_when_close()
+	_bandages_heal_once()
+	_the_street_locks_and_opens()
+	_the_street_can_be_won()
+	_the_street_can_be_lost()
 	_attacks_give_warning()
 	_a_grab_during_a_hit_freeze_can_be_mashed()
 	_long_fights_never_lock_up()
@@ -380,6 +384,105 @@ func _axe_is_picked_up_only_when_close() -> void:
 	arena.add_axe(arena.hero.position.x)
 	_play(arena, "5e 5*5", 1)
 	_check(arena.axes.size() == 1, "a second axe stays while one is held")
+
+
+func _bandages_heal_once() -> void:
+	var arena := _arena(1, 1500.0)
+	arena.add_bandage(330.0)
+	_play(arena, "6*30", 1)
+	_check(arena.bandages.size() == 1, "a bandage is not wasted at full health")
+	arena.hero.health = 40
+	_play(arena, "4*30", 1)
+	_check(arena.hero.health == 40 + BandagePickup.HEAL and arena.bandages.is_empty(), "a bandage heals on touch, once")
+	arena.add_bandage(arena.hero.position.x)
+	arena.hero.health = 90
+	_play(arena, "5", 1)
+	_check(arena.hero.health == Hero.MAX_HEALTH, "healing stops at full health")
+
+
+func _the_street_locks_and_opens() -> void:
+	var run := _street()
+	var right := InputFrame.create(Vector2i(1, 0))
+	for i in 400:
+		if run.state == StreetRun.State.WALKING:
+			run.step(right)
+	_check(run.state == StreetRun.State.FIGHTING, "walking right starts the first wave")
+	for i in 20:
+		run.step(right)
+	for i in 300:
+		run.arena.hero.health = Hero.MAX_HEALTH
+		run.step(right)
+	var view := run.view_left()
+	_check(run.arena.hero.position.x <= view + StreetRun.VIEW, "the hero can't leave a locked screen")
+	var most := 0
+	for i in 2000:
+		run.arena.hero.health = Hero.MAX_HEALTH
+		run.step(InputFrame.new())
+		most = maxi(most, run.arena.zombies.size())
+	_check(most == run.waves[0].arrivals.size(), "every zombie of the wave arrives, saw %d" % most)
+	_check(run.state == StreetRun.State.FIGHTING, "the screen stays locked while zombies live")
+	_beat_everyone(run)
+	_check(run.state == StreetRun.State.WALKING and run.wave_index == 1, "clearing the wave opens the street")
+
+
+func _the_street_can_be_won() -> void:
+	var run := _street()
+	var seen_alive := 0
+	for i in 60 * 60 * 5:
+		if run.state == StreetRun.State.WON:
+			break
+		run.arena.hero.health = Hero.MAX_HEALTH
+		run.step(_simple_player(run.arena, i))
+		seen_alive = maxi(seen_alive, run.arena.zombies.filter(func(z: Zombie) -> bool: return z.is_alive()).size())
+	_check(run.state == StreetRun.State.WON, "a simple player reaches the end, got to wave %d" % (run.wave_index + 1))
+	_check(seen_alive <= StreetRun.MAX_ALIVE, "never more than %d zombies at once, saw %d" % [StreetRun.MAX_ALIVE, seen_alive])
+
+
+func _the_street_can_be_lost() -> void:
+	var run := _street()
+	var ends := [0]
+	run.ended.connect(func(_won: bool) -> void: ends[0] += 1)
+	for i in 60 * 60:
+		run.step(InputFrame.create(Vector2i(1 if run.state == StreetRun.State.WALKING else 0, 0)))
+	_check(run.state == StreetRun.State.LOST, "standing still loses")
+	_check(ends[0] == 1, "the end is announced once, got %d" % ends[0])
+
+
+func _street() -> StreetRun:
+	var run := StreetRun.new()
+	root.add_child(run.arena)
+	return run
+
+
+func _beat_everyone(run: StreetRun) -> void:
+	for i in 1000:
+		for zombie in run.arena.zombies:
+			if zombie.can_be_hit() and zombie.is_alive():
+				zombie.take_hit(HeroMoves.thrown_axe_hit, Zombie.MAX_HEALTH, 1)
+		run.arena.hero.health = Hero.MAX_HEALTH
+		# Mash, in case a zombie is holding the hero.
+		var pressed: Array[String] = []
+		if i % 4 == 0:
+			pressed.append("attack_a")
+		run.step(InputFrame.create(Vector2i.ZERO, pressed))
+		if run.state != StreetRun.State.FIGHTING:
+			return
+
+
+## Walks to the nearest zombie and presses attack, or walks right.
+func _simple_player(arena: Arena, tick: int) -> InputFrame:
+	var nearest: Zombie = null
+	for zombie in arena.zombies:
+		if zombie.is_alive() and (nearest == null or absf(zombie.position.x - arena.hero.position.x) < absf(nearest.position.x - arena.hero.position.x)):
+			nearest = zombie
+	if nearest == null:
+		return InputFrame.create(Vector2i(1, 0))
+	var gap := nearest.position.x - arena.hero.position.x
+	var direction := Vector2i(1 if gap > 0 else -1, 0)
+	var pressed: Array[String] = []
+	if absf(gap) < 26.0 and tick % 8 == 0:
+		pressed.append("attack_b" if tick % 24 == 0 else "attack_a")
+	return InputFrame.create(direction, pressed)
 
 
 func _attacks_give_warning() -> void:

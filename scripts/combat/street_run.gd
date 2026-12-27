@@ -1,0 +1,106 @@
+class_name StreetRun
+extends RefCounted
+## One attempt at the street: walk, get locked in with a wave, clear it, go on.
+## Like the Arena, it only moves when step() is called, so tests can play it.
+
+enum State { WALKING, FIGHTING, WON, LOST }
+
+const LENGTH := 1280.0
+const VIEW := 320.0
+const START_X := 70.0
+const SPAWN_MARGIN := 20.0
+## More zombies than this wait off screen until there is room.
+const MAX_ALIVE := 4
+const AXES: Array[float] = [230.0, 800.0]
+const BANDAGES: Array[float] = [600.0, 960.0]
+
+signal wave_started(number: int)
+signal wave_cleared(number: int)
+signal ended(won: bool)
+
+var arena := Arena.new()
+var state := State.WALKING
+var wave_index := 0
+var ticks := 0
+var best_combo := 0
+var waves: Array[Wave] = [
+	Wave.create(400.0, [0.2, 1.5, -4.0]),
+	Wave.create(740.0, [0.2, -0.6, 3.0, -6.0, 8.0]),
+	Wave.create(1110.0, [0.2, -0.5, 1.5, -4.0, 6.0, -9.0, 11.0]),
+]
+var _wave_tick := 0
+var _arrived := 0
+
+
+func _init() -> void:
+	arena.hero.position.x = START_X
+	arena.combo_changed.connect(func(hits: int, _damage: int) -> void: best_combo = maxi(best_combo, hits))
+	for x in AXES:
+		arena.add_axe(x)
+	for x in BANDAGES:
+		arena.add_bandage(x)
+	_open_street()
+
+
+func step(frame: InputFrame) -> void:
+	arena.step(InputFrame.new() if state == State.WON else frame)
+	if state == State.WON or state == State.LOST:
+		return
+	ticks += 1
+	if arena.hero.state == Hero.State.KNOCKED_OUT:
+		_end(State.LOST)
+	elif state == State.WALKING:
+		if arena.hero.position.x >= waves[wave_index].center:
+			_lock_in()
+	else:
+		_run_wave()
+
+
+## Left edge of what the camera should show.
+func view_left() -> float:
+	if state == State.FIGHTING:
+		return waves[wave_index].center - VIEW / 2.0
+	var hero := arena.hero
+	return clampf(hero.position.x + hero.facing * 20.0 - VIEW / 2.0, 0.0, LENGTH - VIEW)
+
+
+func _lock_in() -> void:
+	state = State.FIGHTING
+	_wave_tick = 0
+	_arrived = 0
+	arena.left_wall = view_left() + Arena.EDGE
+	arena.right_wall = view_left() + VIEW - Arena.EDGE
+	wave_started.emit(wave_index + 1)
+
+
+func _run_wave() -> void:
+	var wave := waves[wave_index]
+	_wave_tick += 1
+	var alive := arena.zombies.filter(func(zombie: Zombie) -> bool: return zombie.is_alive()).size()
+	if _arrived < wave.arrivals.size():
+		var next := wave.arrivals[_arrived]
+		if _wave_tick >= next.tick and alive < MAX_ALIVE:
+			arena.add_zombie(view_left() + (VIEW + SPAWN_MARGIN if next.from_right else -SPAWN_MARGIN))
+			_arrived += 1
+	elif arena.zombies.is_empty():
+		_clear_wave()
+
+
+func _clear_wave() -> void:
+	wave_cleared.emit(wave_index + 1)
+	wave_index += 1
+	if wave_index == waves.size():
+		_end(State.WON)
+		return
+	state = State.WALKING
+	_open_street()
+
+
+func _open_street() -> void:
+	arena.left_wall = Arena.EDGE
+	arena.right_wall = LENGTH - Arena.EDGE
+
+
+func _end(how: State) -> void:
+	state = how
+	ended.emit(how == State.WON)

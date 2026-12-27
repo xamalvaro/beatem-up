@@ -18,4 +18,7 @@
 - **Lunge**: a zombie throwing itself forward. If it misses, it lies face down for a moment.
 - **Grab**: a zombie holding and biting the hero until the player mashes free.
 - **Training partner**: a zombie with `fights_back` off, used by the tests.
+- **Street run**: one attempt at the street, from the start until the hero wins or is knocked out.
+- **Wave**: one group of zombies. The screen is locked until all of them are dead.
+- **Bandage**: heals the hero on touch. It stays on the street while they are at full health.
 - **Slam**: the heavy axe attack from pressing both attack buttons together.

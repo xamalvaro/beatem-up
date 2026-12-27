@@ -1,0 +1,98 @@
+extends Node2D
+## The game screen: draws a StreetRun, follows the hero, and starts it over.
+
+const GROUND_Y := 142.0
+const CAMERA_SPEED := 0.12
+const SHAKE_FADE := 0.82
+const HURT_SHAKE := 3.0
+## Mashing at the end of a fight must not skip the end screen.
+const RESTART_DELAY := 70
+
+var run: StreetRun
+var _view := Node2D.new()
+var _camera := Camera2D.new()
+var _hud: CombatHud
+var _sparks: HitSparks
+var _struggle: StrugglePrompt
+var _shake := 0.0
+var _ended_for := 0
+
+
+func _ready() -> void:
+	# Read each key the moment it changes instead of once per drawn frame.
+	Input.use_accumulated_input = false
+	add_child(StreetBackdrop.new())
+	_camera.anchor_mode = Camera2D.ANCHOR_MODE_FIXED_TOP_LEFT
+	add_child(_camera)
+	_start_run(true)
+
+
+func _physics_process(_delta: float) -> void:
+	var frame := InputFrame.from_devices()
+	run.step(frame)
+	_sparks.tick()
+	_struggle.tick()
+	_hud.tick(run.arena.combo_hits > 0)
+	_camera.position.x = lerpf(_camera.position.x, run.view_left(), CAMERA_SPEED)
+	_shake *= SHAKE_FADE
+	_camera.offset = Vector2(randf_range(-_shake, _shake), randf_range(-_shake, _shake))
+	if Input.is_action_just_pressed("toggle_help"):
+		_hud.toggle_help()
+	if run.state in [StreetRun.State.WON, StreetRun.State.LOST]:
+		_ended_for += 1
+		if _ended_for > RESTART_DELAY and not frame.pressed.is_empty():
+			_start_run(false)
+
+
+func _start_run(show_help: bool) -> void:
+	if run:
+		run.arena.queue_free()
+		_hud.queue_free()
+	_ended_for = 0
+	run = StreetRun.new()
+	_hud = CombatHud.new(show_help)
+	add_child(_hud)
+	var arena := run.arena
+	arena.position.y = GROUND_Y
+	add_child(arena)
+	_sparks = HitSparks.new()
+	arena.add_child(_sparks)
+	_struggle = StrugglePrompt.new(arena.hero)
+	arena.add_child(_struggle)
+	arena.hit_landed.connect(_on_hit_landed)
+	arena.hero_hurt.connect(_on_hero_hurt)
+	arena.combo_changed.connect(_hud.show_combo)
+	arena.hero.move_started.connect(_hud.show_move)
+	arena.hero.health_changed.connect(_hud.show_health)
+	run.wave_started.connect(_on_wave_started)
+	run.wave_cleared.connect(_on_wave_cleared)
+	run.ended.connect(_on_ended)
+	_camera.position.x = run.view_left()
+
+
+func _on_wave_started(number: int) -> void:
+	_hud.hide_help()
+	_hud.show_banner("WAVE %d OF %d" % [number, run.waves.size()], false)
+
+
+func _on_wave_cleared(number: int) -> void:
+	if number < run.waves.size():
+		_hud.show_banner("GO  >>", true)
+
+
+func _on_ended(won: bool) -> void:
+	var seconds := run.ticks / 60
+	_hud.show_end(
+		"STREET CLEAR" if won else "KNOCKED OUT",
+		"Time %d:%02d     Best combo %d" % [seconds / 60, seconds % 60, run.best_combo],
+		"Press any button to play again" if won else "Press any button to try again")
+
+
+func _on_hit_landed(at: Vector2, hit: Hit) -> void:
+	_shake = maxf(_shake, hit.shake)
+	_sparks.burst(at, hit.shake > 0.0)
+
+
+func _on_hero_hurt(at: Vector2) -> void:
+	_shake = maxf(_shake, HURT_SHAKE)
+	_sparks.burst(at, true)

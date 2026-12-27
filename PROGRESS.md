@@ -2,12 +2,16 @@
 
 ## Now
 - Runs in: Claude Projects
-- In progress: steps 1 to 3 (PR 15 open)
-- Next up: step 4, the full night street, waves, and win and retry screens
+- In progress: steps 1 to 4 of the first playable version (PR 15 open)
+- Next up: Alvaro plays it, then a QA sweep
 - Final polish: not yet
 - Scope: https://claude.ai/artifact/Q39274NZE4pncKSpULsE9Y
 
 ## Log (newest first)
+### 2026-12-27: The full night street
+- Done: a street four screens long with pools of light, three waves of 3, 5 and 7 zombies that lock the screen, two axes, two bandages, a win screen and a retry screen. It replaces the practice street.
+- Evidence: `tools/test.sh` plays the street from start to end, and loses it too.
+- Merge danger: two-way door, same as step 1.
 ### 2026-12-27: Fireman axe and new zombie animations
 - Done: the axe is picked up from the street, chops, swings, slams (both buttons) and can be thrown for one instant kill. Zombies have ten new animations: sway, limp, lunge and grab wind-ups, bite, two hit reactions, tumble, get up, and a second death.
 - Evidence: `tools/test.sh`. A fresh review of the axe found 6 problems, all fixed with checks.

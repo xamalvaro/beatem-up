@@ -1,10 +1,11 @@
 class_name CombatHud
 extends CanvasLayer
-## Health bar, combo counter, the name of the last move, and the move list.
+## Health bar, combo counter, move names, move list, banners and the end screen.
 
 const HEALTH_SIZE := Vector2(80, 6)
 const COMBO_LINGER := 50
 const MOVE_LINGER := 50
+const BANNER_LINGER := 80
 const HELP := """S punch   D kick   Space jump   Down crouch
 S S S / S S D / S S Down+S  chains
 Down, Down-Fwd, Fwd + S  shove    + D  flying kick
@@ -18,13 +19,19 @@ var _combo := _label(Vector2(8, 16), 14, Color(1.0, 0.84, 0.35))
 var _damage := _label(Vector2(8, 34), 7, Color.WHITE)
 var _move := _label(Vector2(8, 44), 7, Color(0.75, 0.85, 1.0))
 var _help := _label(Vector2(140, 4), 6, Color(0.85, 0.87, 0.95))
-var _message := _label(Vector2(0, 64), 16, Color.WHITE)
+var _banner := _centered(56, 16)
+var _dim := ColorRect.new()
+var _title := _centered(52, 22)
+var _stats := _centered(86, 8)
+var _prompt := _centered(106, 8)
+var _banner_left := 0
+var _banner_stays := false
 var _health := ColorRect.new()
 var _combo_left := 0
 var _move_left := 0
 
 
-func _init() -> void:
+func _init(show_help := true) -> void:
 	_health.color = Color(0.84, 0.19, 0.19)
 	var back := ColorRect.new()
 	back.color = Color(0.04, 0.03, 0.08)
@@ -34,8 +41,12 @@ func _init() -> void:
 	_health.position = Vector2(10, 8)
 	_health.size = HEALTH_SIZE
 	add_child(_health)
-	_message.size.x = 320
-	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_help.visible = show_help
+	_dim.color = Color(0.02, 0.02, 0.06, 0.72)
+	_dim.size = Vector2(320, 180)
+	_dim.visible = false
+	add_child(_dim)
+	move_child(_dim, 0)
 	_help.text = HELP
 
 
@@ -49,13 +60,28 @@ func show_health(health: int) -> void:
 	_health.size.x = HEALTH_SIZE.x * health / Hero.MAX_HEALTH
 
 
-func show_message(text: String) -> void:
-	_message.text = text
+## A big line in the middle. It fades after a moment, or stays until the next one.
+func show_banner(text: String, stays: bool) -> void:
+	_banner.text = text
+	_banner_left = BANNER_LINGER
+	_banner_stays = stays
+
+
+func show_end(title: String, stats: String, prompt: String) -> void:
+	_banner.text = ""
+	_dim.visible = true
+	_title.text = title
+	_stats.text = stats
+	_prompt.text = prompt
 
 
 func show_move(move: Move) -> void:
 	_move.text = move.title
 	_move_left = MOVE_LINGER
+
+
+func hide_help() -> void:
+	_help.visible = false
 
 
 func toggle_help() -> void:
@@ -66,9 +92,18 @@ func tick(combo_running: bool) -> void:
 	if not combo_running:
 		_combo_left = maxi(_combo_left - 1, 0)
 	_move_left = maxi(_move_left - 1, 0)
+	_banner_left -= 1
+	_banner.visible = _banner_left > 0 or (_banner_stays and _banner_left / 20 % 2 == 0)
 	_combo.visible = _combo_left > 0
 	_damage.visible = _combo_left > 0
 	_move.visible = _move_left > 0
+
+
+func _centered(y: float, font_size: int) -> Label:
+	var label := _label(Vector2(0, y), font_size, Color.WHITE)
+	label.size.x = 320
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	return label
 
 
 func _label(at: Vector2, font_size: int, color: Color) -> Label:

@@ -124,6 +124,15 @@ func get_grabbed(zombie: Zombie) -> bool:
 	return true
 
 
+## Returns false when there is nothing to heal.
+func heal(amount: int) -> bool:
+	if health >= MAX_HEALTH or state == State.KNOCKED_OUT:
+		return false
+	health = mini(health + amount, MAX_HEALTH)
+	health_changed.emit(health)
+	return true
+
+
 func lose_health(amount: int) -> void:
 	health = maxi(health - amount, 0)
 	health_changed.emit(health)

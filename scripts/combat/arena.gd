@@ -7,6 +7,8 @@ signal hit_landed(at: Vector2, hit: Hit)
 signal combo_changed(hits: int, damage: int)
 signal hero_hurt(at: Vector2)
 
+## Fighters stay this far inside the edges of the screen or street.
+const EDGE := 12.0
 ## Each hit after the second does 10% less, down to 40%.
 const DAMAGE_FALLOFF := 0.1
 const MIN_DAMAGE_SCALE := 0.4
@@ -24,10 +26,11 @@ const CROWD_PUSH := 0.4
 var hero := Hero.new()
 var zombies: Array[Zombie] = []
 var axes: Array[AxePickup] = []
+var bandages: Array[BandagePickup] = []
 var thrown_axes: Array[ThrownAxe] = []
 var combo_hits := 0
 var combo_damage := 0
-var left_wall := 12.0
+var left_wall := EDGE
 var right_wall := 600.0
 
 
@@ -57,6 +60,14 @@ func add_axe(x: float) -> AxePickup:
 	return axe
 
 
+func add_bandage(x: float) -> BandagePickup:
+	var bandage := BandagePickup.new()
+	bandage.position.x = x
+	bandages.append(bandage)
+	add_child(bandage)
+	return bandage
+
+
 func step(frame: InputFrame) -> void:
 	for axe in axes:
 		axe.tick(hero)
@@ -68,6 +79,7 @@ func step(frame: InputFrame) -> void:
 	_land_hero_hits()
 	_land_bowling_hits()
 	_fly_axes()
+	_use_bandages()
 	_land_zombie_strikes()
 	_clear_the_dead()
 	if combo_hits > 0 and not zombies.any(func(zombie: Zombie) -> bool: return zombie.is_reeling()):
@@ -106,6 +118,15 @@ func _fly_axes() -> void:
 		if axe.done:
 			thrown_axes.remove_at(i)
 			axe.queue_free()
+
+
+func _use_bandages() -> void:
+	for i in range(bandages.size() - 1, -1, -1):
+		var bandage := bandages[i]
+		bandage.tick()
+		if bandage.is_touching(hero) and hero.heal(BandagePickup.HEAL):
+			bandages.remove_at(i)
+			bandage.queue_free()
 
 
 func _on_axe_thrown() -> void:
