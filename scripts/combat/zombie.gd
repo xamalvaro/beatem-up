@@ -77,6 +77,8 @@ var is_bowling := false
 var bowled_over: Array[Zombie] = []
 ## False until a zombie that spawned off the street has walked onto it.
 var on_street := false
+## True once it can be seen at the edge of the screen, just before it is on the street.
+var in_view := false
 var attack_delay := FIRST_ATTACK_DELAY
 var grab_delay := 0
 var _state_tick := 0
@@ -96,7 +98,7 @@ func set_order(index: int) -> void:
 
 
 func can_be_hit() -> bool:
-	if not on_street:
+	if not in_view:
 		return false
 	match state:
 		State.AIRBORNE:
@@ -246,6 +248,8 @@ func _hunt(hero: Hero, may_attack: bool, in_front: bool) -> void:
 		facing = 1 if gap > 0 else -1
 	if not on_street:
 		velocity.x = WALK_SPEED * facing
+		if state != State.WALK:
+			_enter(State.WALK)
 		return
 	if may_attack and attack_delay == 0:
 		if distance <= GRAB_RANGE and grab_delay == 0:

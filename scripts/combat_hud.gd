@@ -13,7 +13,8 @@ Down, Down-Back, Back + D  spinning sweep
 Fwd, Down, Down-Fwd + S  uppercut, then Space, S
 E pick up axe   T throw it   S+D together: axe slam
 Grabbed? Mash any button to break free
-Gamepad: X punch  Y kick  A jump      Tab hides this"""
+Gamepad: X punch  Y kick  A jump  B pick up  RB throw
+Tab or Back hides this"""
 
 var _combo := _label(Vector2(8, 16), 14, Color(1.0, 0.84, 0.35))
 var _damage := _label(Vector2(8, 34), 7, Color.WHITE)

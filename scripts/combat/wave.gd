@@ -15,10 +15,10 @@ var center := 0.0
 var arrivals: Array[Arrival] = []
 
 
-## `plan` has one entry per zombie: the second it arrives, negative from the left.
-static func create(p_center: float, plan: Array[float]) -> Wave:
+## `plan` has one entry per zombie: the tick it arrives, negative from the left.
+static func create(p_center: float, plan: Array[int]) -> Wave:
 	var wave := Wave.new()
 	wave.center = p_center
-	for second in plan:
-		wave.arrivals.append(Arrival.new(roundi(absf(second) * 60.0), second > 0.0))
+	for tick in plan:
+		wave.arrivals.append(Arrival.new(absi(tick), tick > 0))
 	return wave

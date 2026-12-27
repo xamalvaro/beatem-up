@@ -37,6 +37,9 @@ func _init() -> void:
 	_axe_is_picked_up_only_when_close()
 	_bandages_heal_once()
 	_the_street_locks_and_opens()
+	_the_locked_screen_holds()
+	_pickups_are_reachable()
+	_a_zombie_at_the_edge_can_be_hit()
 	_the_street_can_be_won()
 	_the_street_can_be_lost()
 	_attacks_give_warning()
@@ -425,6 +428,43 @@ func _the_street_locks_and_opens() -> void:
 	_check(run.state == StreetRun.State.WALKING and run.wave_index == 1, "clearing the wave opens the street")
 
 
+func _the_locked_screen_holds() -> void:
+	var run := _street()
+	for i in 400:
+		if run.state == StreetRun.State.WALKING:
+			run.step(InputFrame.create(Vector2i(1, 0)))
+	var view := run.view_left()
+	for i in 300:
+		run.arena.hero.health = Hero.MAX_HEALTH
+		run.step(InputFrame.create(Vector2i(-1, 0)))
+	_check(run.arena.hero.position.x >= view, "the hero can't walk back out of a locked screen")
+	run.arena.hero.lose_health(Hero.MAX_HEALTH)
+	for i in 200:
+		run.step(InputFrame.new())
+	_check(run.state == StreetRun.State.LOST and run.view_left() == view, "the camera stays put when the hero is knocked out")
+
+
+## Nothing may lie in sight but just out of reach while the screen is locked.
+func _pickups_are_reachable() -> void:
+	var run := _street()
+	for wave in run.waves:
+		var edge := StreetRun.VIEW / 2.0
+		for x: float in StreetRun.AXES + StreetRun.BANDAGES:
+			var off := absf(x - wave.center)
+			_check(off <= edge - Arena.EDGE + BandagePickup.REACH or off >= edge + 16.0, "pickup at %d is in reach or out of sight in the wave at %d" % [x, wave.center])
+
+
+func _a_zombie_at_the_edge_can_be_hit() -> void:
+	var arena := _arena(1, 1500.0, true)
+	arena.right_wall = arena.hero.position.x + 5.0
+	var zombie := arena.add_zombie(arena.right_wall + Arena.EDGE - 1.0)
+	_play(arena, "5", 1)
+	_play(arena, "5a 5*10", 1)
+	_check(zombie.health < Zombie.MAX_HEALTH, "a zombie in view at the edge can be hit")
+	_play(arena, "5b 5*20 2 3 6b 5*30", 1)
+	_check(zombie.position.x <= arena.right_wall + Arena.EDGE, "a blow can't knock it out of sight")
+
+
 func _the_street_can_be_won() -> void:
 	var run := _street()
 	var seen_alive := 0
@@ -555,7 +595,8 @@ func _a_zombie_can_walk_in_from_outside() -> void:
 	arena.left_wall = 200.0
 	var zombie := arena.add_zombie(150.0)
 	_play(arena, "5", 1)
-	_check(not zombie.can_be_hit(), "a zombie can't be hit before it is on the street")
+	_check(not zombie.can_be_hit(), "a zombie can't be hit before it is in view")
+	_check(zombie.state == Zombie.State.WALK, "a zombie walks in, not glides")
 	_check(zombie.position.x < 160.0, "a new zombie does not pop onto the street")
 	_play(arena, "5*120", 1)
 	_check(zombie.on_street, "a new zombie walks onto the street")

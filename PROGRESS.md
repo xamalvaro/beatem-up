@@ -10,7 +10,7 @@
 ## Log (newest first)
 ### 2026-12-27: The full night street
 - Done: a street four screens long with pools of light, three waves of 3, 5 and 7 zombies that lock the screen, two axes, two bandages, a win screen and a retry screen. It replaces the practice street.
-- Evidence: `tools/test.sh` plays the street from start to end, and loses it too.
+- Evidence: `tools/test.sh` plays the street from start to end, and loses it too. A fresh review found 8 problems (an axe just out of reach, a camera jump on knockout, zombies gliding in, Start not restarting, missing gamepad help); all fixed.
 - Merge danger: two-way door, same as step 1.
 ### 2026-12-27: Fireman axe and new zombie animations
 - Done: the axe is picked up from the street, chops, swings, slams (both buttons) and can be thrown for one instant kill. Zombies have ten new animations: sway, limp, lunge and grab wind-ups, bite, two hit reactions, tumble, get up, and a second death.

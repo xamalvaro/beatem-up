@@ -47,6 +47,7 @@ func add_zombie(x: float) -> Zombie:
 	zombie.facing = -1
 	zombie.set_order(zombies.size())
 	zombie.on_street = x >= left_wall and x <= right_wall
+	zombie.in_view = zombie.on_street
 	zombies.append(zombie)
 	add_child(zombie)
 	return zombie
@@ -241,6 +242,12 @@ func _keep_on_street(zombie: Zombie) -> void:
 		zombie.on_street = true
 	elif zombie.on_street:
 		zombie.position.x = inside
+	# Once seen it can be hit, so a blow must not knock it out of sight again.
+	var seen := clampf(zombie.position.x, left_wall - EDGE, right_wall + EDGE)
+	if zombie.position.x == seen:
+		zombie.in_view = true
+	elif zombie.in_view:
+		zombie.position.x = seen
 
 
 func _overlap(zombie: Zombie) -> float:

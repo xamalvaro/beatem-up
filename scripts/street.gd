@@ -9,13 +9,13 @@ const HURT_SHAKE := 3.0
 const RESTART_DELAY := 70
 
 var run: StreetRun
-var _view := Node2D.new()
 var _camera := Camera2D.new()
 var _hud: CombatHud
 var _sparks: HitSparks
 var _struggle: StrugglePrompt
 var _shake := 0.0
 var _ended_for := 0
+var _button_pressed := false
 
 
 func _ready() -> void:
@@ -27,9 +27,13 @@ func _ready() -> void:
 	_start_run(true)
 
 
+func _input(event: InputEvent) -> void:
+	if (event is InputEventKey or event is InputEventJoypadButton) and event.is_pressed() and not event.is_echo():
+		_button_pressed = true
+
+
 func _physics_process(_delta: float) -> void:
-	var frame := InputFrame.from_devices()
-	run.step(frame)
+	run.step(InputFrame.from_devices())
 	_sparks.tick()
 	_struggle.tick()
 	_hud.tick(run.arena.combo_hits > 0)
@@ -40,8 +44,9 @@ func _physics_process(_delta: float) -> void:
 		_hud.toggle_help()
 	if run.state in [StreetRun.State.WON, StreetRun.State.LOST]:
 		_ended_for += 1
-		if _ended_for > RESTART_DELAY and not frame.pressed.is_empty():
+		if _ended_for > RESTART_DELAY and _button_pressed:
 			_start_run(false)
+	_button_pressed = false
 
 
 func _start_run(show_help: bool) -> void:

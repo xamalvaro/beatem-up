@@ -11,7 +11,7 @@ const START_X := 70.0
 const SPAWN_MARGIN := 20.0
 ## More zombies than this wait off screen until there is room.
 const MAX_ALIVE := 4
-const AXES: Array[float] = [230.0, 800.0]
+const AXES: Array[float] = [300.0, 800.0]
 const BANDAGES: Array[float] = [600.0, 960.0]
 
 signal wave_started(number: int)
@@ -24,10 +24,11 @@ var wave_index := 0
 var ticks := 0
 var best_combo := 0
 var waves: Array[Wave] = [
-	Wave.create(400.0, [0.2, 1.5, -4.0]),
-	Wave.create(740.0, [0.2, -0.6, 3.0, -6.0, 8.0]),
-	Wave.create(1110.0, [0.2, -0.5, 1.5, -4.0, 6.0, -9.0, 11.0]),
+	Wave.create(400.0, [12, 90, -240]),
+	Wave.create(740.0, [12, -36, 180, -360, 480]),
+	Wave.create(1110.0, [12, -30, 90, -240, 360, -540, 660]),
 ]
+var _screen_locked := false
 var _wave_tick := 0
 var _arrived := 0
 
@@ -58,7 +59,7 @@ func step(frame: InputFrame) -> void:
 
 ## Left edge of what the camera should show.
 func view_left() -> float:
-	if state == State.FIGHTING:
+	if _screen_locked:
 		return waves[wave_index].center - VIEW / 2.0
 	var hero := arena.hero
 	return clampf(hero.position.x + hero.facing * 20.0 - VIEW / 2.0, 0.0, LENGTH - VIEW)
@@ -66,6 +67,7 @@ func view_left() -> float:
 
 func _lock_in() -> void:
 	state = State.FIGHTING
+	_screen_locked = true
 	_wave_tick = 0
 	_arrived = 0
 	arena.left_wall = view_left() + Arena.EDGE
@@ -97,6 +99,7 @@ func _clear_wave() -> void:
 
 
 func _open_street() -> void:
+	_screen_locked = false
 	arena.left_wall = Arena.EDGE
 	arena.right_wall = LENGTH - Arena.EDGE
 
