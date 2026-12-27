@@ -2,13 +2,19 @@
 
 ## Now
 - Runs in: Claude Projects
-- In progress: step 1, movement and combat core (PR open)
-- Next up: step 2, zombies that fight back (reactions, grabs, taking turns)
-- Then: step 3, the axe. Step 4, the night street, waves, health bar and end screens.
+- In progress: steps 1 and 2 (PR 15 open)
+- Next up: step 3, the axe
+- Then: step 4, the full night street, waves, and win and retry screens
 - Final polish: not yet
 - Scope: https://claude.ai/artifact/Q39274NZE4pncKSpULsE9Y
 
 ## Log (newest first)
+### 2026-12-27: Zombies that fight back
+- Done: zombies walk up, lunge, grab, take turns (two attack at most), and die. The hero can be hurt, mash free of a grab, and be knocked out. The practice street sends groups of 1 to 4.
+- Brought forward from step 4: a simple health bar, because fights can't be judged without it.
+- Evidence: `tools/test.sh`, including dodging, interrupting, crowds and long random fights.
+- Merge danger: two-way door, same as step 1.
+- Decision (Alvaro): keep the original axe, bat and gun aiming drawings, not the straightened copies.
 ### 2026-12-27: Movement and combat core
 - Done: rebuilt the hero as a tick-based fighter with motions, chains, cancels, buffering and hitstop. Added a practice street and a browser build. Removed the old player, zombie, inventory and level code (still in git history).
 - Added beyond the scope page: jab, cross and uppercut from the new hero drawings Alvaro liked, so S now starts with a jab and the uppercut can launch.

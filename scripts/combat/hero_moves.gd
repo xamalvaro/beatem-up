@@ -27,6 +27,9 @@ static var pre_jump: Array[Cel] = [_body(2, 4)]
 static var rise: Array[Cel] = [_body(2, 5, 6), _body(2, 6)]
 static var fall: Array[Cel] = [_body(2, 6)]
 static var land: Array[Cel] = [_body(2, 4)]
+static var hurt: Array[Cel] = [_new(5, 0, 7), _new(5, 1, 8), _new(5, 2, 5)]
+static var knocked_out: Array[Cel] = [_new(6, 0, 7), _new(6, 1, 12), _new(6, 2, 6), _new(6, 3)]
+static var struggle: Array[Cel] = [_body(0, 4, 5), _body(0, 5, 5), _body(0, 6, 5), _body(0, 7, 5)]
 
 ## What a shoved zombie does to the ones it slides into.
 static var bowl_hit := _bowl_hit()

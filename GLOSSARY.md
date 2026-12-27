@@ -14,3 +14,7 @@
 - **Launch**: a hit that sends a zombie into the air.
 - **Bowl**: a shoved zombie knocking over the ones behind it.
 - **Combo**: hits that land before the zombie recovers.
+- **Wind-up**: the warning a zombie gives before it attacks.
+- **Lunge**: a zombie throwing itself forward. If it misses, it lies face down for a moment.
+- **Grab**: a zombie holding and biting the hero until the player mashes free.
+- **Training partner**: a zombie with `fights_back` off, used by the tests.

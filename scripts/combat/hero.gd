@@ -2,7 +2,7 @@ class_name Hero
 extends Fighter
 ## The player's firefighter. Feed it one InputFrame per tick.
 
-enum State { FREE, PRE_JUMP, AIR, ATTACK, LAND }
+enum State { FREE, PRE_JUMP, AIR, ATTACK, LAND, HURT, GRABBED, KNOCKED_OUT }
 
 const WALK_SPEED := 1.75
 const JUMP_SPEED := -5.2
@@ -18,9 +18,23 @@ const CHAIN_GRACE := 12
 ## A normal can turn into a special this early, for a button pressed too soon.
 const UPGRADE_TICKS := 5
 
+const MAX_HEALTH := 100
+const HURT_TICKS := 20
+## After getting up from a hit or a grab, nothing can touch the hero this long.
+const SAFE_AFTER_HURT := 40
+const SAFE_AFTER_GRAB := 60
+## Breaking free: every press fills the meter, and it slowly drains.
+const STRUGGLE_PER_PRESS := 0.2
+const STRUGGLE_DRAIN := 0.0025
+
 signal move_started(move: Move)
+signal health_changed(health: int)
 
 var state := State.FREE
+var health := MAX_HEALTH
+var safe_ticks := 0
+## 0 to 1. At 1 the hero breaks free of a grab.
+var struggle := 0.0
 var move: Move
 var move_tick := 0
 var history := InputHistory.new()
@@ -30,6 +44,7 @@ var _hit_targets: Array[Fighter] = []
 var _last_press: InputHistory.Press
 var _chain_from: Move
 var _chain_ticks := 0
+var _grabber: Zombie
 
 
 func _init() -> void:
@@ -42,6 +57,7 @@ func tick(frame: InputFrame) -> void:
 		return
 	_state_tick += 1
 	_chain_ticks = maxi(_chain_ticks - 1, 0)
+	safe_ticks = maxi(safe_ticks - 1, 0)
 	match state:
 		State.FREE:
 			_tick_free(frame)
@@ -56,7 +72,58 @@ func tick(frame: InputFrame) -> void:
 			if _state_tick >= LAND_TICKS:
 				_enter(State.FREE)
 				_tick_free(frame)
+		State.HURT:
+			move_body(0.12)
+			if _state_tick >= HURT_TICKS and on_ground():
+				_enter(State.FREE)
+				_tick_free(frame)
+		State.GRABBED:
+			_tick_grabbed(frame)
+		State.KNOCKED_OUT:
+			move_body(0.12)
 	_show()
+
+
+func can_be_attacked() -> bool:
+	return safe_ticks == 0 and state not in [State.HURT, State.GRABBED, State.KNOCKED_OUT]
+
+
+## Returns false when the hero can't be hurt right now.
+func take_hit(damage: int, away: int, freeze: int) -> bool:
+	if not can_be_attacked():
+		return false
+	facing = -away
+	hitstop = freeze
+	velocity = Vector2(1.8 * away, 0.0 if on_ground() else -2.0)
+	safe_ticks = HURT_TICKS + SAFE_AFTER_HURT
+	flash()
+	history.forget_presses()
+	_enter(State.HURT)
+	lose_health(damage)
+	return true
+
+
+func get_grabbed(zombie: Zombie) -> bool:
+	if not can_be_attacked() or not on_ground():
+		return false
+	_grabber = zombie
+	struggle = 0.0
+	velocity = Vector2.ZERO
+	facing = -zombie.facing
+	history.forget_presses()
+	_enter(State.GRABBED)
+	return true
+
+
+func lose_health(amount: int) -> void:
+	health = maxi(health - amount, 0)
+	health_changed.emit(health)
+	if health == 0 and state != State.KNOCKED_OUT:
+		velocity = Vector2(-1.2 * facing, -2.4)
+		if _grabber:
+			_grabber.release()
+			_grabber = null
+		_enter(State.KNOCKED_OUT)
 
 
 func is_hitting() -> bool:
@@ -110,6 +177,17 @@ func _tick_air(frame: InputFrame) -> void:
 	velocity.x = clampf(velocity.x + frame.direction.x * AIR_STEER, -WALK_SPEED, WALK_SPEED)
 	if move_body():
 		_enter(State.LAND)
+
+
+func _tick_grabbed(frame: InputFrame) -> void:
+	struggle = clampf(struggle - STRUGGLE_DRAIN + STRUGGLE_PER_PRESS * frame.pressed.size(), 0.0, 1.0)
+	if struggle < 1.0:
+		return
+	_grabber.shake_off(-facing if _grabber.position.x < position.x else facing)
+	_grabber = null
+	safe_ticks = SAFE_AFTER_GRAB
+	history.forget_presses()
+	_enter(State.FREE)
 
 
 func _tick_attack(frame: InputFrame) -> void:
@@ -213,6 +291,8 @@ func _enter(new_state: State) -> void:
 
 
 func _show() -> void:
+	# Blink while nothing can touch the hero.
+	modulate.a = 0.5 if safe_ticks > 0 and state != State.HURT and safe_ticks % 6 < 3 else 1.0
 	match state:
 		State.FREE:
 			if history.held_down_at(history.now):
@@ -229,3 +309,9 @@ func _show() -> void:
 			show_cel(Cel.at(HeroMoves.land, 0))
 		State.ATTACK:
 			show_cel(move.cel_at(move_tick))
+		State.HURT:
+			show_cel(Cel.at(HeroMoves.hurt, _state_tick))
+		State.GRABBED:
+			show_cel(Cel.at(HeroMoves.struggle, _state_tick, true))
+		State.KNOCKED_OUT:
+			show_cel(Cel.at(HeroMoves.knocked_out, _state_tick))

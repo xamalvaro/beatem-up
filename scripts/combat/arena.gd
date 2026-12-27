@@ -5,13 +5,21 @@ extends Node2D
 
 signal hit_landed(at: Vector2, hit: Hit)
 signal combo_changed(hits: int, damage: int)
+signal hero_hurt(at: Vector2)
 
 ## Each hit after the second does 10% less, down to 40%.
 const DAMAGE_FALLOFF := 0.1
 const MIN_DAMAGE_SCALE := 0.4
+const CROWD_STATES: Array[Zombie.State] = [Zombie.State.IDLE, Zombie.State.WALK]
 const PUSH_ZOMBIE := 1.0
 const PUSH_HERO := 3.0
 const MIN_BOWL_SPEED := 1.0
+## Only this many zombies attack at once. The rest wait their turn.
+const MAX_ATTACKERS := 2
+const STRIKE_FREEZE := 7
+## Standing zombies keep this far apart, moving at most this much per tick.
+const CROWD_SPACING := 14.0
+const CROWD_PUSH := 0.4
 
 var hero := Hero.new()
 var zombies: Array[Zombie] = []
@@ -30,6 +38,8 @@ func add_zombie(x: float) -> Zombie:
 	var zombie := Zombie.new()
 	zombie.position.x = x
 	zombie.facing = -1
+	zombie.set_order(zombies.size())
+	zombie.on_street = x >= left_wall and x <= right_wall
 	zombies.append(zombie)
 	add_child(zombie)
 	return zombie
@@ -37,14 +47,67 @@ func add_zombie(x: float) -> Zombie:
 
 func step(frame: InputFrame) -> void:
 	hero.tick(frame)
-	for zombie in zombies:
-		zombie.tick()
+	_tick_zombies()
+	_spread_out_crowd()
 	_push_bodies_apart()
 	_land_hero_hits()
 	_land_bowling_hits()
+	_land_zombie_strikes()
+	_clear_the_dead()
 	if combo_hits > 0 and not zombies.any(func(zombie: Zombie) -> bool: return zombie.is_reeling()):
 		combo_hits = 0
 		combo_damage = 0
+
+
+func _tick_zombies() -> void:
+	var attackers := 0
+	var queue: Array[Zombie] = []
+	for zombie in zombies:
+		attackers += int(zombie.is_attacking())
+		if zombie.is_alive():
+			queue.append(zombie)
+	queue.sort_custom(func(a: Zombie, b: Zombie) -> bool: return _distance(a) < _distance(b))
+	for zombie in zombies:
+		var was_attacking := zombie.is_attacking()
+		var may_attack := attackers < MAX_ATTACKERS and hero.can_be_attacked()
+		var place := queue.find(zombie)
+		zombie.tick(hero, may_attack, place >= 0 and place < MAX_ATTACKERS)
+		attackers += int(zombie.is_attacking()) - int(was_attacking)
+
+
+func _land_zombie_strikes() -> void:
+	for zombie in zombies:
+		if zombie.is_striking() and zombie.strike_box().intersects(hero.body_box()):
+			if hero.take_hit(Zombie.LUNGE_DAMAGE, zombie.facing, STRIKE_FREEZE):
+				zombie.on_strike_landed(STRIKE_FREEZE)
+				hero_hurt.emit(hero.position + Vector2(0, -18))
+
+
+func _clear_the_dead() -> void:
+	for i in range(zombies.size() - 1, -1, -1):
+		if zombies[i].is_gone():
+			zombies[i].queue_free()
+			zombies.remove_at(i)
+
+
+func _distance(zombie: Zombie) -> float:
+	return absf(zombie.position.x - hero.position.x)
+
+
+## Slides standing zombies apart so a crowd doesn't look like one zombie.
+func _spread_out_crowd() -> void:
+	for i in zombies.size():
+		for j in range(i + 1, zombies.size()):
+			var a := zombies[i]
+			var b := zombies[j]
+			if not (a.state in CROWD_STATES and b.state in CROWD_STATES):
+				continue
+			var gap := b.position.x - a.position.x
+			var push := minf((CROWD_SPACING - absf(gap)) / 2.0, CROWD_PUSH)
+			if push > 0.0:
+				var side := 1.0 if gap >= 0.0 else -1.0
+				a.position.x -= push * side
+				b.position.x += push * side
 
 
 func _land_hero_hits() -> void:
@@ -89,17 +152,25 @@ func _apply(hit: Hit, zombie: Zombie, away: int) -> void:
 func _push_bodies_apart() -> void:
 	var hero_push_left := PUSH_HERO
 	for zombie in zombies:
-		var solid := hero.on_ground() and zombie.on_ground() and zombie.can_be_hit() and hero.hitstop == 0
+		var solid := hero.on_ground() and zombie.is_standing() and zombie.on_street and hero.hitstop == 0 and hero.state != Hero.State.GRABBED
 		if solid:
 			var gap := zombie.position.x - hero.position.x
 			var side := signf(gap) if gap != 0.0 else float(hero.facing)
 			zombie.position.x += side * minf(_overlap(zombie), PUSH_ZOMBIE)
-			zombie.position.x = clampf(zombie.position.x, left_wall, right_wall)
+			_keep_on_street(zombie)
 			var hero_push := minf(_overlap(zombie), hero_push_left)
 			hero.position.x -= side * hero_push
 			hero_push_left -= hero_push
-		zombie.position.x = clampf(zombie.position.x, left_wall, right_wall)
+		_keep_on_street(zombie)
 	hero.position.x = clampf(hero.position.x, left_wall, right_wall)
+
+
+func _keep_on_street(zombie: Zombie) -> void:
+	var inside := clampf(zombie.position.x, left_wall, right_wall)
+	if zombie.position.x == inside:
+		zombie.on_street = true
+	elif zombie.on_street:
+		zombie.position.x = inside
 
 
 func _overlap(zombie: Zombie) -> float:

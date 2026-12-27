@@ -61,6 +61,10 @@ func consume(press: Press) -> void:
 		pass
 
 
+func forget_presses() -> void:
+	_queue.clear()
+
+
 func held_down_at(tick: int) -> bool:
 	return _direction_at(tick).y > 0
 
