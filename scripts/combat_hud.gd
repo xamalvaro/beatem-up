@@ -13,6 +13,7 @@ const MOVE_COLOR := Color(0.75, 0.85, 1.0)
 const WARNING_COLOR := Color(1.0, 0.55, 0.3)
 const SHRUGGED_OFF := "Shrugged off! Mix it up"
 const USED_TO_HIM := "Too many loose hits! Do a combo"
+const BOUNCED_OFF := "It bounced off! Parry him first"
 const AXE_BROKE := "The axe broke!"
 
 var _combo := _label(Vector2(8, 20), 14, Color(1.0, 0.84, 0.35))
@@ -24,6 +25,7 @@ var _lines: Dictionary[Label, float] = {_combo: 20.0, _damage: 38.0, _move: 48.0
 var _inputs := InputDisplay.new()
 var _axe := AxeMeter.new()
 var _bullets := BulletMeter.new()
+var _boss := BossMeter.new()
 var _banner := _centered(56, 16)
 var _finisher := _centered(26, 18)
 var _finisher_left := 0
@@ -53,6 +55,8 @@ func _init() -> void:
 	add_child(_axe)
 	_bullets.position = Vector2(8, 17)
 	add_child(_bullets)
+	_boss.position = Vector2(36, 149)
+	add_child(_boss)
 	_inputs.position = Vector2(102, 6)
 	add_child(_inputs)
 	_finisher.add_theme_color_override("font_color", Color(1.0, 0.84, 0.35))
@@ -105,6 +109,14 @@ func show_shrugged_off(loose: bool) -> void:
 	_warn(USED_TO_HIM if loose else SHRUGGED_OFF)
 
 
+func show_bounced_off() -> void:
+	_warn(BOUNCED_OFF)
+
+
+func show_boss(chief: Chief) -> void:
+	_boss.follow(chief)
+
+
 func show_axe(hits_left: int) -> void:
 	_axe.show_hits(hits_left)
 
@@ -140,6 +152,7 @@ func tick(combo_running: bool) -> void:
 	_move_left = maxi(_move_left - 1, 0)
 	_warning_left = maxi(_warning_left - 1, 0)
 	_banner_left -= 1
+	_boss.tick()
 	_finisher_left = maxi(_finisher_left - 1, 0)
 	_finisher.visible = _finisher_left > 0
 	_banner.visible = _banner_left > 0 or (_banner_stays and _banner_left / 20 % 2 == 0)

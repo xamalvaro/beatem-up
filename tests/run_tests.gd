@@ -131,6 +131,18 @@ func _init() -> void:
 	_hero_can_be_knocked_out()
 	_zombies_die_and_are_cleared()
 	_a_zombie_can_walk_in_from_outside()
+	for side: int in [1, -1]:
+		_the_chief_does_not_flinch(side)
+		_the_chief_warns_before_he_hits(side)
+		_the_chief_can_be_dodged(side)
+		_a_parry_stuns_the_chief(side)
+		_one_hit_kills_need_a_stunned_chief(side)
+		_the_chief_catches_fire_at_half_health(side)
+		_the_chief_kneels_and_gets_his_own_kill(side)
+	_flames_burn_and_die_down()
+	_the_axe_sticks_in_the_chief()
+	_the_chief_comes_after_the_last_wave()
+	_only_good_play_beats_the_chief()
 	print("%d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -2030,7 +2042,8 @@ func _the_street_can_be_won() -> void:
 		too_many += int(alive.size() > run.waves[run.wave_index].max_alive)
 		most_spitters = maxi(most_spitters, alive.filter(func(z: Zombie) -> bool: return z is Spitter).size())
 	_check(run.state == StreetRun.State.WON, "a simple player reaches the end, got to wave %d" % (run.wave_index + 1))
-	_check(run.view_left() == run.waves[-1].center - StreetRun.VIEW / 2.0, "the camera stays put after winning")
+	_check(run.view_left() == StreetRun.LENGTH - StreetRun.VIEW, "the camera stays put after winning")
+	_check(run.chief != null, "the Chief is the last fight")
 	_check(run.waves.size() == 12, "the street has 12 waves")
 	for i in range(1, run.waves.size()):
 		_check(run.waves[i].arrivals.size() > run.waves[i - 1].arrivals.size(), "wave %d has more zombies than the one before" % (i + 1))
@@ -2265,6 +2278,11 @@ func _beat_everyone(run: StreetRun) -> void:
 ## Walks to the nearest zombie and presses attack, or walks right.
 func _simple_player(arena: Arena, tick: int) -> InputFrame:
 	var nearest: Zombie = null
+	if arena.hero.prey is Chief:
+		var ending: Array[String] = []
+		if arena.hero.can_special_kill():
+			ending.append("pickup")
+		return InputFrame.create(Vector2i.ZERO, ending)
 	for zombie in arena.zombies:
 		if zombie.is_alive() and (nearest == null or absf(zombie.position.x - arena.hero.position.x) < absf(nearest.position.x - arena.hero.position.x)):
 			nearest = zombie
@@ -2437,3 +2455,253 @@ func _check(passed: bool, what: String) -> void:
 	if not passed:
 		_failures += 1
 		printerr("FAIL: " + what)
+
+
+## The Chief in front of the hero, ready to begin `attack`.
+func _chief_arena(side: int, distance: float, attack := Zombie.State.IDLE) -> Arena:
+	var arena := Arena.new()
+	arena.left_wall = 0.0
+	arena.right_wall = 600.0
+	arena.hero.position.x = 300.0
+	arena.hero.facing = side
+	root.add_child(arena)
+	var chief := arena.add_chief(300.0 + distance * side)
+	chief.facing = -side
+	if attack != Zombie.State.IDLE:
+		chief._begin_attack(attack)
+	return arena
+
+
+func _chief_of(arena: Arena) -> Chief:
+	return arena.zombies[0] as Chief
+
+
+## Plays until just before the Chief's blow can land, then parries it.
+func _parry_the_chief(arena: Arena, side: int) -> void:
+	for i in 200:
+		var chief := _chief_of(arena)
+		var gap := absf(chief.position.x - arena.hero.position.x)
+		if chief.state == Zombie.State.CHARGE and gap < 40.0 or chief.state in [Zombie.State.CHOP, Zombie.State.SWING] and chief._state_tick >= chief._windup_ticks() - 4:
+			break
+		_play(arena, "5", side)
+	_play(arena, "5p 5*12", side)
+
+
+func _the_chief_does_not_flinch(side: int) -> void:
+	for script: String in ["5a 5*12", "5b 5*20", "2 2 3 3 6a 5*20", "6 2 3a 5*20", "2 2 1 1 4b 5*30"]:
+		var arena := _chief_arena(side, 20.0, Zombie.State.CHOP)
+		var at := _chief_of(arena).position.x
+		_play(arena, script, side)
+		var chief := _chief_of(arena)
+		_check(chief.health < Chief.CHIEF_HEALTH, "%s hurts the Chief (side %d)" % [script, side])
+		_check(chief.state in [Zombie.State.CHOP, Zombie.State.IDLE], "%s doesn't stop his chop (side %d)" % [script, side])
+		_check(chief.position.x == at and chief.on_ground(), "%s doesn't move him (side %d)" % [script, side])
+	var chained := _chief_arena(side, 20.0)
+	var best := [0]
+	chained.combo_changed.connect(func(hits: int, _damage: int) -> void: best[0] = maxi(best[0], hits))
+	_started = []
+	chained.hero.move_started.connect(func(move: Move) -> void: _started.append(move.id))
+	_play(chained, "5a 5*8 5a 5*8 2 2 3 3 6a 5*10", side)
+	_check("battering_ram" in _started and best[0] == 3, "chains and finishers work on him, got %s with %d hits (side %d)" % [_started, best[0], side])
+
+
+func _the_chief_warns_before_he_hits(side: int) -> void:
+	for attack: Zombie.State in [Zombie.State.CHOP, Zombie.State.SWING, Zombie.State.CHARGE_WINDUP]:
+		for burning: bool in [false, true]:
+			var arena := _chief_arena(side, 30.0, attack)
+			_chief_of(arena).is_burning = burning
+			var ticks := 0
+			while arena.hero.health == Hero.MAX_HEALTH and ticks < 200:
+				_play(arena, "5", side)
+				ticks += 1
+			_check(ticks >= 24 and ticks < 200, "attack %d (burning %s) hits after a clear warning, got %d ticks (side %d)" % [attack, burning, ticks, side])
+
+
+func _the_chief_can_be_dodged(side: int) -> void:
+	var chopped := _chief_arena(side, 28.0, Zombie.State.CHOP)
+	_play(chopped, "4*30 5*20", side)
+	_check(chopped.hero.health == Hero.MAX_HEALTH, "stepping back avoids the chop (side %d)" % side)
+	var swung := _chief_arena(side, 28.0, Zombie.State.SWING)
+	_play(swung, "5*%d 5j 5*30" % (_chief_of(swung)._windup_ticks() - 9), side)
+	_check(swung.hero.health == Hero.MAX_HEALTH, "a jump clears the low swing (side %d)" % side)
+	var charged := _chief_arena(side, 110.0, Zombie.State.CHARGE_WINDUP)
+	for i in 200:
+		if _chief_of(charged).state == Zombie.State.CHARGE and absf(_gap_to_nearest(charged)) < 60.0:
+			break
+		_play(charged, "5", side)
+	_play(charged, "5j 5*60", side)
+	_check(charged.hero.health == Hero.MAX_HEALTH, "a jump clears the charge (side %d)" % side)
+	_check(signf(_chief_of(charged).position.x - 300.0) == -side, "the charge runs on past him (side %d)" % side)
+
+
+func _a_parry_stuns_the_chief(side: int) -> void:
+	var stuns: Array[int] = []
+	for attack: Zombie.State in [Zombie.State.CHOP, Zombie.State.SWING, Zombie.State.CHARGE_WINDUP]:
+		var arena := _chief_arena(side, 30.0 if attack != Zombie.State.CHARGE_WINDUP else 90.0, attack)
+		_parry_the_chief(arena, side)
+		var chief := _chief_of(arena)
+		_check(chief.is_stunned(), "a parry stuns him out of attack %d (side %d)" % [attack, side])
+		_check(arena.hero.health == Hero.MAX_HEALTH, "a parry of attack %d costs nothing (side %d)" % [attack, side])
+		var ticks := 0
+		while chief.is_stunned() and ticks < 400:
+			_play(arena, "5", side)
+			ticks += 1
+		stuns.append(ticks)
+	_check(stuns[2] > stuns[0] + 60, "the parried charge stuns him longest, got %s (side %d)" % [stuns, side])
+
+
+func _one_hit_kills_need_a_stunned_chief(side: int) -> void:
+	var kicks: Array[String] = ["5j 5*6 5b 5*40", "2 2 3 3 6b 5*40"]
+	for kick in kicks:
+		var arena := _chief_arena(side, 40.0)
+		_chief_of(arena).attack_delay = 200
+		var bounced := [0]
+		arena.hit_bounced_off.connect(func(_at: Vector2) -> void: bounced[0] += 1)
+		_play(arena, kick, side)
+		_check(_chief_of(arena).health == Chief.CHIEF_HEALTH and bounced[0] == 1, "%s bounces off him, %d times (side %d)" % [kick, bounced[0], side])
+		_check(arena.hero.state == Hero.State.DOWN, "%s still leaves the hero down (side %d)" % [kick, side])
+		var stunned := _chief_arena(side, 40.0)
+		_chief_of(stunned).get_parried(side)
+		_chief_of(stunned)._stun_left = 200
+		_play(stunned, kick, side)
+		_check(_chief_of(stunned).health == Chief.CHIEF_HEALTH - ceili(Chief.CHIEF_HEALTH / 8.0), "%s takes an eighth while he is stunned, left %d (side %d)" % [kick, _chief_of(stunned).health, side])
+
+
+func _the_chief_catches_fire_at_half_health(side: int) -> void:
+	var arena := _chief_arena(side, 90.0)
+	var chief := _chief_of(arena)
+	var lit := [0]
+	chief.caught_fire.connect(func() -> void: lit[0] += 1)
+	chief.health = Chief.CHIEF_HEALTH / 2
+	_play(arena, "5*10", side)
+	_check(chief.state == Zombie.State.IGNITING and not chief.can_be_hit(), "he catches fire and can't be hit meanwhile (side %d)" % side)
+	_play(arena, "5*%d" % (Chief.IGNITE_TICKS + 1), side)
+	_check(chief.is_burning and lit[0] == 1, "he catches fire once (side %d)" % side)
+	chief._begin_attack(Zombie.State.CHOP)
+	_check(chief._windup_ticks() < Cel.length_of(chief._cels(Chief._windups)), "on fire he is faster (side %d)" % side)
+	_play(arena, "5*50", side)
+	_check(arena.fires.size() == Chief.CHOP_FIRES.size(), "his chop leaves flames, got %d (side %d)" % [arena.fires.size(), side])
+	var before := arena.fires.size()
+	chief._begin_attack(Zombie.State.CHARGE_WINDUP)
+	for i in 90:
+		arena.hero.health = Hero.MAX_HEALTH
+		_play(arena, "5", side)
+	_check(arena.fires.size() > before, "his charge leaves flames (side %d)" % side)
+	for i in 1200:
+		arena.hero.health = Hero.MAX_HEALTH
+		_play(arena, "5", side)
+		if arena.fires.any(func(fire: StreetFire) -> bool: return fire.position.x < arena.left_wall or fire.position.x > arena.right_wall):
+			_check(false, "flames stay inside the walls (side %d)" % side)
+			break
+
+
+func _the_chief_kneels_and_gets_his_own_kill(side: int) -> void:
+	var arena := _chief_arena(side, 20.0)
+	var chief := _chief_of(arena)
+	var bandages := arena.hero.bandages
+	var next := arena.next_kill
+	chief.is_burning = true
+	chief.health = 3
+	arena._on_fire_dropped(200.0)
+	_play(arena, "5a 5*20", side)
+	_check(chief.state == Zombie.State.KNEELING and chief.is_alive(), "the last hit brings him to his knees (side %d)" % side)
+	_check(chief.is_glowing() and not chief.can_be_hit(), "he glows and can't be hit (side %d)" % side)
+	_play(arena, "5*600", side)
+	_check(chief.state == Zombie.State.KNEELING and chief.is_glowing(), "he waits as long as it takes (side %d)" % side)
+	_check(arena.fires.is_empty(), "his flames go out (side %d)" % side)
+	_check(arena.hero.health == Hero.MAX_HEALTH, "he does no more harm (side %d)" % side)
+	_play(arena, "5e 5*5", side)
+	_check(arena.special_kill is ChiefKill, "E starts the kill made for him (side %d)" % side)
+	_play(arena, "5*%d" % (SpecialKill.length_of(ChiefKill.KILL) + 10), side)
+	_check(not chief.is_alive() and arena.hero.state == Hero.State.FREE, "it ends him, and the hero can move again (side %d)" % side)
+	_check(arena.hero.bandages == bandages and arena.next_kill == next, "it earns the helmet, not a bandage (side %d)" % side)
+	_play(arena, "5*%d" % (Zombie.DEAD_TICKS + 1), side)
+	_check(arena.zombies.is_empty(), "he is gone afterwards (side %d)" % side)
+
+
+func _flames_burn_and_die_down() -> void:
+	var arena := _chief_arena(1, 250.0)
+	_chief_of(arena).attack_delay = 10000
+	arena._on_fire_dropped(300.0)
+	_play(arena, "5*%d" % (StreetFire.FLARE_UP_TICKS - 2), 1)
+	_check(arena.hero.health == Hero.MAX_HEALTH, "small flames do no harm yet")
+	_play(arena, "5*5", 1)
+	_check(arena.hero.health == Hero.MAX_HEALTH - StreetFire.DAMAGE, "standing in flames hurts once")
+	arena.hero.health = Hero.MAX_HEALTH
+	arena.hero.position.x = 100.0
+	_play(arena, "5*%d" % (StreetFire.LIFE + StreetFire.DIE_DOWN_TICKS), 1)
+	_check(arena.fires.is_empty(), "flames die down")
+	arena._on_fire_dropped(arena.left_wall - 5.0)
+	_check(arena.fires.is_empty(), "no flames outside the walls")
+
+
+func _the_axe_sticks_in_the_chief() -> void:
+	var arena := _chief_arena(1, 20.0)
+	_chief_of(arena).attack_delay = 10000
+	arena.hero._take(CarriedWeapon.of_axe(0, Hero.CLEAN_AXE_HITS))
+	_play(arena, "5a 5*20", 1)
+	_check(arena.hero.state == Hero.State.STUCK, "the bloody axe sticks in him")
+	_check(_chief_of(arena).state in [Zombie.State.IDLE, Zombie.State.WALK], "that doesn't hold him still")
+	_play(arena, "5b 5*60", 1)
+	_check(arena.hero.state == Hero.State.FREE, "a kick frees the axe")
+
+
+func _the_chief_comes_after_the_last_wave() -> void:
+	var run := _street()
+	run.skip_to_chief()
+	run.step(InputFrame.new())
+	_check(run.state == StreetRun.State.WALKING and run.chief == null, "the Chief waits until the hero reaches the end")
+	for i in 200:
+		if run.chief:
+			break
+		run.step(InputFrame.create(Vector2i(1, 0)))
+	_check(run.chief != null and run.state == StreetRun.State.FIGHTING, "the Chief comes at the end of the street")
+	_check(run.chief.position.x < run.view_left(), "he comes from off screen")
+	run.arena.hero.safe_ticks = 100000
+	for i in 200:
+		run.step(InputFrame.new())
+	_check(run.chief.on_street, "he walks onto the street")
+	run.chief.health = 1
+	run.chief._kneel()
+	run.arena.hero.position.x = run.chief.position.x + 24.0
+	run.step(InputFrame.create(Vector2i.ZERO, ["pickup"]))
+	for i in 400:
+		run.step(InputFrame.new())
+	_check(run.state == StreetRun.State.WON, "ending him clears the street")
+	run.arena.queue_free()
+
+
+## One button, or kicks alone, must not win. Parrying and answering must.
+func _only_good_play_beats_the_chief() -> void:
+	for script: String in ["5a 5*11", "5b 5*19", "5a 5*8 5a 5*8 5b 5*18", "5j 5*6 6b 5*70"]:
+		_check(not _beats_the_chief(script, false), "only %s loses to the Chief" % script)
+	_check(_beats_the_chief("5a 5*8 5a 5*8 5b 5*18", true), "parries and simple combos beat the Chief")
+
+
+func _beats_the_chief(script: String, parries: bool) -> bool:
+	var arena := _chief_arena(1, 100.0)
+	arena.left_wall = 150.0
+	arena.right_wall = 450.0
+	var queue: Array[String] = []
+	for i in 60 * 120:
+		var chief := _chief_of(arena)
+		var side := 1 if chief.position.x > arena.hero.position.x else -1
+		var gap := absf(chief.position.x - arena.hero.position.x)
+		if arena.hero.state == Hero.State.KNOCKED_OUT:
+			return false
+		if chief.state == Zombie.State.KNEELING:
+			return true
+		if parries and chief.is_attacking():
+			queue.clear()
+			var is_near := chief.state == Zombie.State.CHARGE and gap < 40.0
+			var is_now := chief.state in [Zombie.State.CHOP, Zombie.State.SWING] and absi(chief._state_tick - chief._windup_ticks() + 3) <= 2
+			_play(arena, "5p" if (is_near or is_now) and i % 2 == 0 else ("4" if chief.state == Zombie.State.CHARGE_WINDUP and gap < 80.0 else "5"), side)
+		elif queue.is_empty() and gap > 28.0:
+			_play(arena, "6", side)
+		else:
+			if queue.is_empty():
+				for token in script.split(" "):
+					for j in (int(token.get_slice("*", 1)) if "*" in token else 1):
+						queue.append(token.get_slice("*", 0))
+			_play(arena, queue.pop_front(), side)
+	return false

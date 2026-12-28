@@ -53,3 +53,7 @@
 - **Room**: the inside of a building. Three are open in each block, and which ones changes every run.
 - **Piece**: a cupboard, box or machine in a room that he can search. It is empty more often than not.
 - **Ambush**: two zombies that come from both sides of a room. He can't search or leave until they are dead.
+- **Chief**: the boss at the end of the street, after wave 12. Hits hurt him but never stop him. He chops, swings low and charges, always in the same order.
+- **Stunned Chief**: what a parry does to him, longest for the charge. Only then does a one-hit kill hurt him, for an eighth of his health. Otherwise it bounces off.
+- **On fire**: the Chief from half health on. He is faster, and his chop and charge leave flames on the ground for about three seconds.
+- **Kneel**: the beaten Chief waits on one knee, glowing, until the hero ends it with E. That special kill is his alone and earns no bandage.

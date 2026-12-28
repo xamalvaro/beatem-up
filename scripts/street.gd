@@ -10,6 +10,8 @@ const GUN_SHAKE := 1.0
 const RIFLE_SHAKE := 3.0
 const BLAST_SHAKE := 9.0
 const KILL_SHAKE := 4.0
+const CHOP_SHAKE := 5.0
+const ROAR_SHAKE := 7.0
 ## Mashing at the end of a fight must not skip the end screen.
 const RESTART_DELAY := 70
 ## The same as the dead zone of the actions.
@@ -189,6 +191,8 @@ func _start_run() -> void:
 	arena.hit_landed.connect(_on_hit_landed)
 	arena.hero_hurt.connect(_on_hero_hurt)
 	arena.hit_shrugged_off.connect(_on_hit_shrugged_off)
+	arena.hit_bounced_off.connect(_on_hit_bounced_off)
+	run.chief_arrived.connect(_on_chief_arrived)
 	arena.hero.parried.connect(_on_parried)
 	arena.zombie_cut.connect(_on_zombie_cut)
 	arena.axe_stuck.connect(func(at: Vector2) -> void: _blood.spray(at, arena.hero.facing, 26, 2.6))
@@ -246,9 +250,23 @@ func _on_wave_started(number: int) -> void:
 	_hud.show_banner("WAVE %d OF %d" % [number, run.waves.size()], false)
 
 
-func _on_wave_cleared(number: int) -> void:
-	if number < run.waves.size():
-		_hud.show_banner("GO  >>", true)
+func _on_wave_cleared(_number: int) -> void:
+	_hud.show_banner("GO  >>", true)
+
+
+func _on_chief_arrived(chief: Chief) -> void:
+	_hud.show_banner("THE CHIEF", false)
+	_hud.show_boss(chief)
+	chief.struck_ground.connect(func(at: Vector2) -> void:
+		_shake = maxf(_shake, CHOP_SHAKE)
+		_sparks.burst(at, true))
+	chief.caught_fire.connect(func() -> void: _shake = ROAR_SHAKE)
+	chief.fell_to_his_knees.connect(func() -> void: _shake = ROAR_SHAKE)
+
+
+func _on_hit_bounced_off(at: Vector2) -> void:
+	_sparks.burst(at, false)
+	_hud.show_bounced_off()
 
 
 func _on_ended(won: bool) -> void:

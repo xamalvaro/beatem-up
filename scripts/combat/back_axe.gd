@@ -67,6 +67,11 @@ const ON_KILLS: Dictionary[Vector2i, Array] = {
 	Vector2i(4, 3): [HANGING, 4, -3],
 	Vector2i(4, 9): [HANGING, 2, 0],
 }
+const ON_CHIEF_KILL: Dictionary[Vector2i, Array] = {
+	Vector2i(0, 3): [HANGING, -1, -3], Vector2i(0, 6): [HANGING, -1, -3], Vector2i(0, 7): [HANGING, 2, -3],
+	Vector2i(0, 8): [HANGING, 4, -3], Vector2i(0, 9): [HANGING, 2, -3], Vector2i(0, 10): [HANGING, 2, -3],
+	Vector2i(0, 14): [HANGING, 2, 0],
+}
 ## Here the camera sees his back, or he lies face down, so the axe is in front.
 const IN_FRONT_ON_BODY: Array[Vector2i] = [
 	Vector2i(3, 2), Vector2i(3, 3), Vector2i(3, 8), Vector2i(5, 1), Vector2i(5, 2), Vector2i(5, 3)]
@@ -100,6 +105,8 @@ static func for_drawing(hero: Cel) -> BackAxe:
 		HeroMoves.KILLS:
 			place = ON_KILLS.get(at, UPRIGHT)
 			in_front = at in IN_FRONT_ON_KILLS
+		HeroMoves.CHIEF_KILL:
+			place = ON_CHIEF_KILL.get(at, UPRIGHT)
 	var axe := BackAxe.new()
 	axe.cel = _parts[place[0]]
 	axe.offset = Vector2(place[1], place[2])
