@@ -2,12 +2,18 @@
 
 ## Now
 - Runs in: Claude Projects
-- In progress: moving to Godot 4.8, then a QA sweep
-- Next up: Alvaro picks fixes from the sweep, then the next feature (guns, inventory or puzzles)
+- In progress: QA fixes 1 to 4, then a reward for combos (waiting for Alvaro to pick one of three)
+- Not picked yet from the QA sweep: no block, no pause, axe floating at the hip, KICK! prompt without a button
+- Next up: the next feature (guns, inventory or puzzles)
 - Final polish: not yet
 - Scope: https://claude.ai/artifact/Q39274NZE4pncKSpULsE9Y
 
 ## Log (newest first)
+### 2026-12-27: Forgiving specials, smooth motion, no winning by mashing
+- Done: quarter circles may skip the diagonal and go slower. Movement is drawn between ticks, so it is even on 75, 120 and 144 Hz screens. Zombies shrug off a command used too often (the 4th normal in a row, or a special or drop kick used in 2 of the last 4 hits): no damage, and the zombie grabs back.
+- Decided by Alvaro: the shrug-off rule, picked from three options, and that mashing any one button must not win. Alvaro wants three options with upsides and downsides for every gameplay decision.
+- Evidence: `tools/test.sh`. In simulated runs of the street, repeating any single attack never won, with or without the axe. S S D won 5 of 6 and longer mixes 6 of 6. Pressing all buttons at random still wins. A fresh review found 7 problems, among them a way to win by mashing D with the axe; 6 are fixed. Left as is: a player who waits 5 seconds between bursts of one special can still win.
+- Merge danger: two-way door.
 ### 2026-12-27: Godot 4.8
 - Done: moved from Godot 4.7 to 4.8, the newest stable version, because Alvaro asked for the latest. The first playable version (PR 15) is merged.
 - Evidence: `tools/test.sh` on 4.8, a browser build, and 78 simulated runs of the street that end exactly the same on 4.7 and 4.8.

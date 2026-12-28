@@ -11,11 +11,20 @@ var hitstop := 0
 var half_width := 6.0
 var height := 28.0
 var _flash := 0
+var _flash_color := Color.WHITE
 var _cel: Cel
 var _held: Cel
 var _held_offset := Vector2.ZERO
 var _held_behind := false
 var _jitter := 0.0
+## Stays on the ground line while the fighter jumps.
+var _shadow := Node2D.new()
+
+
+func _init() -> void:
+	_shadow.show_behind_parent = true
+	_shadow.draw.connect(func() -> void: _shadow.draw_rect(Rect2(-9, -1, 18, 2), Color(0, 0, 0, 0.35)))
+	add_child(_shadow)
 
 
 func on_ground() -> bool:
@@ -51,8 +60,9 @@ func tick_hitstop() -> bool:
 	return true
 
 
-func flash() -> void:
+func flash(color := Color(8, 8, 8)) -> void:
 	_flash = 4
+	_flash_color = color
 
 
 ## `held` is an extra drawing on top or behind, moved by `held_offset`.
@@ -61,14 +71,13 @@ func show_cel(cel: Cel, held: Cel = null, held_offset := Vector2.ZERO, held_behi
 	_held = held if held else cel.overlay
 	_held_offset = held_offset
 	_held_behind = held_behind
+	_shadow.position.y = -position.y
 	queue_redraw()
 
 
 func _draw() -> void:
 	if _cel == null:
 		return
-	var feet_shadow := Rect2(-9, -position.y - 1, 18, 2)
-	draw_rect(feet_shadow, Color(0, 0, 0, 0.35))
 	var flipped := (facing < 0) != _cel.mirrored
 	draw_set_transform(Vector2(_jitter, 0), 0.0, Vector2(-1 if flipped else 1, 1))
 	if _held and _held_behind:
@@ -82,5 +91,5 @@ func _draw() -> void:
 func _draw_cel(cel: Cel, offset: Vector2) -> void:
 	var size := Vector2(cel.size, cel.size)
 	var source := Rect2(Vector2(cel.column, cel.row) * cel.size, size)
-	var tint := Color(8, 8, 8) if _flash > 0 else Color.WHITE
+	var tint := _flash_color if _flash > 0 else Color.WHITE
 	draw_texture_rect_region(cel.sheet, Rect2(Vector2(-16, -cel.size) + offset, size), source, tint)

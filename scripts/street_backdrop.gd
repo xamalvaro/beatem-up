@@ -25,22 +25,34 @@ const FAULTY_SIGNS: Array[Rect2] = [Rect2(155, 41, 44, 16), Rect2(819, 31, 41, 2
 const BEACON := Rect2(76, 52, 6, 4)
 
 var _tick := 0
+var _skyline := Node2D.new()
 
 
-func _process(_delta: float) -> void:
+func _init() -> void:
+	_skyline.show_behind_parent = true
+	_skyline.draw.connect(_draw_skyline)
+	add_child(_skyline)
+
+
+## Call every tick with the left edge of what the camera shows.
+func tick(view_left: float) -> void:
+	_tick += 1
+	_skyline.position.x = view_left * SKYLINE_FOLLOW - MARGIN
 	queue_redraw()
 
 
-func _physics_process(_delta: float) -> void:
-	_tick += 1
+## Call after the camera jumps, so the skyline doesn't slide there.
+func jump_to(view_left: float) -> void:
+	tick(view_left)
+	_skyline.reset_physics_interpolation()
+
+
+func _draw_skyline() -> void:
+	for i in 2:
+		_skyline.draw_texture(SKYLINE, Vector2(i * SKYLINE_WIDTH, -MARGIN))
 
 
 func _draw() -> void:
-	var camera := get_viewport().get_camera_2d()
-	var left := camera.position.x if camera else 0.0
-	var skyline_x := left * SKYLINE_FOLLOW - MARGIN
-	for i in 2:
-		draw_texture(SKYLINE, Vector2(skyline_x + i * SKYLINE_WIDTH, -MARGIN))
 	for i in 9:
 		_draw_puff(Vector2(1000 + i % 3 * 26, 0), i * 37, 330, 60.0, 5.0, Color(0.13, 0.09, 0.14, 0.5))
 	draw_texture(STREET, Vector2(-MARGIN, -MARGIN))

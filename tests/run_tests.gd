@@ -46,6 +46,12 @@ func _init() -> void:
 	_a_quick_kick_beats_the_crowd()
 	_late_and_wasted_drop_kicks()
 	_a_blow_does_not_help_the_hero_up()
+	for side: int in [1, -1]:
+		_repeats_are_shrugged_off(side)
+	_a_stuck_axe_is_not_variety()
+	_mixing_keeps_hits_fresh()
+	_only_one_zombie_answers_a_shrug()
+	_mashing_one_command_loses_the_street()
 	_bandages_heal_once()
 	_the_street_locks_and_opens()
 	_the_locked_screen_holds()
@@ -97,11 +103,16 @@ func _chains_are_real_combos(side: int) -> void:
 
 func _motions_forgive_human_timing(side: int) -> void:
 	_expect_first("2*20 3*3 6*2 6a", side, "shove", "holding down first")
-	_expect_first("2*4 3*8 6*8 6a", side, "shove", "slow motion")
+	_expect_first("2*14 3*14 6*13 6a", side, "shove", "slow motion")
+	_expect_first("6*14 2*14 3*13 3a", side, "uppercut", "slow uppercut")
+	_expect_first("2*4 6*3 6a", side, "shove", "no diagonal")
+	_expect_first("2*4 5*3 6*3 6b", side, "flying_kick", "letting go between the steps")
+	_expect_first("2*4 4*3 4b", side, "spin_sweep", "no diagonal, backward")
 	_expect_first("2 3 6 5*4 5a", side, "shove", "late button")
 	_expect_first("2 2 3a 3 6 6", side, "shove", "early button", true)
 	_expect_first("6*30 2*2 3*2 6a", side, "shove", "walking into it")
 	_expect_first("6*30 5*2 2*3 3a", side, "uppercut", "walking into an uppercut")
+	_expect_first("2*2 5*14 2*2 3*8 6*12 6a", side, "shove", "a slow motion after another tap of Down")
 	_expect_first("6 3 2 3a", side, "uppercut", "keyboard uppercut without letting go")
 	_expect_first("2 2 1 1 4a", side, "shove", "quarter circle to the other side")
 
@@ -109,9 +120,13 @@ func _motions_forgive_human_timing(side: int) -> void:
 func _plain_inputs_do_not_misfire(side: int) -> void:
 	_expect_first("6*20 6a", side, "jab", "walking forward")
 	_expect_first("2*20 5*3 6*6 6a", side, "jab", "standing up, then walking")
+	_expect_first("2*4 6*10 6a", side, "jab", "standing up straight into a walk")
+	_expect_first("2*20 3*2 6*13 6a", side, "jab", "rolling up from a long crouch into a walk")
+	_expect_first("2*20 3*2 6*24 6a", side, "jab", "rolling up, then a longer walk")
 	_expect_first("2 3 6 5*30 5a", side, "jab", "motion long ago")
 	_expect_first("4*10 4a", side, "jab", "walking back")
 	_expect_first("2*10 2a", side, "sweep", "crouching")
+	_expect_combo("5a 5*6 2*5 2b 2*3 6*5 6b", side, ["jab", "low_kick", "front_kick"])
 	_expect_first("6*20 5b", side, "front_kick", "kick after walking")
 
 
@@ -559,6 +574,89 @@ func _a_missed_drop_kick_is_open_to_attack() -> void:
 	_check(arena.hero.health < Hero.MAX_HEALTH or arena.hero.state == Hero.State.GRABBED, "a zombie can punish it")
 
 
+func _repeats_are_shrugged_off(side: int) -> void:
+	var limits: Dictionary[String, int] = {
+		"5b 5*45": 3, "2a 2*120": 3, "2 2 3 3 6a 5*120": 2, "2 2 1 1 4b 5*120": 2, "6 6 5 2 2 3a 5*120": 2,
+	}
+	for script in limits:
+		var arena := _arena(side, 18.0)
+		var landed := [0]
+		var shrugged := [0]
+		arena.hit_landed.connect(func(_at: Vector2, _hit: Hit) -> void: landed[0] += 1)
+		arena.hit_shrugged_off.connect(func(_at: Vector2) -> void: shrugged[0] += 1)
+		for i in limits[script] + 1:
+			arena.zombies[0].position.x = arena.hero.position.x + 18.0 * side
+			_play(arena, script, side)
+		_check(landed[0] == limits[script] and shrugged[0] == 1, "%s (side %d) lands %d times, then is shrugged off, got %d and %d" % [script, side, limits[script], landed[0], shrugged[0]])
+
+
+func _a_stuck_axe_is_not_variety() -> void:
+	var arena := _arena(1, 18.0)
+	var shrugged := [0]
+	arena.hit_shrugged_off.connect(func(_at: Vector2) -> void: shrugged[0] += 1)
+	arena.hero.has_axe = true
+	for i in 5:
+		arena.zombies[0].position.x = arena.hero.position.x + 18.0
+		_play(arena, "5b 5*200", 1)
+	_check(shrugged[0] > 0, "kicking the axe free does not make the same swing fresh again")
+
+
+func _mixing_keeps_hits_fresh() -> void:
+	var arena := _arena(1, 18.0)
+	var shrugged := [0]
+	arena.hit_shrugged_off.connect(func(_at: Vector2) -> void: shrugged[0] += 1)
+	for i in 6:
+		arena.zombies[0].position.x = arena.hero.position.x + 18.0
+		_play(arena, "5a 5*6 5a 5*6 5b 5*50", 1)
+	_check(shrugged[0] == 0, "S S D again and again is never shrugged off")
+	for i in 5:
+		arena.zombies[0].position.x = arena.hero.position.x + 18.0
+		_play(arena, "5b 5*%d" % (Hero.REPEAT_MEMORY + 40), 1)
+	_check(shrugged[0] == 0, "zombies forget after a pause")
+
+
+func _only_one_zombie_answers_a_shrug() -> void:
+	var arena := _arena(1, 16.0, true)
+	for x: float in [284.0, 318.0, 282.0]:
+		_add_partner(arena, x).fights_back = true
+	for zombie in arena.zombies:
+		zombie.attack_delay = 9999
+	arena.hero._recent = ["spin_sweep", "spin_sweep"]
+	arena.hero._repeat_ticks = Hero.REPEAT_MEMORY
+	_play(arena, "2 2 1 1 4b 5*20", 1)
+	var attackers := arena.zombies.filter(func(zombie: Zombie) -> bool: return zombie.is_attacking()).size()
+	_check(attackers > 0 and attackers <= Arena.MAX_ATTACKERS, "a shrugging crowd still takes turns, got %d attackers" % attackers)
+
+
+## Walk at the nearest zombie and mash one thing.
+func _mashing_one_command_loses_the_street() -> void:
+	for setup: Array in [["attack_a", 5, 40.0], ["attack_b", 5, 40.0], ["attack_a", 5, 40.0, "axe"], ["attack_b", 4, 24.0, "axe"], ["attack_b", 7, 24.0, "axe"], ["attack_b", 8, 32.0, "axe"]]:
+		var button: String = setup[0]
+		var press_every: int = setup[1]
+		var press_range: float = setup[2]
+		var run := _street()
+		run.arena.hero.has_axe = setup.size() > 3
+		var tick := 0
+		while tick < 60 * 240 and run.state in [StreetRun.State.WALKING, StreetRun.State.FIGHTING]:
+			tick += 1
+			var pressed: Array[String] = []
+			var gap := _gap_to_nearest(run.arena)
+			if tick % press_every == 0 and absf(gap) < press_range:
+				pressed.append(button)
+			run.step(InputFrame.create(Vector2i(1 if gap > 0.0 else -1, 0), pressed))
+		_check(run.state == StreetRun.State.LOST, "mashing one button loses the street: %s" % [setup])
+		run.arena.free()
+
+
+func _gap_to_nearest(arena: Arena) -> float:
+	var gap := INF
+	for zombie in arena.zombies:
+		var distance := zombie.position.x - arena.hero.position.x
+		if zombie.is_alive() and zombie.in_view and absf(distance) < absf(gap):
+			gap = distance
+	return gap
+
+
 func _bandages_heal_once() -> void:
 	var arena := _arena(1, 1500.0)
 	arena.add_bandage(330.0)
@@ -732,7 +830,7 @@ func _hero_gets_a_break_after_being_hurt() -> void:
 	for i in 1500:
 		arena.hero.health = Hero.MAX_HEALTH
 		tick[0] = i
-		_play(arena, "5" if i % 5 else "5a", 1)
+		_play(arena, "5" if i % 5 else ("5a" if i % 10 else "5b"), 1)
 	for time in times:
 		shortest = mini(shortest, time - last_hurt)
 		last_hurt = time

@@ -6,8 +6,12 @@ const HEALTH_SIZE := Vector2(80, 6)
 const COMBO_LINGER := 50
 const MOVE_LINGER := 50
 const BANNER_LINGER := 80
+const MOVE_COLOR := Color(0.75, 0.85, 1.0)
+const WARNING_COLOR := Color(1.0, 0.55, 0.3)
+const SHRUGGED_OFF := "Shrugged off! Mix it up"
 const HELP := """S punch   D kick   Space jump   Down crouch
-S S S / S S D / S S Down+S  chains
+S S S / S S D / S S Down+S  chains. Mix them up:
+zombies shrug off the same attack again and again
 Down, Down-Fwd, Fwd + S  shove    + D  flying kick
 Down, Down-Back, Back + D  spinning sweep
 Fwd, Down, Down-Fwd + S  uppercut, then Space, S
@@ -20,7 +24,8 @@ Tab or Back hides this"""
 
 var _combo := _label(Vector2(8, 16), 14, Color(1.0, 0.84, 0.35))
 var _damage := _label(Vector2(8, 34), 7, Color.WHITE)
-var _move := _label(Vector2(8, 44), 7, Color(0.75, 0.85, 1.0))
+var _warning := _label(Vector2(8, 54), 7, WARNING_COLOR)
+var _move := _label(Vector2(8, 44), 7, MOVE_COLOR)
 var _help := _label(Vector2(140, 4), 6, Color(0.85, 0.87, 0.95))
 var _banner := _centered(56, 16)
 var _dim := ColorRect.new()
@@ -32,6 +37,7 @@ var _banner_stays := false
 var _health := ColorRect.new()
 var _combo_left := 0
 var _move_left := 0
+var _warning_left := 0
 
 
 func _init(show_help := true) -> void:
@@ -49,7 +55,7 @@ func _init(show_help := true) -> void:
 	panel.color = Color(0.03, 0.02, 0.07, 0.72)
 	panel.show_behind_parent = true
 	panel.position = Vector2(-5, -2)
-	panel.size = Vector2(182, 106)
+	panel.size = Vector2(182, 114)
 	_help.add_child(panel)
 	_dim.color = Color(0.02, 0.02, 0.06, 0.72)
 	_dim.size = Vector2(320, 180)
@@ -89,6 +95,11 @@ func show_move(move: Move) -> void:
 	_move_left = MOVE_LINGER
 
 
+func show_shrugged_off() -> void:
+	_warning.text = SHRUGGED_OFF
+	_warning_left = MOVE_LINGER
+
+
 func hide_help() -> void:
 	_help.visible = false
 
@@ -101,11 +112,13 @@ func tick(combo_running: bool) -> void:
 	if not combo_running:
 		_combo_left = maxi(_combo_left - 1, 0)
 	_move_left = maxi(_move_left - 1, 0)
+	_warning_left = maxi(_warning_left - 1, 0)
 	_banner_left -= 1
 	_banner.visible = _banner_left > 0 or (_banner_stays and _banner_left / 20 % 2 == 0)
 	_combo.visible = _combo_left > 0
 	_damage.visible = _combo_left > 0
 	_move.visible = _move_left > 0
+	_warning.visible = _warning_left > 0
 
 
 func _centered(y: float, font_size: int) -> Label:

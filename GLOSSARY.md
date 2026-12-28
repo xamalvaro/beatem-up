@@ -12,6 +12,7 @@
 - **Hitstop**: the short freeze when a hit lands.
 - **Stun**: how long a zombie can't act after a hit.
 - **Launch**: a hit that sends a zombie into the air.
+- **Shrug off**: a zombie taking no damage from a hit, and grabbing back, because the player repeated one command too often.
 - **Bowl**: a shoved zombie knocking over the ones behind it.
 - **Combo**: hits that land before the zombie recovers.
 - **Wind-up**: the warning a zombie gives before it attacks.

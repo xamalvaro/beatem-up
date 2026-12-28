@@ -10,6 +10,7 @@ const RESTART_DELAY := 70
 
 var run: StreetRun
 var _camera := Camera2D.new()
+var _backdrop := StreetBackdrop.new()
 var _hud: CombatHud
 var _sparks: HitSparks
 var _blood: Blood
@@ -22,7 +23,7 @@ var _button_pressed := false
 func _ready() -> void:
 	# Read each key the moment it changes instead of once per drawn frame.
 	Input.use_accumulated_input = false
-	add_child(StreetBackdrop.new())
+	add_child(_backdrop)
 	_camera.anchor_mode = Camera2D.ANCHOR_MODE_FIXED_TOP_LEFT
 	add_child(_camera)
 	_start_run(true)
@@ -41,6 +42,7 @@ func _physics_process(_delta: float) -> void:
 	_struggle.tick()
 	_hud.tick(run.arena.combo_hits > 0)
 	_camera.position.x = lerpf(_camera.position.x, run.view_left(), CAMERA_SPEED)
+	_backdrop.tick(_camera.position.x)
 	_shake *= SHAKE_FADE
 	_camera.offset = Vector2(randf_range(-_shake, _shake), randf_range(-_shake, _shake))
 	if Input.is_action_just_pressed("toggle_help"):
@@ -72,6 +74,7 @@ func _start_run(show_help: bool) -> void:
 	arena.add_child(_struggle)
 	arena.hit_landed.connect(_on_hit_landed)
 	arena.hero_hurt.connect(_on_hero_hurt)
+	arena.hit_shrugged_off.connect(_on_hit_shrugged_off)
 	arena.axe_stuck.connect(func(at: Vector2) -> void: _blood.spray(at, arena.hero.facing, 26, 2.6))
 	arena.hero.axe_kicked_free.connect(func() -> void: _blood.spray(_wound(), arena.hero.facing, 34, 3.2))
 	arena.combo_changed.connect(_hud.show_combo)
@@ -81,6 +84,8 @@ func _start_run(show_help: bool) -> void:
 	run.wave_cleared.connect(_on_wave_cleared)
 	run.ended.connect(_on_ended)
 	_camera.position.x = run.view_left()
+	_camera.reset_physics_interpolation()
+	_backdrop.jump_to(_camera.position.x)
 
 
 ## Where the axe head is in the zombie it is stuck in.
@@ -120,6 +125,11 @@ func _on_ended(won: bool) -> void:
 func _on_hit_landed(at: Vector2, hit: Hit) -> void:
 	_shake = maxf(_shake, hit.shake)
 	_sparks.burst(at, hit.shake > 0.0)
+
+
+func _on_hit_shrugged_off(at: Vector2) -> void:
+	_sparks.burst(at, false)
+	_hud.show_shrugged_off()
 
 
 func _on_hero_hurt(at: Vector2) -> void:

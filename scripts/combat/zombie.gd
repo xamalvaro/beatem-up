@@ -14,6 +14,7 @@ const SHEET: Texture2D = preload("res://assets/Don's sprite animation/zombie1_1.
 const NEW_SHEET: Texture2D = preload("res://assets/zombie/zombie_moves.png")
 const MAX_HEALTH := 60
 const HEIGHT := 28.0
+const SHRUG_FLASH := Color(5, 1.2, 0.6)
 const PRONE_HEIGHT := 10.0
 const DOWN_TICKS := 34
 const SLIDE_FRICTION := 0.16
@@ -39,6 +40,9 @@ const BITE_DAMAGE := 2
 const BITE_EVERY := 24
 const STUCK_DISTANCE := 15.0
 const LOOSE_STUN := 24
+const SHRUG_FREEZE := 3
+## The grab after a shrug bites at once, however fast the player breaks free.
+const ANSWER_DAMAGE := 6
 const HOLD_DISTANCE := 9.0
 const RECOVER_TICKS := 26
 const FIRST_ATTACK_DELAY := 40
@@ -93,6 +97,8 @@ var _limps := false
 var _reaction := _hit_high
 ## Heavy blows knock it over backward, light ones make it crumple.
 var _falls_back := false
+## Attacking because the player repeated a move.
+var _is_answering := false
 
 
 func set_order(index: int) -> void:
@@ -200,6 +206,21 @@ func take_hit(hit: Hit, damage: int, away: int) -> void:
 	_enter(State.STUNNED if is_alive() or is_bowling else State.DYING)
 
 
+## A hit it saw coming: no damage and no stun. With `strikes_back`
+## the zombie grabs or lunges right away.
+func shrug_off(hero: Hero, strikes_back: bool) -> void:
+	hitstop = SHRUG_FREEZE
+	flash(SHRUG_FLASH)
+	if state == State.AIRBORNE:
+		_air_hits += 1
+	elif is_alive() and not is_attacking() and state != State.PRONE:
+		_recover()
+		if strikes_back:
+			_is_answering = true
+			var in_reach := absf(hero.position.x - position.x) <= GRAB_RANGE
+			_begin_attack(State.GRAB_WINDUP if in_reach else State.LUNGE_WINDUP)
+
+
 func tick(hero: Hero, may_attack: bool, in_front: bool) -> void:
 	if tick_hitstop():
 		# Shaking in place sells the impact while time is frozen.
@@ -215,6 +236,7 @@ func tick(hero: Hero, may_attack: bool, in_front: bool) -> void:
 			if fights_back:
 				_hunt(hero, may_attack, in_front)
 		State.LUNGE_WINDUP:
+			_track(hero)
 			if _state_tick >= LUNGE_WINDUP_TICKS:
 				_enter(State.LUNGE)
 				velocity.x = LUNGE_SPEED * facing
@@ -226,6 +248,7 @@ func tick(hero: Hero, may_attack: bool, in_front: bool) -> void:
 			if _state_tick >= PRONE_TICKS:
 				_enter(State.RISING)
 		State.GRAB_WINDUP:
+			_track(hero)
 			if _state_tick >= GRAB_WINDUP_TICKS:
 				_try_grab(hero)
 		State.GRABBING:
@@ -294,11 +317,19 @@ func _begin_attack(windup: State) -> void:
 	_enter(windup)
 
 
+## A zombie answering a repeated attack isn't fooled by the hero passing by.
+func _track(hero: Hero) -> void:
+	if _is_answering and hero.position.x != position.x:
+		facing = 1 if hero.position.x > position.x else -1
+
+
 func _try_grab(hero: Hero) -> void:
 	var gap := hero.position.x - position.x
 	var reached := absf(gap) <= GRAB_RANGE + 3.0 and (gap == 0.0 or signf(gap) == facing)
 	if reached and hero.get_grabbed(self):
 		_enter(State.GRABBING)
+		if _is_answering:
+			hero.lose_health(ANSWER_DAMAGE)
 	else:
 		_enter(State.RECOVER)
 
@@ -310,6 +341,7 @@ func _hold(hero: Hero) -> void:
 
 
 func _recover() -> void:
+	_is_answering = false
 	is_bowling = false
 	_air_hits = 0
 	if not fights_back:

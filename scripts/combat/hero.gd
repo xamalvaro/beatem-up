@@ -28,6 +28,15 @@ const STUCK_TICKS := 10
 ## Without a kick from the player, the hero does it alone this late.
 const STUCK_TICKS_ALONE := 80
 
+## Zombies shrug off a normal after this many hits in a row with that command.
+const FRESH_NORMALS := 3
+## A special, or a drop kick, is shrugged off once this many of the last few
+## hits were that same move, so two specials can't take turns forever.
+const FRESH_SPECIALS := 2
+const SPECIAL_WINDOW := 4
+## Zombies forget what they were hit with after this long without a hit.
+const REPEAT_MEMORY := 300
+
 const HURT_TICKS := 20
 ## A blow hurts this much more while the hero lies on the ground.
 const DOWN_DAMAGE_SCALE := 1.6
@@ -64,11 +73,18 @@ var _chain_from: Move
 var _chain_ticks := 0
 var _grabber: Zombie
 var _axe_hits := 0
+## What the player did for this move: a chain command, or the move's own id.
+var _command := ""
+## The last few commands that hit, newest last.
+var _recent: Array[String] = []
+var _repeat_ticks := 0
+var _is_stale := false
 var _stuck_in: Zombie
 var _kick_wanted := false
 
 
 func _init() -> void:
+	super()
 	half_width = 5.0
 
 
@@ -81,6 +97,9 @@ func tick(frame: InputFrame) -> void:
 	_state_tick += 1
 	_chain_ticks = maxi(_chain_ticks - 1, 0)
 	safe_ticks = maxi(safe_ticks - 1, 0)
+	_repeat_ticks = maxi(_repeat_ticks - 1, 0)
+	if _repeat_ticks == 0:
+		_recent.clear()
 	match state:
 		State.FREE:
 			_tick_free(frame)
@@ -130,6 +149,15 @@ func axe_is_bloody() -> bool:
 
 func will_stick() -> bool:
 	return axe_is_bloody() and move.swings_axe and not _contact
+
+
+## The same command too many times in a row. Zombies shrug this move off.
+func is_stale() -> bool:
+	if _contact:
+		return _is_stale
+	if HeroMoves.NORMALS.has(_command):
+		return _recent.size() >= FRESH_NORMALS and _recent.slice(-FRESH_NORMALS).count(_command) == FRESH_NORMALS
+	return _recent.count(_command) >= FRESH_SPECIALS
 
 
 func stick_axe_in(zombie: Zombie) -> void:
@@ -216,10 +244,20 @@ func can_hit(target: Fighter) -> bool:
 func on_hit_landed(target: Fighter) -> void:
 	_hit_targets.append(target)
 	if not _contact:
-		_axe_hits = _axe_hits + 1 if move.swings_axe else 0
+		_is_stale = is_stale()
+		# Kicking the stuck axe free isn't a choice, so it doesn't count as variety.
+		if _command != HeroMoves.AXE_KICK_FREE:
+			_recent.append(_command)
+		if _recent.size() > SPECIAL_WINDOW:
+			_recent.pop_front()
+		_repeat_ticks = REPEAT_MEMORY
+		if not move.swings_axe:
+			_axe_hits = 0
+		elif not _is_stale:
+			_axe_hits += 1
 	_contact = true
 	_contact_tick = move_tick
-	hitstop = move.hit.hitstop
+	hitstop = Zombie.SHRUG_FREEZE if _is_stale else move.hit.hitstop
 	if move.is_air:
 		velocity = Vector2(-move.rebound.x * facing, move.rebound.y)
 
@@ -357,6 +395,7 @@ func _act_on(press: InputHistory.Press, frame: InputFrame, from: Move) -> bool:
 		next = HeroMoves.WITH_AXE.get(next, next)
 	_last_press = press
 	_start(HeroMoves.named(next), facing if cancelling else _aim(frame))
+	_command = command
 	return true
 
 
@@ -404,6 +443,7 @@ func _start_special(press: InputHistory.Press) -> bool:
 func _start(new_move: Move, new_facing: int) -> void:
 	_enter(State.ATTACK)
 	move = new_move
+	_command = new_move.id
 	move_tick = 0
 	facing = new_facing
 	_contact = false

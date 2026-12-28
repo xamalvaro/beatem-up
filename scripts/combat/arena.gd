@@ -7,6 +7,8 @@ signal hit_landed(at: Vector2, hit: Hit)
 signal combo_changed(hits: int, damage: int)
 signal axe_stuck(at: Vector2)
 signal hero_hurt(at: Vector2)
+## A zombie took no notice, because the player keeps repeating one attack.
+signal hit_shrugged_off(at: Vector2)
 
 ## Fighters stay this far inside the edges of the screen or street.
 const EDGE := 12.0
@@ -199,7 +201,10 @@ func _land_hero_hits() -> void:
 		if hit.both_sides and zombie.position.x != hero.position.x:
 			away = 1 if zombie.position.x > hero.position.x else -1
 		var sticks := hero.will_stick() and zombie.is_alive() and zombie.state != Zombie.State.AIRBORNE
-		_apply(hit, zombie, away)
+		if hero.is_stale() and not sticks:
+			_shrug_off(zombie, away)
+		else:
+			_apply(hit, zombie, away)
 		hero.on_hit_landed(zombie)
 		if sticks:
 			zombie.get_stuck()
@@ -232,6 +237,13 @@ func _apply(hit: Hit, zombie: Zombie, away: int) -> void:
 	combo_damage += damage
 	hit_landed.emit(zombie.position + Vector2(-5 * away, -18), hit)
 	combo_changed.emit(combo_hits, combo_damage)
+
+
+## The zombie answers only while the crowd has a turn left.
+func _shrug_off(zombie: Zombie, away: int) -> void:
+	var attackers := zombies.filter(func(other: Zombie) -> bool: return other.is_attacking()).size()
+	zombie.shrug_off(hero, zombie.fights_back and attackers < MAX_ATTACKERS)
+	hit_shrugged_off.emit(zombie.position + Vector2(-5 * away, -18))
 
 
 ## Keeps fighters from standing inside each other, and inside the street.

@@ -10,7 +10,13 @@ extends RefCounted
 
 const MEMORY := 90
 ## Longest pause allowed between two steps of a motion.
-const STEP_GAP := 11
+const STEP_GAP := 16
+## A quarter circle may skip its diagonal when Down and the button are at most
+## this far apart. Any slower is standing up and walking.
+const ROLL_TICKS := 9
+## After a long crouch, pressing the button this long after letting go of Down
+## is walking off, not a motion.
+const WALK_OFF_TICKS := 11
 ## How long after finishing a motion the button still counts.
 const PRESS_AFTER := 8
 ## How long before finishing a motion the button already counts.
@@ -34,6 +40,7 @@ class MotionMatch:
 var now := 0
 var _directions: Array[Vector2i] = []
 var _facings: Array[int] = []
+var _press_counts: Array[int] = []
 var _queue: Array[Press] = []
 
 
@@ -41,9 +48,11 @@ func record(frame: InputFrame, facing: int) -> void:
 	now += 1
 	_directions.append(frame.direction)
 	_facings.append(facing)
+	_press_counts.append(frame.pressed.size())
 	if _directions.size() > MEMORY:
 		_directions.pop_front()
 		_facings.pop_front()
+		_press_counts.pop_front()
 	for button in frame.pressed:
 		if _queue.size() >= MAX_QUEUED:
 			_queue.pop_back()
@@ -83,7 +92,7 @@ func held_down_at(tick: int) -> bool:
 ## the hero faced during the motion, because pressing back also turns the hero.
 func match_motion(motion: String, press: Press) -> MotionMatch:
 	for facing: int in [1, -1]:
-		var down_tick := _find_motion(motion, press.tick, facing)
+		var down_tick := _find_down_step(motion, press.tick, facing)
 		if down_tick > 0 and _facing_at(down_tick) == facing:
 			return MotionMatch.new(facing)
 	return null
@@ -92,9 +101,49 @@ func match_motion(motion: String, press: Press) -> MotionMatch:
 ## Same, but lets a quarter circle point away from where the hero was looking.
 func match_motion_either_way(motion: String, press: Press) -> MotionMatch:
 	for facing: int in [1, -1]:
-		if _find_motion(motion, press.tick, facing) > 0:
+		if _find_down_step(motion, press.tick, facing) > 0:
 			return MotionMatch.new(facing)
 	return null
+
+
+## The tick of the motion's "down" step, or 0 if the motion wasn't made.
+func _find_down_step(motion: String, press_tick: int, facing: int) -> int:
+	var down_tick := _find_motion(motion, press_tick, facing)
+	if down_tick == 0 and motion.begins_with("2"):
+		down_tick = _find_quick_roll(motion[-1], press_tick, facing)
+	return 0 if _walked_off(down_tick, press_tick) else down_tick
+
+
+func _walked_off(down_tick: int, press_tick: int) -> bool:
+	for tick in range(press_tick - WALK_OFF_TICKS, press_tick + 1):
+		if held_down_at(tick):
+			return false
+	for tick in range(down_tick - STEP_GAP, down_tick):
+		if not held_down_at(tick):
+			return false
+	return true
+
+
+## Keyboards often go straight from Down to Forward, without the diagonal.
+func _find_quick_roll(last_step: String, press_tick: int, facing: int) -> int:
+	for tick in range(press_tick, press_tick - ROLL_TICKS, -1):
+		if _digit_at(tick, facing) != last_step:
+			continue
+		for down_tick in range(tick - 1, press_tick - ROLL_TICKS - 1, -1):
+			if _digit_at(down_tick, facing) == "2":
+				return 0 if _down_was_used(down_tick) else down_tick
+		return 0
+	return 0
+
+
+## Was this hold of Down already spent on another attack, such as a sweep?
+func _down_was_used(down_tick: int) -> bool:
+	var tick := down_tick
+	while _direction_at(tick).y > 0:
+		if _press_counts[_index_of(tick)] > 0:
+			return true
+		tick -= 1
+	return false
 
 
 ## Walks backwards through the motion. Returns the tick of its "down" step, or 0.
