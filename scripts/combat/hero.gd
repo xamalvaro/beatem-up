@@ -308,8 +308,10 @@ func will_stick() -> bool:
 
 
 ## Zombies shrug this move off: the same command too many times in a row, or
-## one loose hit too many.
+## one loose hit too many. Never a drop kick, because he pays for it with a fall.
 func is_stale() -> bool:
+	if move.falls_down:
+		return false
 	if _contact:
 		return _is_stale
 	if is_too_loose():

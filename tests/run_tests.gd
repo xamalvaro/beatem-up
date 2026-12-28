@@ -21,6 +21,7 @@ func _init() -> void:
 		_spin_hits_both_sides(side)
 		_the_flying_kick_bounces_off_and_falls(side)
 		_the_rocket_kick_goes_through_a_crowd(side)
+		_drop_kicks_always_kill(side)
 		_the_drop_kick_flies_far(side)
 	_controls_respond_at_once()
 	_extra_presses_do_not_block_later_ones()
@@ -227,6 +228,39 @@ func _the_flying_kick_bounces_off_and_falls(side: int) -> void:
 	_check(missed.hero.state == Hero.State.DOWN, "mashing doesn't cut the flying kick's fall short (side %d)" % side)
 	_play(missed, "5*60", side)
 	_check(missed.hero.state == Hero.State.FREE, "the hero gets up after a flying kick (side %d)" % side)
+
+
+## However often he used them, however used to him the zombies are, and however
+## long the combo is.
+func _drop_kicks_always_kill(side: int) -> void:
+	for id: String in ["drop_kick", "flying_kick", "rocket_kick"]:
+		for spits: bool in [false, true]:
+			var arena := _arena(side, 300.0)
+			arena.zombies.pop_back().free()
+			var target: Zombie = arena.add_spitter(300.0 + 44.0 * side) if spits else arena.add_zombie(300.0 + 44.0 * side)
+			target.fights_back = true
+			target.attack_delay = 9999
+			target._enter(Zombie.State.STUNNED)
+			target._stun_left = 90
+			var second := arena.add_zombie(300.0 + 48.0 * side)
+			second.attack_delay = 9999
+			second._enter(Zombie.State.STUNNED)
+			second._stun_left = 90
+			var hero := arena.hero
+			hero._command = "jab"
+			hero._recent = ["flying_kick", "drop_kick", "flying_kick", "drop_kick"]
+			hero._repeat_ticks = Hero.REPEAT_MEMORY
+			hero._loose_hits = Hero.LOOSE_LIMIT
+			arena.combo_hits = 12
+			if id == "rocket_kick":
+				hero._chain_hits = Hero.FINISHER_CHAIN
+			_play(arena, "5j 6*8 6a" if id == "drop_kick" else "2 2 3 3 6b", side)
+			_play_until_down(arena, side)
+			var what := "%s on a %s (side %d)" % [id, "Spitter" if spits else "zombie", side]
+			var dead := int(not target.is_alive()) + int(not second.is_alive())
+			_check(_started.back() == id, "%s comes out, got %s" % [what, _started])
+			_check(dead == (2 if id == "rocket_kick" else 1), "%s always kills, killed %d" % [what, dead])
+			_check(hero.state == Hero.State.DOWN, "%s leaves him down" % what)
 
 
 func _the_rocket_kick_goes_through_a_crowd(side: int) -> void:

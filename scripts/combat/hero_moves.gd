@@ -197,7 +197,9 @@ static func _build() -> Dictionary[String, Move]:
 	flying_kick.rebound = Vector2(0.6, -2.6)
 	flying_kick.after_hit = [_body(2, 10, 8), _body(3, 0, 10), _body(3, 1)]
 	flying_kick.falls_down = true
-	flying_kick.hit = _hit(Rect2(-4, -26, 26, 26), 18, 7, 0, 0.0)
+	flying_kick.hit = _hit(Rect2(-4, -26, 26, 26), Zombie.MAX_HEALTH, 13, 0, 0.0)
+	flying_kick.hit.kills = true
+	flying_kick.hit.one_target = true
 	flying_kick.hit.launch = Vector2(2.4, -2.8)
 	flying_kick.hit.shake = 3.0
 
@@ -248,6 +250,7 @@ static func _add_finishers(moves: Dictionary[String, Move]) -> void:
 	var rocket := _finisher(moves, "flying_kick", "rocket_kick", "Rocket kick")
 	rocket.leap = Vector2(5.4, -2.2)
 	rocket.hit.hitstop = 12
+	rocket.hit.kills = true
 	rocket.hit.launch = Vector2(4.6, -3.6)
 
 	var whirlwind := _finisher(moves, "spin_sweep", "whirlwind", "Whirlwind")

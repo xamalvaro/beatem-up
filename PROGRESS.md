@@ -9,6 +9,12 @@
 - Scope: https://claude.ai/artifact/Q39274NZE4pncKSpULsE9Y
 
 ## Log (newest first)
+### 2026-12-27: Drop kicks always kill
+- Done: the drop kick and the flying kick kill the nearest zombie, the Rocket kick kills everyone in front, and zombies never shrug them off. He still falls after each.
+- Decided by Alvaro: "drop kick should still one shot since you get punished by using it". The Rocket kick killing the whole line is Claude's choice.
+- Evidence: tested on both zombie types, both ways, after repeats and in long combos. In 12 simulated 12-wave runs each, only kicking and random pressing won 0.
+- Merge danger: two-way door, only the game.
+
 ### 2026-12-27: Rooms and nine more waves
 - Done: seven rooms behind open doors (three per block, picked by a seed), searching furniture, ambushes, a street of four blocks and 12 waves with up to 3 Spitters at once. The diner became a market.
 - Evidence: 1,531 checks. A fresh review found 9 problems, all fixed. Of 12 simulated 12-wave runs, random pressing won none (fell in wave 2 to 4), combos with specials won 2, finishers with shots won 8.
