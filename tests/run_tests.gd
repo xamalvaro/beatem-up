@@ -138,11 +138,15 @@ func _init() -> void:
 		_a_parry_stuns_the_chief(side)
 		_one_hit_kills_need_a_stunned_chief(side)
 		_the_chief_catches_fire_at_half_health(side)
+		_the_chief_fetches_the_hose(side)
+		_the_lashes_can_be_answered(side)
+		_the_hose_grabs(side)
 		_the_chief_kneels_and_gets_his_own_kill(side)
 	_flames_burn_and_die_down()
 	_the_axe_sticks_in_the_chief()
 	_the_chief_comes_after_the_last_wave()
 	_only_good_play_beats_the_chief()
+	_another_try_starts_at_wave_ten()
 	print("%d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -2595,12 +2599,101 @@ func _the_chief_catches_fire_at_half_health(side: int) -> void:
 			break
 
 
+## The Chief with the hose in his hands, ready to begin `attack`.
+func _hose_arena(side: int, distance: float, attack := Zombie.State.IDLE) -> Arena:
+	var arena := _chief_arena(side, distance)
+	var chief := _chief_of(arena)
+	chief.has_hose = true
+	if attack != Zombie.State.IDLE:
+		chief._begin_attack(attack)
+	return arena
+
+
+func _the_chief_fetches_the_hose(side: int) -> void:
+	var arena := _chief_arena(side, 90.0)
+	var chief := _chief_of(arena)
+	chief.hydrant_x = 300.0 - 60.0 * side
+	chief.is_burning = true
+	chief.take_hit(Hit.new(), 10000, side)
+	_check(chief.health == roundi(Chief.CHIEF_HEALTH * (Chief.HOSE_SHARE - Chief.SPARED_SHARE)), "no hit skips the hose, left %d (side %d)" % [chief.health, side])
+	arena._on_fire_dropped(200.0)
+	var taken := [0]
+	chief.took_hose.connect(func() -> void: taken[0] += 1)
+	_play(arena, "5*10", side)
+	_check(chief.state == Zombie.State.FETCHING_HOSE and not chief.can_be_hit(), "at a quarter he goes for the hose and can't be hit (side %d)" % side)
+	for i in 400:
+		if chief.has_hose:
+			break
+		_play(arena, "5", side)
+	_check(chief.has_hose and not chief.is_burning and taken[0] == 1, "he tears it off once, and the water puts him out (side %d)" % side)
+	_check(absf(chief.position.x - chief.hydrant_x) < 25.0, "he takes it at the hydrant, %.0f away (side %d)" % [chief.position.x - chief.hydrant_x, side])
+	_check(arena.hero.health == Hero.MAX_HEALTH, "fetching it does no harm (side %d)" % side)
+	_play(arena, "5*30", side)
+	_check(arena.fires.is_empty(), "the flames on the street go out (side %d)" % side)
+
+
+func _the_lashes_can_be_answered(side: int) -> void:
+	for attack: Zombie.State in [Zombie.State.HIGH_LASH, Zombie.State.LOW_LASH]:
+		for distance: float in [20.0, 90.0]:
+			var hit := _hose_arena(side, distance, attack)
+			var ticks := 0
+			while hit.hero.health == Hero.MAX_HEALTH and ticks < 100:
+				_play(hit, "5", side)
+				ticks += 1
+			_check(ticks >= 24 and ticks < 100, "lash %d hits from %.0f after a clear warning, got %d ticks (side %d)" % [attack, distance, ticks, side])
+			var parried := _hose_arena(side, distance, attack)
+			_play(parried, "5*%d 5p 5*12" % (_chief_of(parried)._windup_ticks() - 4), side)
+			_check(_chief_of(parried).is_stunned() and parried.hero.health == Hero.MAX_HEALTH, "a parry stuns him out of lash %d from %.0f (side %d)" % [attack, distance, side])
+		var far := _hose_arena(side, 125.0, attack)
+		_play(far, "5*60", side)
+		_check(far.hero.health == Hero.MAX_HEALTH, "lash %d can't reach further than the hose (side %d)" % [attack, side])
+	var over := _hose_arena(side, 70.0, Zombie.State.LOW_LASH)
+	_play(over, "5*%d 5j 5*30" % (_chief_of(over)._windup_ticks() - 9), side)
+	_check(over.hero.health == Hero.MAX_HEALTH, "a jump clears the low lash (side %d)" % side)
+	var under := _hose_arena(side, 70.0, Zombie.State.HIGH_LASH)
+	_play(under, "5*%d 5j 5*30" % (_chief_of(under)._windup_ticks() - 9), side)
+	_check(under.hero.health < Hero.MAX_HEALTH, "a jump doesn't clear the high lash (side %d)" % side)
+	var rushed := _hose_arena(side, 90.0, Zombie.State.HIGH_LASH)
+	_play(rushed, "5*%d 5p 5*12" % (_chief_of(rushed)._windup_ticks() - 4), side)
+	for i in 100:
+		if absf(_gap_to_nearest(rushed)) < 24.0:
+			break
+		_play(rushed, "6", side)
+	_play(rushed, "5a 5*11", side)
+	_check(_chief_of(rushed).is_stunned() and _chief_of(rushed).health < Chief.CHIEF_HEALTH, "after a parry from afar there is time to reach him (side %d)" % side)
+
+
+func _the_hose_grabs(side: int) -> void:
+	var until_thrown := "5*%d" % (Chief.LASSO_TICKS + 2)
+	var held := _hose_arena(side, 90.0, Zombie.State.LASSO)
+	_play(held, until_thrown, side)
+	_check(held.hero.state == Hero.State.GRABBED and held.hero.health == Hero.MAX_HEALTH, "the hose holds him without hurting yet (side %d)" % side)
+	_play(held, "5*120", side)
+	_check(held.hero.health == Hero.MAX_HEALTH - Chief.PUNCH_DAMAGE, "he is pulled in and punched once, %d left (side %d)" % [held.hero.health, side])
+	_check(held.hero.state != Hero.State.GRABBED and _chief_of(held)._prey == null, "the punch ends the grab (side %d)" % side)
+	for distance: float in [22.0, 90.0]:
+		var freed := _hose_arena(side, distance, Zombie.State.LASSO)
+		_play(freed, until_thrown + " 5a 5*5 5b 5*5 5a 5*5 5b 5*5 5a 5*5 5b 5*5 5a", side)
+		_check(freed.hero.state != Hero.State.GRABBED and freed.hero.health == Hero.MAX_HEALTH, "mashing breaks free in time from %.0f (side %d)" % [distance, side])
+		_check(_chief_of(freed).is_stunned(), "breaking free leaves him open (side %d)" % side)
+	var jumped := _hose_arena(side, 70.0, Zombie.State.LASSO)
+	_play(jumped, "5*%d 5j 5*40" % (Chief.LASSO_TICKS - 9), side)
+	_check(jumped.hero.health == Hero.MAX_HEALTH and jumped.hero.state != Hero.State.GRABBED, "a jump clears the thrown hose (side %d)" % side)
+	var parried := _hose_arena(side, 90.0, Zombie.State.LASSO)
+	_play(parried, "5*%d 5p 5*12" % (Chief.LASSO_TICKS - 4), side)
+	_check(_chief_of(parried).is_stunned(), "a parry stops the thrown hose (side %d)" % side)
+	var dying := _hose_arena(side, 60.0, Zombie.State.LASSO)
+	dying.hero.health = 5
+	_play(dying, "5*200", side)
+	_check(dying.hero.state == Hero.State.KNOCKED_OUT and _chief_of(dying)._prey == null, "the punch can end the fight (side %d)" % side)
+
+
 func _the_chief_kneels_and_gets_his_own_kill(side: int) -> void:
 	var arena := _chief_arena(side, 20.0)
 	var chief := _chief_of(arena)
 	var bandages := arena.hero.bandages
 	var next := arena.next_kill
-	chief.is_burning = true
+	chief.has_hose = true
 	chief.health = 3
 	arena._on_fire_dropped(200.0)
 	_play(arena, "5a 5*20", side)
@@ -2694,7 +2787,8 @@ func _beats_the_chief(script: String, parries: bool) -> bool:
 		if parries and chief.is_attacking():
 			queue.clear()
 			var is_near := chief.state == Zombie.State.CHARGE and gap < 40.0
-			var is_now := chief.state in [Zombie.State.CHOP, Zombie.State.SWING] and absi(chief._state_tick - chief._windup_ticks() + 3) <= 2
+			var strikes_at := Chief.LASSO_TICKS if chief.state == Zombie.State.LASSO else chief._windup_ticks()
+			var is_now := chief.state not in [Zombie.State.CHARGE_WINDUP, Zombie.State.CHARGE] and absi(chief._state_tick - strikes_at + 3) <= 2
 			_play(arena, "5p" if (is_near or is_now) and i % 2 == 0 else ("4" if chief.state == Zombie.State.CHARGE_WINDUP and gap < 80.0 else "5"), side)
 		elif queue.is_empty() and gap > 28.0:
 			_play(arena, "6", side)
@@ -2705,3 +2799,68 @@ func _beats_the_chief(script: String, parries: bool) -> bool:
 						queue.append(token.get_slice("*", 0))
 			_play(arena, queue.pop_front(), side)
 	return false
+
+
+func _another_try_starts_at_wave_ten() -> void:
+	var run := _street()
+	var hero := run.arena.hero
+	hero.wear(Hero.JACKET)
+	hero.wear(Hero.PANTS)
+	hero.bandages = 2
+	hero.bag_bullets = 5
+	hero._take(CarriedWeapon.of_axe(4, 0))
+	var handgun := Gun.handgun()
+	handgun.bullets = handgun.capacity
+	hero._take(CarriedWeapon.of_gun(handgun))
+	run.wave_index = StreetRun.RETRY_WAVE - 1
+	run._put_hero(StreetRun.RETRY_BLOCK - 1.0)
+	run.step(InputFrame.new())
+	_check(run.retry_gear == null, "his gear isn't kept before he gets to the last block")
+	run._put_hero(StreetRun.RETRY_BLOCK + 1.0)
+	run.step(InputFrame.new())
+	_check(run.retry_gear != null, "his gear is kept on the way to wave 10")
+	# All of it gets used up before he loses.
+	handgun.bullets = 0
+	hero.bandages = 0
+	hero.bag_bullets = 0
+	hero.drop(hero.stowed[0])
+	run.skip_to_chief()
+	run._meet_chief()
+	hero.lose_health(1000)
+	run.step(InputFrame.new())
+	_check(run.can_retry(), "after losing to the Chief he can try again from wave 10")
+	var lost := run
+	for attempt in 2:
+		var again := _street()
+		again.retry(lost)
+		var he := again.arena.hero
+		_check(again.state == StreetRun.State.WALKING and again.wave_index == 9 and again.chief == null, "another try starts on the way to wave 10")
+		_check(he.health == Hero.MAX_HEALTH and he.armor.size() == 2 and he.bandages == 2 and he.bag_bullets == 5, "he has full health, his armor and his supplies again")
+		_check(he.gun == handgun and handgun.bullets == handgun.capacity, "his gun is in his hand and loaded as before, got %d" % handgun.bullets)
+		_check(he.stowed.size() == 1 and he.stowed[0].gun == null and he.stowed[0].axe_wear == 4, "his axe is on his back, as worn as before")
+		_check(again.ticks == lost.ticks, "the clock goes on, got %d" % again.ticks)
+		for i in 200:
+			again.step(InputFrame.create(Vector2i.LEFT))
+		_check(he.position.x >= StreetRun.RETRY_BLOCK and again.view_left() >= StreetRun.RETRY_BLOCK, "he can't go back for the things behind him, got %.0f" % he.position.x)
+		he.position.x = again.waves[9].center
+		again.step(InputFrame.new())
+		_check(again.state == StreetRun.State.FIGHTING, "wave 10 starts when he gets there")
+		he.lose_health(1000)
+		again.step(InputFrame.new())
+		_check(again.can_retry(), "losing on the way back to the Chief starts at wave 10 again")
+		handgun.bullets = 1
+		if lost != run:
+			lost.arena.queue_free()
+		lost = again
+	lost.arena.queue_free()
+	run.arena.queue_free()
+	var bare := _street()
+	Gear.of(Hero.new()).give_to(bare.arena.hero)
+	_check(bare.arena.hero.weapons().is_empty(), "with nothing before, he has nothing again")
+	bare.arena.queue_free()
+	var early := _street()
+	early.retry_gear = Gear.new()
+	early.arena.hero.lose_health(1000)
+	early.step(InputFrame.new())
+	_check(early.state == StreetRun.State.LOST and not early.can_retry(), "losing before the Chief starts the street over")
+	early.arena.queue_free()

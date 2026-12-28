@@ -96,6 +96,8 @@ func add_chief(x: float) -> Chief:
 	var chief := Chief.new()
 	chief.fire_dropped.connect(_on_fire_dropped)
 	chief.fell_to_his_knees.connect(_put_fires_out)
+	chief.took_hose.connect(_put_fires_out)
+	chief.punched.connect(func() -> void: hero_hurt.emit(hero.position + Vector2(0, -18)))
 	_add(chief, x)
 	return chief
 
@@ -367,7 +369,7 @@ func _land_zombie_strikes() -> void:
 		if zombie.is_striking() and zombie.strike_box().intersects(hero.body_box()):
 			if hero.try_parry(zombie.position.x):
 				zombie.get_parried(-zombie.facing)
-			elif hero.take_hit(zombie.strike_damage(), zombie.facing, STRIKE_FREEZE):
+			elif zombie.strike(hero, STRIKE_FREEZE):
 				zombie.on_strike_landed(STRIKE_FREEZE)
 				hero_hurt.emit(hero.position + Vector2(0, -18))
 
