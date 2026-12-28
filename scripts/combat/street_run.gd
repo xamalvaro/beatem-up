@@ -49,6 +49,8 @@ var waves: Array[Wave] = [
 	Wave.create(WAVE_CENTERS[2], [12, -30, 90, -240, 360, -540, 660], [2, 5]),
 ]
 var chief: Chief
+## What the hero had when the Chief came, for another try after losing.
+var gear_at_chief: Gear
 var rooms: Array[Room] = []
 ## The room he is in, or null on the street.
 var visit: RoomVisit
@@ -205,6 +207,13 @@ func skip_to_chief() -> void:
 	_put_hero(CHIEF_AT - VIEW / 2.0)
 
 
+## Another try at the last fight, with the gear from the first one.
+func start_at_chief(gear: Gear) -> void:
+	skip_to_chief()
+	gear.give_to(arena.hero)
+	_meet_chief()
+
+
 func _start_wave() -> void:
 	_wave_tick = 0
 	_arrived = 0
@@ -213,6 +222,7 @@ func _start_wave() -> void:
 
 
 func _meet_chief() -> void:
+	gear_at_chief = Gear.of(arena.hero)
 	_lock_in(LENGTH - VIEW / 2.0)
 	chief = arena.add_chief(view_left() - CHIEF_MARGIN)
 	chief_arrived.emit(chief)

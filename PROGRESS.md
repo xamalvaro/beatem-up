@@ -9,12 +9,17 @@
 - Scope: https://claude.ai/artifact/Q39274NZE4pncKSpULsE9Y
 
 ## Log (newest first)
+### 2026-12-28: Another try starts at the Chief
+- Done: after losing to the Chief, any button brings the hero straight back to him with full health and the gear he arrived with. Holding restart still goes back to the start of the street.
+- Decided by: Claude's recommendation. Alvaro has three options for this and hasn't picked yet.
+- Evidence: tests for weapons, bullets, armor and supplies over two tries, and a run on the real screen.
+- Merge danger: two-way door, only the game.
+
 ### 2026-12-28: The Chief, a boss after wave 12
 - Done: the hero's old fire chief with a chop, a low swing and a charge, a stun after each parry, a second half on fire, his own health bar, and a special kill where the hero takes his axe and holds up his helmet.
 - Decided by Alvaro: the Chief himself, one-hit kills only hurt him while he is stunned, and a special kill made for him.
 - Evidence: tests for every attack, dodge, parry and the ending, both ways. In 12 simulated fights each, random pressing, S S D and kicks alone won none, combos with finishers won 12 with little health left, and perfect parries won 12 within a minute.
 - Merge danger: two-way door, only the game.
-- Notes: losing to him still starts the whole street over. Alvaro is asked where to start again.
 
 ### 2026-12-27: Drop kicks always kill
 - Done: the drop kick and the flying kick kill the nearest zombie, the Rocket kick kills everyone in front, and zombies never shrug them off. He still falls after each.

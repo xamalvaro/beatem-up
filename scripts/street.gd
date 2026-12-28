@@ -116,7 +116,7 @@ func _physics_process(_delta: float) -> void:
 	if run.state in [StreetRun.State.WON, StreetRun.State.LOST]:
 		_ended_for += 1
 		if _ended_for > RESTART_DELAY and _button_pressed:
-			_start_run()
+			_try_again()
 	_button_pressed = false
 
 
@@ -140,6 +140,16 @@ func _tick_bag() -> void:
 	_bag.tick()
 	if Input.is_action_just_pressed("open_bag"):
 		_bag.visible = false
+
+
+## After losing to the Chief he faces him again. Holding restart always goes
+## back to the start of the street.
+func _try_again() -> void:
+	var gear := run.gear_at_chief if run.state == StreetRun.State.LOST else null
+	_start_run()
+	if gear:
+		run.start_at_chief(gear)
+		_show_place()
 
 
 func _start_run() -> void:
@@ -274,7 +284,7 @@ func _on_ended(won: bool) -> void:
 	_hud.show_end(
 		"STREET CLEAR" if won else "KNOCKED OUT",
 		"Time %d:%02d     Best combo %d" % [seconds / 60, seconds % 60, run.best_combo],
-		"Press any button to play again" if won else "Press any button to try again")
+		"Press any button to play again" if won else ("Press any button to face him again" if run.chief else "Press any button to try again"))
 
 
 func _on_hit_landed(at: Vector2, hit: Hit) -> void:

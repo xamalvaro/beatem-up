@@ -143,6 +143,7 @@ func _init() -> void:
 	_the_axe_sticks_in_the_chief()
 	_the_chief_comes_after_the_last_wave()
 	_only_good_play_beats_the_chief()
+	_another_try_starts_at_the_chief()
 	print("%d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -2705,3 +2706,49 @@ func _beats_the_chief(script: String, parries: bool) -> bool:
 						queue.append(token.get_slice("*", 0))
 			_play(arena, queue.pop_front(), side)
 	return false
+
+
+func _another_try_starts_at_the_chief() -> void:
+	var run := _street()
+	run.skip_to_chief()
+	var hero := run.arena.hero
+	hero.wear(Hero.JACKET)
+	hero.wear(Hero.PANTS)
+	hero.bandages = 2
+	hero.bag_bullets = 5
+	hero._take(CarriedWeapon.of_axe(4, 0))
+	var handgun := Gun.handgun()
+	handgun.bullets = handgun.capacity
+	hero._take(CarriedWeapon.of_gun(handgun))
+	run._meet_chief()
+	# All of it gets used up in the fight that he loses.
+	handgun.bullets = 0
+	hero.bandages = 0
+	hero.bag_bullets = 0
+	hero.drop(hero.stowed[0])
+	hero.lose_health(1000)
+	run.step(InputFrame.new())
+	_check(run.state == StreetRun.State.LOST and run.gear_at_chief != null, "losing to the Chief keeps the gear for another try")
+	for attempt in 2:
+		var again := _street()
+		again.start_at_chief(run.gear_at_chief)
+		var he := again.arena.hero
+		_check(again.state == StreetRun.State.FIGHTING and again.chief != null, "another try starts right at the Chief")
+		_check(he.health == Hero.MAX_HEALTH and he.armor.size() == 2 and he.bandages == 2 and he.bag_bullets == 5, "he has full health, his armor and his supplies again")
+		_check(he.gun == handgun and handgun.bullets == handgun.capacity, "his gun is in his hand and loaded as before, got %d" % handgun.bullets)
+		_check(he.stowed.size() == 1 and he.stowed[0].gun == null and he.stowed[0].axe_wear == 4, "his axe is on his back, as worn as before")
+		for i in 60:
+			again.step(InputFrame.new())
+		_check(he.state == Hero.State.FREE, "he can act once the gun is out")
+		handgun.bullets = 1
+		again.arena.queue_free()
+	var bare := _street()
+	bare.start_at_chief(Gear.of(Hero.new()))
+	_check(bare.arena.hero.weapons().is_empty(), "with nothing before, he has nothing again")
+	bare.arena.queue_free()
+	var early := _street()
+	early.arena.hero.lose_health(1000)
+	early.step(InputFrame.new())
+	_check(early.state == StreetRun.State.LOST and early.gear_at_chief == null, "losing before the Chief starts the street over")
+	early.arena.queue_free()
+	run.arena.queue_free()
