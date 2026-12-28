@@ -12,8 +12,15 @@
 ### 2026-12-28: Sparda's Sword (fighting part)
 - Done: Dante's look, the sword on his back, and combos that change its form: S S S sword, D D D scythe, S D S whip, with three finishers (Greatsword slam, Spinning scythe, Devil's leash). `tools/draw_dante.py` and `tools/draw_sparda.py` draw it all. Nothing in the game hands out the sword yet: the pizza trader comes next.
 - Decided by Alvaro: the whip as third form, strong but heavy, one combo per form, and that it may be a bit too strong because it is rare.
-- Evidence: tests for each combo, finisher and rule, both ways. In 12 simulated 12-wave runs with the sword from the start, random pressing won none and combos ending in the leash won 11.
+- Evidence: tests for each combo, finisher and rule, both ways. Each hit of a combo freezes longer and shakes more than the one before, and a sword hit stops everyone for that moment. In 12 simulated runs up to the end of the Chief, with the sword from the start, random pressing and S S S won none, mixed combos won 10 to 12, and S S D without the sword won 6.
 - Merge danger: two-way door, only the game.
+
+### 2026-12-28: The Chief, a boss after wave 12
+- Done: the hero's old fire chief with a chop, a low swing and a charge, a stun after each parry, a second half on fire, his own health bar, and a special kill where the hero takes his axe and holds up his helmet.
+- Decided by Alvaro: the Chief himself, one-hit kills only hurt him while he is stunned, and a special kill made for him.
+- Evidence: tests for every attack, dodge, parry and the ending, both ways. In 12 simulated fights each, random pressing, S S D and kicks alone won none, combos with finishers won 12 with little health left, and perfect parries won 12 within a minute.
+- Merge danger: two-way door, only the game.
+- Notes: losing to him still starts the whole street over. Alvaro is asked where to start again.
 
 ### 2026-12-27: Drop kicks always kill
 - Done: the drop kick and the flying kick kill the nearest zombie, the Rocket kick kills everyone in front, and zombies never shrug them off. He still falls after each.

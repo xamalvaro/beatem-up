@@ -195,6 +195,15 @@ const ALL: Dictionary[Texture2D, Dictionary] = {
 		Vector2i(4, 7): [1, 8, -4, 1, 16, -4, 0, 1, -3, 0],
 		Vector2i(4, 9): [0, 5, -1, 0, 13, -1, 0, 2, 0, 0],
 	},
+	HeroMoves.CHIEF_KILL: {
+		Vector2i(0, 3): [0, 5, -4, 0, 13, -4, 0, -1, -3, 0],
+		Vector2i(0, 6): [0, 5, -4, 0, 13, -4, 0, -1, -3, 0],
+		Vector2i(0, 7): [0, 5, -4, 0, 13, -4, 0, 2, -3, 0],
+		Vector2i(0, 8): [0, 5, -4, 0, 13, -4, 0, 4, -3, 0],
+		Vector2i(0, 9): [0, 5, -4, 0, 13, -4, 0, 2, -3, 0],
+		Vector2i(0, 10): [0, 5, -4, 0, 13, -4, 0, 2, -3, 0],
+		Vector2i(0, 14): [0, 5, -1, 0, 13, -1, 0, 2, 0, 0],
+	},
 }
 const UPRIGHT: Array[int] = [0, 5, -4, 0, 13, -4, 0, 1, -3, 0]
 const HOLSTERS: Texture2D = preload("res://assets/guns/holsters.png")

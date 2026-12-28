@@ -22,12 +22,17 @@ const RIFLE := 920.0
 const PANTS := 700.0
 const JACKET := 870.0
 ## He holds up this long to go through a door, standing this close to it.
+## The Chief comes once every wave is cleared and the hero is at the end of the
+## street. He walks in from behind.
+const CHIEF_AT := LENGTH - 60.0
+const CHIEF_MARGIN := 30.0
 const DOOR_TICKS := 12
 const DOOR_REACH := 11.0
 const BULLETS: Array[float] = [660.0, 1000.0]
 
 signal wave_started(number: int)
 signal wave_cleared(number: int)
+signal chief_arrived(chief: Chief)
 signal ended(won: bool)
 signal secret_found
 signal went_inside(visit: RoomVisit)
@@ -43,6 +48,7 @@ var waves: Array[Wave] = [
 	Wave.create(WAVE_CENTERS[1], [12, -36, 180, -360, 480], [2]),
 	Wave.create(WAVE_CENTERS[2], [12, -30, 90, -240, 360, -540, 660], [2, 5]),
 ]
+var chief: Chief
 var rooms: Array[Room] = []
 ## The room he is in, or null on the street.
 var visit: RoomVisit
@@ -52,6 +58,8 @@ var _let_go_of_up := true
 var _secret := SecretCode.new()
 var _secret_is_out := false
 var _screen_locked := false
+var _locked_center := 0.0
+var _waves_are_done := false
 var _wave_tick := 0
 var _arrived := 0
 
@@ -98,12 +106,20 @@ func step(frame: InputFrame) -> void:
 	if arena.hero.state == Hero.State.KNOCKED_OUT:
 		_end(State.LOST)
 	elif state == State.WALKING:
-		if arena.hero.position.x >= waves[wave_index].center:
-			_lock_in()
+		if _waves_are_done:
+			if arena.hero.position.x >= CHIEF_AT:
+				_meet_chief()
+			else:
+				_use_door(frame)
+		elif arena.hero.position.x >= waves[wave_index].center:
+			_start_wave()
 		else:
 			_use_door(frame)
 	elif state == State.INSIDE:
 		_use_door(frame)
+	elif chief:
+		if arena.zombies.is_empty():
+			_end(State.WON)
 	else:
 		_run_wave()
 
@@ -177,19 +193,37 @@ func view_left() -> float:
 	if visit:
 		return visit.room.left
 	if _screen_locked:
-		return waves[wave_index].center - VIEW / 2.0
+		return _locked_center - VIEW / 2.0
 	var hero := arena.hero
 	return clampf(hero.position.x + hero.facing * 20.0 - VIEW / 2.0, 0.0, LENGTH - VIEW)
 
 
-func _lock_in() -> void:
-	state = State.FIGHTING
-	_screen_locked = true
+## Goes straight to the last fight.
+func skip_to_chief() -> void:
+	_waves_are_done = true
+	wave_index = waves.size() - 1
+	_put_hero(CHIEF_AT - VIEW / 2.0)
+
+
+func _start_wave() -> void:
 	_wave_tick = 0
 	_arrived = 0
+	_lock_in(waves[wave_index].center)
+	wave_started.emit(wave_index + 1)
+
+
+func _meet_chief() -> void:
+	_lock_in(LENGTH - VIEW / 2.0)
+	chief = arena.add_chief(view_left() - CHIEF_MARGIN)
+	chief_arrived.emit(chief)
+
+
+func _lock_in(center: float) -> void:
+	state = State.FIGHTING
+	_screen_locked = true
+	_locked_center = center
 	arena.left_wall = view_left() + Arena.EDGE
 	arena.right_wall = view_left() + VIEW - Arena.EDGE
-	wave_started.emit(wave_index + 1)
 
 
 func _run_wave() -> void:
@@ -216,9 +250,9 @@ func _spitters_alive() -> int:
 func _clear_wave() -> void:
 	wave_cleared.emit(wave_index + 1)
 	if wave_index == waves.size() - 1:
-		_end(State.WON)
-		return
-	wave_index += 1
+		_waves_are_done = true
+	else:
+		wave_index += 1
 	state = State.WALKING
 	_open_street()
 

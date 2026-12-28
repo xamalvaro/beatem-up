@@ -15,6 +15,7 @@ const DANTE: Dictionary[Texture2D, Texture2D] = {
 	HeroMoves.PARRY: preload("res://assets/dante/parry.png"),
 	HeroMoves.BANDAGING: preload("res://assets/dante/bandaging.png"),
 	HeroMoves.KILLS: preload("res://assets/dante/special_kills.png"),
+	HeroMoves.CHIEF_KILL: preload("res://assets/dante/chief_kill.png"),
 }
 ## The first move of a combo. The buttons after it pick the form.
 const INSTEAD_OF: Dictionary[String, String] = {"jab": "sword_cut", "front_kick": "scythe_hook"}

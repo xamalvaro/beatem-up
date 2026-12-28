@@ -17,6 +17,7 @@ BLACK, SHIRT, SKIN, GREY = (0, 0, 0, 255), (47, 88, 128, 255), (201, 161, 130, 2
 HAIR, HAIR_SHADE = (226, 230, 238, 255), (160, 168, 190, 255)
 COAT, COAT_SHADE = (176, 28, 38, 255), (118, 16, 30, 255)
 PANTS, BOOTS = (62, 50, 62, 255), (112, 74, 54, 255)
+AXE_REDS = ((188, 27, 27, 255), (120, 16, 16, 255))
 STRIPE = (236, 232, 96, 255)
 SHEETS = {
     "Player_Concept_3.png": ASSETS / "Don's sprite animation/Player_Concept_3.png",
@@ -26,6 +27,9 @@ SHEETS = {
     "bandaging.png": ASSETS / "hero/bandaging.png",
     "special_kills.png": ASSETS / "hero/special_kills.png",
 }
+# The end of the Chief has bigger cells and keeps its layers beside it.
+CHIEF_KILL = ASSETS / "chief/finish"
+CHIEF_CELL = 64
 AROUND = ((1, 0), (-1, 0), (0, 1), (0, -1))
 
 
@@ -82,6 +86,23 @@ def find_hair(image, wide=3):
     return find_hair(image, 2) if len(best) < 8 and wide > 2 else best
 
 
+def find_steel(image):
+    """The gray of an axe and its streaks, which touches red. His shoes never do."""
+    data = image.load()
+    gray = {(x, y) for y in range(image.height) for x in range(image.width) if data[x, y] == GREY}
+    steel = {(x, y) for x, y in gray if any(
+        inside(image, x + a, y + b) and data[x + a, y + b] in AXE_REDS for a in (-1, 0, 1) for b in (-1, 0, 1))}
+    stack = list(steel)
+    while stack:
+        x, y = stack.pop()
+        for a, b in AROUND:
+            spot = (x + a, y + b)
+            if spot in gray and spot not in steel:
+                steel.add(spot)
+                stack.append(spot)
+    return steel
+
+
 def coat_tails(size, coat, legs, hair):
     """Hangs from the back and the front of the coat when he is upright."""
     layer = Image.new("RGBA", size)
@@ -107,7 +128,7 @@ def dress(hero, jacket, pants):
     if hero.getbbox() is None:
         return hero
     coat_data, legs_data, data = jacket.load(), pants.load(), hero.load()
-    hair = find_hair(hero)
+    hair, steel = find_hair(hero), find_steel(hero)
     result = hero.copy()
     out = result.load()
     coat, legs = [], []
@@ -122,7 +143,7 @@ def dress(hero, jacket, pants):
                 coat.append((x, y))
             elif (x, y) in hair:
                 out[x, y] = HAIR_SHADE if (x + 2 * y) % 5 == 0 else HAIR
-            elif color == GREY:
+            elif color == GREY and (x, y) not in steel:
                 out[x, y] = BOOTS
             elif color == SHIRT:
                 out[x, y] = PANTS if legs_data[x, y][3] else COAT
@@ -131,18 +152,24 @@ def dress(hero, jacket, pants):
     return outlined(behind, (HAIR, HAIR_SHADE))
 
 
+def dress_sheet(paths, size):
+    """`paths` are the hero, the jacket and the pants."""
+    layers = [Image.open(path).convert("RGBA") for path in paths]
+    sheet = Image.new("RGBA", layers[0].size)
+    for row in range(sheet.height // size):
+        for column in range(sheet.width // size):
+            hero, jacket, pants = (cell(layer, row, column, size) for layer in layers)
+            # Drawings the game never shows have no jacket.
+            if jacket.getbbox():
+                sheet.paste(dress(hero, jacket, pants), (column * size, row * size))
+    return sheet
+
+
 def main():
     OUT.mkdir(exist_ok=True)
     for name, path in SHEETS.items():
-        layers = [Image.open(p).convert("RGBA") for p in (path, ASSETS / "armor/jacket" / name, ASSETS / "armor/pants" / name)]
-        sheet = Image.new("RGBA", layers[0].size)
-        for row in range(sheet.height // CELL):
-            for column in range(sheet.width // CELL):
-                hero, jacket, pants = (cell(layer, row, column) for layer in layers)
-                # Drawings the game never shows have no jacket.
-                if jacket.getbbox():
-                    sheet.paste(dress(hero, jacket, pants), (column * CELL, row * CELL))
-        sheet.save(OUT / name)
+        dress_sheet((path, ASSETS / "armor/jacket" / name, ASSETS / "armor/pants" / name), CELL).save(OUT / name)
+    dress_sheet([CHIEF_KILL / name for name in ("hero.png", "jacket.png", "pants.png")], CHIEF_CELL).save(OUT / "chief_kill.png")
 
 
 if __name__ == "__main__":

@@ -10,6 +10,7 @@ enum State {
 	STUNNED, AIRBORNE, DOWN, RISING, DYING, DEAD,
 	SPIT_WINDUP, SPIT,
 	SPECIAL_KILL,
+	CHOP, SWING, CHARGE_WINDUP, CHARGE, SKID, IGNITING, KNEELING,
 }
 
 const SHEET: Texture2D = preload("res://assets/Don's sprite animation/zombie1_1.png")
@@ -98,6 +99,9 @@ var fights_back := true
 var state := State.IDLE
 var health := MAX_HEALTH
 var full_health := MAX_HEALTH
+var standing_height := HEIGHT
+## The hero can't push it aside by walking into it.
+var is_heavy := false
 ## True while it slides from a shove and knocks others over.
 var is_bowling := false
 var bowled_over: Array[Zombie] = []
@@ -238,6 +242,10 @@ func strike_box() -> Rect2:
 	return Rect2(position.x + (0.0 if facing > 0 else -15.0), position.y - 26.0, 15.0, 18.0)
 
 
+func strike_damage() -> int:
+	return LUNGE_DAMAGE
+
+
 func on_strike_landed(freeze: int) -> void:
 	hitstop = freeze
 	velocity.x = 0.0
@@ -294,6 +302,11 @@ func cut_in_half() -> void:
 	else:
 		velocity = Vector2(0, CUT_FALL_SPEED)
 		_enter(State.AIRBORNE)
+
+
+## What a hit really does to it. 0 means that it bounces off.
+func damage_from(_hit: Hit, damage: int) -> int:
+	return damage
 
 
 ## `away` is 1 or -1, the side the hit pushes toward.
@@ -399,7 +412,7 @@ func tick(hero: Hero, may_attack: bool, in_front: bool) -> void:
 				_enter(State.DEAD)
 		_:
 			_tick_own_state()
-	height = PRONE_HEIGHT if state == State.PRONE else HEIGHT
+	height = PRONE_HEIGHT if state == State.PRONE else standing_height
 	_show()
 
 

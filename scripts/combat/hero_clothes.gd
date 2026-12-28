@@ -9,6 +9,7 @@ const PANTS: Dictionary[Texture2D, Texture2D] = {
 	HeroMoves.PARRY: preload("res://assets/armor/pants/parry.png"),
 	HeroMoves.BANDAGING: preload("res://assets/armor/pants/bandaging.png"),
 	HeroMoves.KILLS: preload("res://assets/armor/pants/special_kills.png"),
+	HeroMoves.CHIEF_KILL: preload("res://assets/chief/finish/pants.png"),
 	HeroMoves.AIM: preload("res://assets/armor/pants/aim.png"),
 	HeroMoves.WHIRLWIND: preload("res://assets/armor/pants/axe_whirlwind.png"),
 	HeroMoves.CHOP: preload("res://assets/armor/pants/falling_chop.png"),
@@ -23,6 +24,7 @@ const JACKET: Dictionary[Texture2D, Texture2D] = {
 	HeroMoves.PARRY: preload("res://assets/armor/jacket/parry.png"),
 	HeroMoves.BANDAGING: preload("res://assets/armor/jacket/bandaging.png"),
 	HeroMoves.KILLS: preload("res://assets/armor/jacket/special_kills.png"),
+	HeroMoves.CHIEF_KILL: preload("res://assets/chief/finish/jacket.png"),
 	HeroMoves.AIM: preload("res://assets/armor/jacket/aim.png"),
 	HeroMoves.WHIRLWIND: preload("res://assets/armor/jacket/axe_whirlwind.png"),
 	HeroMoves.CHOP: preload("res://assets/armor/jacket/falling_chop.png"),
@@ -38,6 +40,7 @@ const JACKET_WITH_STRAP: Dictionary[Texture2D, Texture2D] = {
 	HeroMoves.PARRY: preload("res://assets/armor/jacket_with_strap/parry.png"),
 	HeroMoves.BANDAGING: preload("res://assets/armor/jacket_with_strap/bandaging.png"),
 	HeroMoves.KILLS: preload("res://assets/armor/jacket_with_strap/special_kills.png"),
+	HeroMoves.CHIEF_KILL: preload("res://assets/chief/finish/jacket_with_strap.png"),
 }
 
 
