@@ -75,7 +75,7 @@ static func _build() -> Dictionary[String, Move]:
 	jab.startup = [_new(0, 0, 1), _new(0, 1, 3)]
 	jab.active = [_new(0, 2, 3)]
 	jab.recovery = [_new(0, 2, 2), _new(0, 3, 3), _new(0, 4, 3)]
-	jab.hit = _hit(Rect2(0, -28, 20, 14), 6, 5, 18, 0.9)
+	jab.hit = _hit(Rect2(0, -28, 20, 14), 5, 5, 18, 0.9)
 	jab.chains = {"a": "cross", "b": "front_kick", "down_a": "sweep", "down_b": "low_kick"}
 
 	var cross := _move(moves, "cross", "Cross")
@@ -83,7 +83,7 @@ static func _build() -> Dictionary[String, Move]:
 	cross.active = [_new(1, 3, 3)]
 	cross.recovery = [_new(1, 3, 4), _new(1, 4, 4), _new(1, 5, 3)]
 	cross.leap = Vector2(1.6, 0)
-	cross.hit = _hit(Rect2(0, -28, 22, 14), 8, 6, 20, 1.1)
+	cross.hit = _hit(Rect2(0, -28, 22, 14), 6, 6, 20, 1.1)
 	cross.chains = {"a": "low_kick", "b": "front_kick", "down_a": "sweep", "down_b": "low_kick"}
 
 	var low_kick := _move(moves, "low_kick", "Low kick")
@@ -91,7 +91,7 @@ static func _build() -> Dictionary[String, Move]:
 	low_kick.active = [_body(6, 1, 3)]
 	low_kick.recovery = [_body(6, 2, 6), _body(6, 3, 4)]
 	low_kick.leap = Vector2(1.6, 0)
-	low_kick.hit = _hit(Rect2(0, -16, 22, 16), 8, 6, 20, 1.0)
+	low_kick.hit = _hit(Rect2(0, -16, 22, 16), 6, 6, 20, 1.0)
 	low_kick.hit.low = true
 	low_kick.chains = {"b": "front_kick", "down_a": "sweep"}
 
@@ -100,7 +100,7 @@ static func _build() -> Dictionary[String, Move]:
 	front_kick.active = [_body(6, 9, 4)]
 	front_kick.recovery = [_body(6, 9, 4), _body(6, 10, 5), _body(7, 0, 5)]
 	front_kick.leap = Vector2(1.8, 0)
-	front_kick.hit = _hit(Rect2(0, -24, 24, 14), 14, 9, 26, 2.2)
+	front_kick.hit = _hit(Rect2(0, -24, 24, 14), 11, 9, 26, 2.2)
 	front_kick.hit.shake = 2.0
 	front_kick.hit.low = true
 
@@ -109,7 +109,7 @@ static func _build() -> Dictionary[String, Move]:
 	sweep.active = [_body(5, 1, 2), _body(5, 2, 2)]
 	sweep.recovery = [_body(5, 3, 5), _body(5, 4, 4), _body(5, 5, 4)]
 	sweep.leap = Vector2(1.6, 0)
-	sweep.hit = _hit(Rect2(0, -12, 24, 12), 10, 8, 0, 0.0)
+	sweep.hit = _hit(Rect2(0, -12, 24, 12), 8, 8, 0, 0.0)
 	sweep.axe_offset = Vector2(0, 7)
 	sweep.hit.launch = Vector2(0.8, -2.4)
 
@@ -167,7 +167,52 @@ static func _build() -> Dictionary[String, Move]:
 	spin.hit.shake = 3.0
 
 	_add_axe_moves(moves)
+	_add_finishers(moves)
 	return moves
+
+
+## Stronger versions of the specials, for ending a chain.
+static func _add_finishers(moves: Dictionary[String, Move]) -> void:
+	var ram := _finisher(moves, "shove", "battering_ram", "Battering ram")
+	ram.leap = Vector2(4.2, 0)
+	ram.hit.hitstop = 18
+	ram.hit.stun = 60
+	ram.hit.push = 9.0
+
+	var rocket := _finisher(moves, "flying_kick", "rocket_kick", "Rocket kick")
+	rocket.leap = Vector2(5.4, -2.2)
+	rocket.hit.hitstop = 12
+	rocket.hit.launch = Vector2(4.6, -3.6)
+
+	var whirlwind := _finisher(moves, "spin_sweep", "whirlwind", "Whirlwind")
+	whirlwind.hit.box = Rect2(-44, -30, 88, 30)
+	whirlwind.hit.hitstop = 14
+	whirlwind.hit.launch = Vector2(2.4, -5.4)
+
+	var breaker := _finisher(moves, "uppercut", "sky_breaker", "Sky breaker")
+	breaker.leap = Vector2(3.4, 0)
+	breaker.hit.hitstop = 20
+	breaker.hit.launch = Vector2(0.9, -6.0)
+
+
+static func _finisher(moves: Dictionary[String, Move], special: String, id: String, title: String) -> Move:
+	var base := moves[special]
+	var move := _move(moves, id, title, true)
+	move.finishes = special
+	move.startup = base.startup
+	move.active = base.active
+	move.recovery = base.recovery
+	move.jump_cancel = base.jump_cancel
+	move.leap = base.leap
+	move.axe_offset = base.axe_offset
+	move.axe_on_back = base.axe_on_back
+	move.hit = _hit(base.hit.box, base.hit.damage, base.hit.hitstop, base.hit.stun, base.hit.push)
+	move.hit.launch = base.hit.launch
+	move.hit.bowls = base.hit.bowls
+	move.hit.both_sides = base.hit.both_sides
+	move.hit.shake = 6.0
+	base.finisher = id
+	return move
 
 
 static func _add_axe_moves(moves: Dictionary[String, Move]) -> void:
@@ -177,7 +222,7 @@ static func _add_axe_moves(moves: Dictionary[String, Move]) -> void:
 	chop.recovery = [_swing(7, 6), _swing(2, 4)]
 	chop.swings_axe = true
 	chop.leap = Vector2(1.2, 0)
-	chop.hit = _hit(Rect2(0, -34, 26, 28), 14, 7, 22, 1.0)
+	chop.hit = _hit(Rect2(0, -34, 26, 28), 11, 7, 22, 1.0)
 	chop.chains = {"a": "axe_rise", "b": "axe_swing", "down_a": "sweep", "down_b": "low_kick"}
 
 	var rise := _move(moves, "axe_rise", "Rising chop")
@@ -186,7 +231,7 @@ static func _add_axe_moves(moves: Dictionary[String, Move]) -> void:
 	rise.recovery = [_swing(7, 6), _swing(3, 4)]
 	rise.swings_axe = true
 	rise.leap = Vector2(1.6, 0)
-	rise.hit = _hit(Rect2(0, -28, 26, 26), 14, 7, 24, 1.0)
+	rise.hit = _hit(Rect2(0, -28, 26, 26), 11, 7, 24, 1.0)
 	rise.chains = {"b": "axe_swing", "down_a": "sweep", "down_b": "low_kick"}
 
 	var swing := _move(moves, "axe_swing", "Full swing")
@@ -195,7 +240,7 @@ static func _add_axe_moves(moves: Dictionary[String, Move]) -> void:
 	swing.recovery = [_swing(9, 9), _swing(2, 5)]
 	swing.swings_axe = true
 	swing.leap = Vector2(2.0, 0)
-	swing.hit = _hit(Rect2(0, -36, 28, 34), 24, 11, 28, 2.6)
+	swing.hit = _hit(Rect2(0, -36, 28, 34), 19, 11, 28, 2.6)
 	swing.hit.shake = 3.0
 
 	var heavy := _move(moves, AXE_HEAVY, "Axe slam")
@@ -204,7 +249,7 @@ static func _add_axe_moves(moves: Dictionary[String, Move]) -> void:
 	heavy.recovery = [_swing(9, 14), _swing(2, 6)]
 	heavy.swings_axe = true
 	heavy.leap = Vector2(3.0, 0)
-	heavy.hit = _hit(Rect2(-2, -38, 32, 38), 40, 14, 0, 0.0)
+	heavy.hit = _hit(Rect2(-2, -38, 32, 38), 32, 14, 0, 0.0)
 	heavy.hit.launch = Vector2(2.0, -3.6)
 	heavy.hit.shake = 5.0
 

@@ -6,12 +6,14 @@ const HEALTH_SIZE := Vector2(80, 6)
 const COMBO_LINGER := 50
 const MOVE_LINGER := 50
 const BANNER_LINGER := 80
+const FINISHER_LINGER := 60
 const MOVE_COLOR := Color(0.75, 0.85, 1.0)
 const WARNING_COLOR := Color(1.0, 0.55, 0.3)
 const SHRUGGED_OFF := "Shrugged off! Mix it up"
 const HELP := """S punch   D kick   Space jump   Down crouch
 S S S / S S D / S S Down+S  chains. Mix them up:
 zombies shrug off the same attack again and again
+End a chain with a special below: FINISHER, 2x-3x damage
 Down, Down-Fwd, Fwd + S  shove    + D  flying kick
 Down, Down-Back, Back + D  spinning sweep
 Fwd, Down, Down-Fwd + S  uppercut, then Space, S
@@ -28,6 +30,8 @@ var _warning := _label(Vector2(8, 54), 7, WARNING_COLOR)
 var _move := _label(Vector2(8, 44), 7, MOVE_COLOR)
 var _help := _label(Vector2(140, 4), 6, Color(0.85, 0.87, 0.95))
 var _banner := _centered(56, 16)
+var _finisher := _centered(26, 18)
+var _finisher_left := 0
 var _dim := ColorRect.new()
 var _title := _centered(52, 22)
 var _stats := _centered(86, 8)
@@ -55,8 +59,9 @@ func _init(show_help := true) -> void:
 	panel.color = Color(0.03, 0.02, 0.07, 0.72)
 	panel.show_behind_parent = true
 	panel.position = Vector2(-5, -2)
-	panel.size = Vector2(182, 114)
+	panel.size = Vector2(182, 122)
 	_help.add_child(panel)
+	_finisher.add_theme_color_override("font_color", Color(1.0, 0.84, 0.35))
 	_dim.color = Color(0.02, 0.02, 0.06, 0.72)
 	_dim.size = Vector2(320, 180)
 	_dim.visible = false
@@ -84,6 +89,7 @@ func show_banner(text: String, stays: bool) -> void:
 
 func show_end(title: String, stats: String, prompt: String) -> void:
 	_banner.text = ""
+	_finisher.text = ""
 	_dim.visible = true
 	_title.text = title
 	_stats.text = stats
@@ -91,6 +97,9 @@ func show_end(title: String, stats: String, prompt: String) -> void:
 
 
 func show_move(move: Move) -> void:
+	if move.finishes != "":
+		_finisher.text = move.title.to_upper() + "!"
+		_finisher_left = FINISHER_LINGER
 	_move.text = move.title
 	_move_left = MOVE_LINGER
 
@@ -114,6 +123,8 @@ func tick(combo_running: bool) -> void:
 	_move_left = maxi(_move_left - 1, 0)
 	_warning_left = maxi(_warning_left - 1, 0)
 	_banner_left -= 1
+	_finisher_left = maxi(_finisher_left - 1, 0)
+	_finisher.visible = _finisher_left > 0 and not _help.visible
 	_banner.visible = _banner_left > 0 or (_banner_stays and _banner_left / 20 % 2 == 0)
 	_combo.visible = _combo_left > 0
 	_damage.visible = _combo_left > 0

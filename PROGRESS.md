@@ -2,13 +2,18 @@
 
 ## Now
 - Runs in: Claude Projects
-- In progress: QA fixes 1 to 4, then a reward for combos (waiting for Alvaro to pick one of three)
+- In progress: axe finishers (Alvaro sees a video before they go in the game)
 - Not picked yet from the QA sweep: no block, no pause, axe floating at the hip, KICK! prompt without a button
 - Next up: the next feature (guns, inventory or puzzles)
 - Final polish: not yet
 - Scope: https://claude.ai/artifact/Q39274NZE4pncKSpULsE9Y
 
 ## Log (newest first)
+### 2026-12-27: Finishers
+- Done: a special after a chain of two or more landed moves becomes a finisher: Battering ram, Rocket kick, Whirlwind or Sky breaker. It does 2x damage after two moves, 2.5x after three, 3x after four. Plain hits do about 20% less.
+- Decided by Alvaro: this reward, that one chain can end in different finishers, and these four, after seeing them in a video.
+- Evidence: `tools/test.sh` plays three chains into all four endings, both ways, with and without the axe. In simulated runs, repeating any single attack never won, and random button mashing won 3 of 6 without the axe.
+- Merge danger: two-way door.
 ### 2026-12-27: Forgiving specials, smooth motion, no winning by mashing
 - Done: quarter circles may skip the diagonal and go slower. Movement is drawn between ticks, so it is even on 75, 120 and 144 Hz screens. Zombies shrug off a command used too often (the 4th normal in a row, or a special or drop kick used in 2 of the last 4 hits): no damage, and the zombie grabs back.
 - Decided by Alvaro: the shrug-off rule, picked from three options, and that mashing any one button must not win. Alvaro wants three options with upsides and downsides for every gameplay decision.

@@ -48,6 +48,11 @@ func _init() -> void:
 	_a_blow_does_not_help_the_hero_up()
 	for side: int in [1, -1]:
 		_repeats_are_shrugged_off(side)
+		_every_chain_has_four_endings(side)
+	_finishers_need_a_landed_chain()
+	_longer_chains_hit_harder()
+	_finisher_chains_start_over()
+	_finishers_get_stale_with_their_special()
 	_a_stuck_axe_is_not_variety()
 	_mixing_keeps_hits_fresh()
 	_only_one_zombie_answers_a_shrug()
@@ -87,16 +92,17 @@ func _chains_are_real_combos(side: int) -> void:
 	_expect_combo("5a 5*6 5a 5*6 5b", side, ["jab", "cross", "front_kick"])
 	_expect_combo("5a 5*6 5a 5*6 5a 5*8 5b", side, ["jab", "cross", "low_kick", "front_kick"])
 	_expect_combo("5a 5*6 5a 2*6 2a", side, ["jab", "cross", "sweep"])
-	_expect_combo("5a 5*6 5a 5*4 2 2 3 3 6a", side, ["jab", "cross", "shove"])
-	_expect_combo("5a 5*6 5a 5*4 2 2 3 3 6b", side, ["jab", "cross", "flying_kick"])
-	_expect_combo("5a 5*6 5a 5*4 2 2 1 1 4b", side, ["jab", "cross", "spin_sweep"])
-	_expect_combo("5a 5*6 5a 5*4 6 6 2 2 3a", side, ["jab", "cross", "uppercut"])
-	_expect_combo("5a 5*6 5a 5*6 5b 5*6 2 2 3 3 6b", side, ["jab", "cross", "front_kick", "flying_kick"])
+	_expect_combo("5a 5*6 5a 5*4 2 2 3 3 6a", side, ["jab", "cross", "battering_ram"])
+	_expect_combo("5a 5*6 5a 5*4 2 2 3 3 6b", side, ["jab", "cross", "rocket_kick"])
+	_expect_combo("5a 5*6 5a 5*4 2 2 1 1 4b", side, ["jab", "cross", "whirlwind"])
+	_expect_combo("5a 5*6 5a 5*4 6 6 2 2 3a", side, ["jab", "cross", "sky_breaker"])
+	_expect_combo("5a 5*6 5a 5*6 5b 5*6 2 2 3 3 6b", side, ["jab", "cross", "front_kick", "rocket_kick"])
 	_expect_combo("5a 5*6 5b", side, ["jab", "front_kick"])
 	_expect_combo("5a 2*6 2a", side, ["jab", "sweep"])
 	_expect_combo("5a 2*6 2b", side, ["jab", "low_kick"])
 	_expect_combo("5a 5*6 5a 2*6 2b", side, ["jab", "cross", "low_kick"])
 	_expect_combo("5a 5*6 5a 5*6 5a 2*8 2a", side, ["jab", "cross", "low_kick", "sweep"])
+	_expect_combo("5a 5*6 5a 5*4 6 6 2 2 3a 5*30 5j 6*18 6a", side, ["jab", "cross", "sky_breaker", "drop_kick"])
 	# Launch, jump after it, and kick it out of the air.
 	_expect_combo("6 6 2 2 3a 5*8 6j 6*18 6a", side, ["uppercut", "drop_kick"])
 
@@ -180,7 +186,7 @@ func _controls_respond_at_once() -> void:
 func _extra_presses_do_not_block_later_ones() -> void:
 	var arena := _arena(1, 18.0)
 	_play(arena, "5a 5*6 5a 5*6 5a 5*4 5a 5*2 2 2 3 3 6b 5*20", 1)
-	_check(_started.back() == "flying_kick", "an extra press does not eat a special, got %s" % [_started])
+	_check(_started.back() == "rocket_kick", "an extra press does not eat a special, got %s" % [_started])
 	arena = _arena(1, 18.0)
 	_play(arena, "5a 5*5 5j 5a 5*20", 1)
 	_check(_started.slice(0, 2) == ["jab", "cross"], "a stray jump does not stop a chain, got %s" % [_started])
@@ -588,6 +594,91 @@ func _repeats_are_shrugged_off(side: int) -> void:
 			arena.zombies[0].position.x = arena.hero.position.x + 18.0 * side
 			_play(arena, script, side)
 		_check(landed[0] == limits[script] and shrugged[0] == 1, "%s (side %d) lands %d times, then is shrugged off, got %d and %d" % [script, side, limits[script], landed[0], shrugged[0]])
+
+
+func _every_chain_has_four_endings(side: int) -> void:
+	var endings: Dictionary[String, String] = {
+		"2 2 3 3 6a": "battering_ram", "2 2 3 3 6b": "rocket_kick",
+		"2 2 1 1 4b": "whirlwind", "6 6 2 2 3a": "sky_breaker",
+	}
+	for opener: String in ["5a 5*6 5a 5*6", "5a 5*6 5b 5*8", "5a 5*6 2 2b 5*8"]:
+		for axe: bool in [false, true]:
+			for ending in endings:
+				var arena := _arena(side, 18.0)
+				arena.hero.has_axe = axe
+				var best := [0]
+				arena.combo_changed.connect(func(hits: int, _damage: int) -> void: best[0] = maxi(best[0], hits))
+				_play(arena, "%s %s 5*40" % [opener, ending], side)
+				_check(_started[-1] == endings[ending] and best[0] == 3, "%s then %s (side %d, axe %s) ends in %s, got %s with %d hits" % [opener, ending, side, axe, endings[ending], _started, best[0]])
+
+
+func _finishers_need_a_landed_chain() -> void:
+	_expect_first("2 2 3 3 6a", 1, "shove", "no chain, no finisher")
+	var miss := _arena(1, 300.0)
+	_play(miss, "5a 5*14 5a 5*14 2 2 3 3 6a 5*5", 1)
+	_check(_started[-1] == "shove", "missed hits don't build a finisher, got %s" % [_started])
+	var short := _arena(1, 18.0)
+	_play(short, "5a 5*4 2 2 3 3 6a 5*5", 1)
+	_check(_started[-1] == "shove", "one hit doesn't build a finisher, got %s" % [_started])
+	var crowd := _arena(1, 18.0)
+	_add_partner(crowd, 326.0)
+	_play(crowd, "5b 5*5 2 2 3 3 6a 5*20", 1)
+	_check(_started[-1] == "shove", "one kick into two zombies is still one move, got %s" % [_started])
+	var late := _arena(1, 18.0)
+	_play(late, "5a 5*6 5a 5*150 2 2 3 3 6a 5*5", 1)
+	_check(_started[-1] == "shove", "the chain is lost when the combo ends, got %s" % [_started])
+
+
+func _longer_chains_hit_harder() -> void:
+	var damage: Array[int] = []
+	for chain: String in ["5a 5*6 5a 5*6", "5a 5*6 5a 5*6 5a 5*8", "5a 5*6 5a 5*6 5a 5*8 5b 5*8"]:
+		var arena := _arena(1, 18.0)
+		var totals: Array[int] = [0]
+		arena.combo_changed.connect(func(_hits: int, total: int) -> void: totals.append(total))
+		_play(arena, chain + " 2 2 3 3 6a 5*50", 1)
+		damage.append(totals[-1] - totals[-2])
+	_check(damage == [24, 30, 36], "a finisher does 2x, 2.5x, then 3x damage, got %s" % [damage])
+
+
+func _finisher_chains_start_over() -> void:
+	var again := _arena(1, 18.0)
+	_play(again, "5a 5*6 5a 5*4 2 2 1 1 4b 5*56", 1)
+	again.zombies[0].position = again.hero.position + Vector2(18, -10)
+	_play(again, "2 2 3 3 6a 5*5", 1)
+	_check(again.combo_hits >= 3 and _started[-1] == "shove", "a finisher uses up the chain, got %s" % [_started])
+	_check(again.hero.power == 1.0, "the move after a finisher does its usual damage")
+	var hurt := _arena(1, 18.0)
+	_play(hurt, "5a 5*6 5a 2*6 2a 5*16", 1)
+	hurt.hero.take_hit(1, -1, 0)
+	_play(hurt, "5*21 2 2 3 3 6a 5*5", 1)
+	_check(_started[-1] == "shove", "a blow breaks the chain, got %s" % [_started])
+	var grabbed := _arena(1, 18.0)
+	_play(grabbed, "5a 5*6 5a 5*6", 1)
+	grabbed.hero._enter(Hero.State.FREE)
+	grabbed.hero.get_grabbed(grabbed.zombies[0])
+	_check(grabbed.hero._chain_hits == 0, "a grab breaks the chain")
+	var shrugged := _arena(1, 18.0)
+	shrugged.hero._recent = ["b", "b", "b"]
+	shrugged.hero._repeat_ticks = Hero.REPEAT_MEMORY
+	_play(shrugged, "5b 5*40 5b 5*40", 1)
+	_check(shrugged.hero._chain_hits == 0, "shrugged off hits don't build a finisher")
+	var capped := _arena(1, 18.0)
+	capped.hero._chain_hits = 9
+	capped.combo_hits = 1
+	capped.zombies[0]._enter(Zombie.State.STUNNED)
+	capped.zombies[0]._stun_left = 40
+	_play(capped, "2 2 3 3 6a", 1)
+	_check(capped.hero.power == 3.0, "a finisher never does more than 3x damage, got %s" % capped.hero.power)
+
+
+func _finishers_get_stale_with_their_special() -> void:
+	var arena := _arena(1, 18.0)
+	arena.hero._recent = ["shove", "shove"]
+	arena.hero._repeat_ticks = Hero.REPEAT_MEMORY
+	var shrugged := [0]
+	arena.hit_shrugged_off.connect(func(_at: Vector2) -> void: shrugged[0] += 1)
+	_play(arena, "5a 5*6 5a 5*4 2 2 3 3 6a 5*20", 1)
+	_check(_started[-1] == "battering_ram" and shrugged[0] == 1, "a finisher used too often is shrugged off like its special")
 
 
 func _a_stuck_axe_is_not_variety() -> void:

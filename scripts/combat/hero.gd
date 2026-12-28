@@ -36,6 +36,11 @@ const FRESH_SPECIALS := 2
 const SPECIAL_WINDOW := 4
 ## Zombies forget what they were hit with after this long without a hit.
 const REPEAT_MEMORY := 300
+## A special after this many landed moves in one combo becomes a finisher.
+const FINISHER_CHAIN := 2
+## Each move in the chain adds this much to the finisher, up to four moves.
+const FINISHER_POWER := 0.5
+const FINISHER_MAX_CHAIN := 4
 
 const HURT_TICKS := 20
 ## A blow hurts this much more while the hero lies on the ground.
@@ -79,6 +84,10 @@ var _command := ""
 var _recent: Array[String] = []
 var _repeat_ticks := 0
 var _is_stale := false
+## Moves that landed in this combo since the last finisher.
+var _chain_hits := 0
+## How much harder the current move hits because of the chain before it.
+var power := 1.0
 var _stuck_in: Zombie
 var _kick_wanted := false
 
@@ -160,6 +169,11 @@ func is_stale() -> bool:
 	return _recent.count(_command) >= FRESH_SPECIALS
 
 
+## The zombies got away, so the next chain starts from nothing.
+func end_combo() -> void:
+	_chain_hits = 0
+
+
 func stick_axe_in(zombie: Zombie) -> void:
 	velocity = Vector2.ZERO
 	history.forget_presses()
@@ -173,6 +187,7 @@ func stick_axe_in(zombie: Zombie) -> void:
 func take_hit(damage: int, away: int, freeze: int) -> bool:
 	if not can_be_attacked():
 		return false
+	_chain_hits = 0
 	if state == State.DOWN:
 		# A blow must not help the hero up early, nor hit a second time.
 		hitstop = freeze
@@ -195,6 +210,7 @@ func get_grabbed(zombie: Zombie) -> bool:
 	if not can_be_attacked() or not on_ground():
 		return false
 	_grabber = zombie
+	_chain_hits = 0
 	# A hit freeze must not swallow the first presses of the struggle.
 	hitstop = 0
 	struggle = 0.0
@@ -255,6 +271,10 @@ func on_hit_landed(target: Fighter) -> void:
 			_axe_hits = 0
 		elif not _is_stale:
 			_axe_hits += 1
+		if move.finishes != "":
+			_chain_hits = 0
+		elif not _is_stale and move.id != HeroMoves.AXE_KICK_FREE:
+			_chain_hits += 1
 	_contact = true
 	_contact_tick = move_tick
 	hitstop = Zombie.SHRUG_FREEZE if _is_stale else move.hit.hitstop
@@ -441,9 +461,14 @@ func _start_special(press: InputHistory.Press) -> bool:
 
 
 func _start(new_move: Move, new_facing: int) -> void:
+	power = 1.0
+	if new_move.finisher != "" and _chain_hits >= FINISHER_CHAIN:
+		new_move = HeroMoves.named(new_move.finisher)
+		power += FINISHER_POWER * mini(_chain_hits, FINISHER_MAX_CHAIN)
 	_enter(State.ATTACK)
 	move = new_move
-	_command = new_move.id
+	# A finisher gets stale together with its special.
+	_command = new_move.finishes if new_move.finishes != "" else new_move.id
 	move_tick = 0
 	facing = new_facing
 	_contact = false

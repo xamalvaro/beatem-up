@@ -12,6 +12,7 @@
 - **Hitstop**: the short freeze when a hit lands.
 - **Stun**: how long a zombie can't act after a hit.
 - **Launch**: a hit that sends a zombie into the air.
+- **Finisher**: the stronger version of a special, used right after a chain of two or more landed moves.
 - **Shrug off**: a zombie taking no damage from a hit, and grabbing back, because the player repeated one command too often.
 - **Bowl**: a shoved zombie knocking over the ones behind it.
 - **Combo**: hits that land before the zombie recovers.

@@ -14,6 +14,7 @@ var _backdrop := StreetBackdrop.new()
 var _hud: CombatHud
 var _sparks: HitSparks
 var _blood: Blood
+var _finisher_effects: FinisherEffects
 var _struggle: StrugglePrompt
 var _shake := 0.0
 var _ended_for := 0
@@ -39,6 +40,7 @@ func _physics_process(_delta: float) -> void:
 	_sparks.tick()
 	_drip_blood()
 	_blood.tick()
+	_finisher_effects.tick()
 	_struggle.tick()
 	_hud.tick(run.arena.combo_hits > 0)
 	_camera.position.x = lerpf(_camera.position.x, run.view_left(), CAMERA_SPEED)
@@ -68,6 +70,8 @@ func _start_run(show_help: bool) -> void:
 	_blood = Blood.new()
 	_blood.z_index = 1
 	arena.add_child(_blood)
+	_finisher_effects = FinisherEffects.new(arena)
+	arena.add_child(_finisher_effects)
 	_sparks = HitSparks.new()
 	arena.add_child(_sparks)
 	_struggle = StrugglePrompt.new(arena.hero)

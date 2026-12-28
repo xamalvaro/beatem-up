@@ -94,6 +94,7 @@ func step(frame: InputFrame) -> void:
 	if combo_hits > 0 and not zombies.any(func(zombie: Zombie) -> bool: return zombie.is_reeling()):
 		combo_hits = 0
 		combo_damage = 0
+		hero.end_combo()
 
 
 func _tick_zombies() -> void:
@@ -204,7 +205,7 @@ func _land_hero_hits() -> void:
 		if hero.is_stale() and not sticks:
 			_shrug_off(zombie, away)
 		else:
-			_apply(hit, zombie, away)
+			_apply(hit, zombie, away, hero.power)
 		hero.on_hit_landed(zombie)
 		if sticks:
 			zombie.get_stuck()
@@ -227,10 +228,11 @@ func _land_bowling_hits() -> void:
 				_apply(HeroMoves.bowl_hit, other, 1 if ball.velocity.x > 0 else -1)
 
 
-func _apply(hit: Hit, zombie: Zombie, away: int) -> void:
+## `power` over 1 is a finisher, which long combos don't weaken.
+func _apply(hit: Hit, zombie: Zombie, away: int, power := 1.0) -> void:
 	var scale_by := clampf(1.0 - DAMAGE_FALLOFF * (combo_hits - 1), MIN_DAMAGE_SCALE, 1.0)
-	if hit.kills:
-		scale_by = 1.0
+	if hit.kills or power > 1.0:
+		scale_by = power
 	var damage := maxi(roundi(hit.damage * scale_by), 1)
 	zombie.take_hit(hit, damage, away)
 	combo_hits += 1

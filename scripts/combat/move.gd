@@ -11,6 +11,10 @@ var hit := Hit.new()
 ## Command ("a", "b", "down_a", "down_b") -> id of the next move in the chain.
 var chains: Dictionary[String, String] = {}
 var is_special := false
+## The stronger move this special becomes at the end of a chain, or "".
+var finisher := ""
+## For a finisher: the special it comes from.
+var finishes := ""
 ## A hit lets the player jump straight out of this move.
 var jump_cancel := false
 ## Speed given to the hero when the move becomes active.
