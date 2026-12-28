@@ -5,17 +5,21 @@ extends CanvasLayer
 const HEALTH_SIZE := Vector2(80, 6)
 const COMBO_LINGER := 50
 const MOVE_LINGER := 50
+const WARNING_LINGER := 80
 const BANNER_LINGER := 80
 const FINISHER_LINGER := 60
 const MOVE_COLOR := Color(0.75, 0.85, 1.0)
 const WARNING_COLOR := Color(1.0, 0.55, 0.3)
 const SHRUGGED_OFF := "Shrugged off! Mix it up"
+const USED_TO_HIM := "Too many loose hits! Do a combo"
+const AXE_BROKE := "The axe broke!"
 
-var _combo := _label(Vector2(8, 16), 14, Color(1.0, 0.84, 0.35))
-var _damage := _label(Vector2(8, 34), 7, Color.WHITE)
-var _warning := _label(Vector2(8, 54), 7, WARNING_COLOR)
-var _move := _label(Vector2(8, 44), 7, MOVE_COLOR)
+var _combo := _label(Vector2(8, 20), 14, Color(1.0, 0.84, 0.35))
+var _damage := _label(Vector2(8, 38), 7, Color.WHITE)
+var _warning := _label(Vector2(8, 58), 7, WARNING_COLOR)
+var _move := _label(Vector2(8, 48), 7, MOVE_COLOR)
 var _inputs := InputDisplay.new()
+var _axe := AxeMeter.new()
 var _banner := _centered(56, 16)
 var _finisher := _centered(26, 18)
 var _finisher_left := 0
@@ -41,6 +45,8 @@ func _init() -> void:
 	_health.position = Vector2(10, 8)
 	_health.size = HEALTH_SIZE
 	add_child(_health)
+	_axe.position = Vector2(10, 18)
+	add_child(_axe)
 	_inputs.position = Vector2(102, 6)
 	add_child(_inputs)
 	_finisher.add_theme_color_override("font_color", Color(1.0, 0.84, 0.35))
@@ -85,9 +91,21 @@ func show_move(move: Move) -> void:
 	_move_left = MOVE_LINGER
 
 
-func show_shrugged_off() -> void:
-	_warning.text = SHRUGGED_OFF
-	_warning_left = MOVE_LINGER
+func show_shrugged_off(loose: bool) -> void:
+	_warn(USED_TO_HIM if loose else SHRUGGED_OFF)
+
+
+func show_axe(hits_left: int) -> void:
+	_axe.show_hits(hits_left)
+
+
+func show_axe_broke() -> void:
+	_warn(AXE_BROKE)
+
+
+func _warn(text: String) -> void:
+	_warning.text = text
+	_warning_left = WARNING_LINGER
 
 
 func show_input(frame: InputFrame) -> void:

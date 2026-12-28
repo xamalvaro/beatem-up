@@ -30,6 +30,8 @@ const TOGETHER_TICKS := 3
 const MAX_HEALTH := 100
 ## This many axe hits in a row are clean, and the next one gets stuck.
 const CLEAN_AXE_HITS := 3
+## The axe breaks once this many of its swings have hit.
+const AXE_LIFE := 10
 ## The hero tugs at least this long before a kick can free the axe.
 const STUCK_TICKS := 10
 ## Without a kick from the player, the hero does it alone this late.
@@ -41,6 +43,13 @@ const FRESH_NORMALS := 3
 ## hits were that same move, so two specials can't take turns forever.
 const FRESH_SPECIALS := 2
 const SPECIAL_WINDOW := 4
+## Zombies get used to loose hits: after this many, they shrug off the rest until
+## a special or the third move of a chain lands.
+const LOOSE_LIMIT := 6
+## A chain of this many moves counts as a real combo.
+const REAL_CHAIN := 3
+## They forget one loose hit after this long, so a careful pace never gets there.
+const LOOSE_MEMORY := 150
 ## Zombies forget what they were hit with after this long without a hit.
 const REPEAT_MEMORY := 300
 ## A special after this many landed moves in one combo becomes a finisher.
@@ -66,6 +75,8 @@ signal health_changed(health: int)
 signal axe_thrown
 signal axe_picked_up
 signal axe_kicked_free
+signal axe_worn(hits_left: int)
+signal axe_broke
 
 var state := State.FREE
 var health := MAX_HEALTH
@@ -87,6 +98,8 @@ var _chain_from: Move
 var _chain_ticks := 0
 var _grabber: Zombie
 var _axe_hits := 0
+## Swings that have hit with this axe.
+var _axe_wear := 0
 ## Only for looks: whether the axe is in his hands or on his back.
 var _axe_in_hands := false
 var _axe_idle_ticks := 0
@@ -100,6 +113,10 @@ var _command := ""
 var _recent: Array[String] = []
 var _repeat_ticks := 0
 var _is_stale := false
+var _loose_hits := 0
+var _loose_ticks := 0
+## Moves the current one was chained from. 0 for a move on its own.
+var _chain_step := 0
 ## Moves that landed in this combo since the last finisher.
 var _chain_hits := 0
 ## How much harder the current move hits because of the chain before it.
@@ -123,6 +140,9 @@ func tick(frame: InputFrame) -> void:
 	_chain_ticks = maxi(_chain_ticks - 1, 0)
 	safe_ticks = maxi(safe_ticks - 1, 0)
 	_repeat_ticks = maxi(_repeat_ticks - 1, 0)
+	_forget_loose_hits()
+	if state not in [State.ATTACK, State.STUCK]:
+		_break_worn_axe()
 	if _repeat_ticks == 0:
 		_recent.clear()
 	match state:
@@ -181,13 +201,21 @@ func will_stick() -> bool:
 	return axe_is_bloody() and move.swings_axe and not _contact
 
 
-## The same command too many times in a row. Zombies shrug this move off.
+## Zombies shrug this move off: the same command too many times in a row, or
+## one loose hit too many.
 func is_stale() -> bool:
 	if _contact:
 		return _is_stale
+	if are_zombies_used_to_him() and not move.is_air and not _is_real_combo():
+		return true
 	if HeroMoves.NORMALS.has(_command):
 		return _recent.size() >= FRESH_NORMALS and _recent.slice(-FRESH_NORMALS).count(_command) == FRESH_NORMALS
 	return _recent.count(_command) >= FRESH_SPECIALS
+
+
+## Too many loose hits lately. Only a special or a real chain gets through.
+func are_zombies_used_to_him() -> bool:
+	return _loose_hits >= LOOSE_LIMIT
 
 
 ## The zombies got away, so the next chain starts from nothing.
@@ -288,6 +316,10 @@ func on_hit_landed(target: Fighter) -> void:
 		if _recent.size() > SPECIAL_WINDOW:
 			_recent.pop_front()
 		_repeat_ticks = REPEAT_MEMORY
+		_count_loose_hit()
+		if has_axe and move.swings_axe and not _is_stale:
+			_axe_wear += 1
+			axe_worn.emit(AXE_LIFE - _axe_wear)
 		if not move.swings_axe:
 			_axe_hits = 0
 		elif not _is_stale:
@@ -301,6 +333,32 @@ func on_hit_landed(target: Fighter) -> void:
 	hitstop = Zombie.SHRUG_FREEZE if _is_stale else move.hit.hitstop
 	if move.rebound != Vector2.ZERO:
 		velocity = Vector2(-move.rebound.x * facing, move.rebound.y)
+
+
+func _break_worn_axe() -> void:
+	if has_axe and _axe_wear >= AXE_LIFE:
+		has_axe = false
+		axe_broke.emit()
+
+
+func _count_loose_hit() -> void:
+	if _command == HeroMoves.AXE_KICK_FREE or _is_stale:
+		return
+	_loose_ticks = 0
+	_loose_hits = 0 if _is_real_combo() else _loose_hits + 1
+
+
+func _forget_loose_hits() -> void:
+	if _loose_hits == 0:
+		return
+	_loose_ticks += 1
+	if _loose_ticks >= LOOSE_MEMORY:
+		_loose_ticks = 0
+		_loose_hits -= 1
+
+
+func _is_real_combo() -> bool:
+	return _chain_step >= REAL_CHAIN - 1 or HeroMoves.is_motion(move)
 
 
 func _tick_free(frame: InputFrame) -> void:
@@ -425,8 +483,13 @@ func _act_on(press: InputHistory.Press, frame: InputFrame, from: Move) -> bool:
 		_axe_in_hands = true
 		_axe_idle_ticks = 0
 		_axe_hits = 0
+		_axe_wear = 0
 		axe_picked_up.emit()
+		axe_worn.emit(AXE_LIFE)
 		return true
+	# The last swing shows its axe until the next move.
+	if _contact or not cancelling:
+		_break_worn_axe()
 	if press.button == "throw":
 		if not has_axe or (cancelling and move.is_special):
 			return false
@@ -450,8 +513,10 @@ func _act_on(press: InputHistory.Press, frame: InputFrame, from: Move) -> bool:
 	if has_axe:
 		next = HeroMoves.WITH_AXE.get(next, next)
 	_last_press = press
+	var step := _chain_step + 1 if from and from.chains.has(command) else 0
 	_start(HeroMoves.named(next), facing if cancelling else _aim(frame))
 	_command = command
+	_chain_step = step
 	return true
 
 
@@ -506,6 +571,7 @@ func _start(new_move: Move, new_facing: int) -> void:
 	move = new_move
 	# A finisher gets stale together with its special.
 	_command = new_move.finishes if new_move.finishes != "" else new_move.id
+	_chain_step = 0
 	move_tick = 0
 	facing = new_facing
 	_contact = false

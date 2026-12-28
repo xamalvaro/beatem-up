@@ -5,8 +5,8 @@ extends CanvasLayer
 const PAGES: Array[String] = ["MOVES", "COMBOS", "WITH THE AXE"]
 const HINTS: Array[String] = [
 	"Hold down to crouch. Grabbed? Mash any button to break free.",
-	"Repeat the same attack and zombies shrug it off. Mix it up.",
-	"Axe dripping blood? Its next hit gets stuck. Kick to free it."]
+	"Zombies shrug off repeats and loose hits. Do chains and specials.",
+	"It breaks after 10 hits. Dripping blood? The next hit sticks: kick."]
 const LAST_PAGE := 2
 const POWER: Array[Array] = [["2 hits", 0.66, "x2"], ["3 hits", 0.83, "x2.5"], ["4 hits", 1.0, "x3"]]
 const GOLD := Color("ffd65a")

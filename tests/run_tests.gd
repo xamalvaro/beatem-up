@@ -50,6 +50,8 @@ func _init() -> void:
 	_a_blow_does_not_help_the_hero_up()
 	for side: int in [1, -1]:
 		_repeats_are_shrugged_off(side)
+		_loose_hits_stop_working_until_a_combo(side)
+		_the_axe_breaks_after_its_last_hit(side)
 		_every_chain_has_four_endings(side)
 		_the_move_list_is_right(side)
 		_the_rising_axe_keeps_the_combo_going(side)
@@ -652,6 +654,51 @@ func _repeats_are_shrugged_off(side: int) -> void:
 			arena.zombies[0].position.x = arena.hero.position.x + 18.0 * side
 			_play(arena, script, side)
 		_check(landed[0] == limits[script] and shrugged[0] == 1, "%s (side %d) lands %d times, then is shrugged off, got %d and %d" % [script, side, limits[script], landed[0], shrugged[0]])
+
+
+func _loose_hits_stop_working_until_a_combo(side: int) -> void:
+	var arena := _arena(side, 18.0)
+	var shrugged := [0]
+	arena.hit_shrugged_off.connect(func(_at: Vector2) -> void: shrugged[0] += 1)
+	var near := func(script: String) -> void:
+		arena.zombies[0].position.x = arena.hero.position.x + 18.0 * side
+		_play(arena, script, side)
+	for i in Hero.LOOSE_LIMIT:
+		near.call("5a 5*45" if i % 2 == 0 else "5b 5*45")
+	_check(shrugged[0] == 0, "the first loose hits land (side %d)" % side)
+	near.call("2a 2*60")
+	_check(shrugged[0] == 1, "one loose hit too many is shrugged off (side %d)" % side)
+	near.call("2 2 3 3 6a 5*90")
+	_check(shrugged[0] == 1 and not arena.hero.are_zombies_used_to_him(), "a special gets through and starts over (side %d)" % side)
+	arena.hero._loose_hits = Hero.LOOSE_LIMIT
+	near.call("5a 5*6 5a 5*6 5b 5*40")
+	_check(shrugged[0] == 3 and not arena.hero.are_zombies_used_to_him(), "the third move of a chain gets through (side %d), shrugged %d" % [side, shrugged[0]])
+	arena.hero._loose_hits = Hero.LOOSE_LIMIT
+	_play(arena, "5*%d" % (Hero.LOOSE_MEMORY + 1), side)
+	_check(not arena.hero.are_zombies_used_to_him(), "zombies forget a loose hit after a while (side %d)" % side)
+
+
+func _the_axe_breaks_after_its_last_hit(side: int) -> void:
+	var arena := _arena(side, 18.0)
+	var hero := arena.hero
+	hero.has_axe = true
+	var broke := [0]
+	hero.axe_broke.connect(func() -> void: broke[0] += 1)
+	_play(arena, "5*5", side)
+	arena.zombies[0].position.x += 200.0 * side
+	_play(arena, "5b 5*60", side)
+	_check(hero._axe_wear == 0, "a swing that misses doesn't wear the axe (side %d)" % side)
+	hero._axe_wear = Hero.AXE_LIFE - 1
+	arena.zombies[0].position.x = hero.position.x + 18.0 * side
+	_play(arena, "5b 5*60", side)
+	_check(broke[0] == 1 and not hero.has_axe, "the axe breaks after its last hit (side %d)" % side)
+	arena.zombies[0].position.x = hero.position.x + 18.0 * side
+	_started.clear()
+	_play(arena, "5b 5*60", side)
+	_check(_started == ["front_kick"], "he fights on with his hands (side %d), got %s" % [side, _started])
+	arena.add_axe(hero.position.x)
+	_play(arena, "5*2 5e 5*5", side)
+	_check(hero.has_axe and hero._axe_wear == 0, "a new axe is whole (side %d)" % side)
 
 
 func _every_chain_has_four_endings(side: int) -> void:

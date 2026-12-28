@@ -105,6 +105,9 @@ func _start_run() -> void:
 	arena.zombie_cut.connect(_on_zombie_cut)
 	arena.axe_stuck.connect(func(at: Vector2) -> void: _blood.spray(at, arena.hero.facing, 26, 2.6))
 	arena.hero.axe_kicked_free.connect(func() -> void: _blood.spray(_wound(), arena.hero.facing, 34, 3.2))
+	arena.hero.axe_worn.connect(_hud.show_axe)
+	arena.hero.axe_broke.connect(_on_axe_broke)
+	arena.hero.axe_thrown.connect(_hud.show_axe.bind(0))
 	arena.combo_changed.connect(_hud.show_combo)
 	arena.hero.move_started.connect(_hud.show_move)
 	arena.hero.health_changed.connect(_hud.show_health)
@@ -161,7 +164,13 @@ func _on_zombie_cut(at: Vector2) -> void:
 
 func _on_hit_shrugged_off(at: Vector2) -> void:
 	_sparks.burst(at, false)
-	_hud.show_shrugged_off()
+	_hud.show_shrugged_off(run.arena.hero.are_zombies_used_to_him())
+
+
+func _on_axe_broke() -> void:
+	var hero := run.arena.hero
+	_sparks.shatter(hero.position + Vector2(14 * hero.facing, -20))
+	_hud.show_axe_broke()
 
 
 func _on_hero_hurt(at: Vector2) -> void:

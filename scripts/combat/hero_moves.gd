@@ -82,6 +82,13 @@ static func all() -> Array[Move]:
 	return _moves.values()
 
 
+## A special done with a motion, or the finisher it turned into.
+static func is_motion(move: Move) -> bool:
+	if move.finishes != "" and move.id != FALLING_CHOP:
+		return true
+	return SPECIALS.any(func(special: Dictionary) -> bool: return special["move"] == move.id)
+
+
 static func _build() -> Dictionary[String, Move]:
 	var moves: Dictionary[String, Move] = {}
 
