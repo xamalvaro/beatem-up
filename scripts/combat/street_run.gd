@@ -26,6 +26,7 @@ const JACKET := 870.0
 ## street. He walks in from behind.
 const CHIEF_AT := LENGTH - 60.0
 const CHIEF_MARGIN := 30.0
+const HYDRANT_AT := LENGTH - 170.0
 ## After losing to the Chief he tries again from this wave, the first of the
 ## last block.
 const RETRY_WAVE := 10
@@ -246,6 +247,7 @@ func _meet_chief() -> void:
 	has_met_chief = true
 	_lock_in(LENGTH - VIEW / 2.0)
 	chief = arena.add_chief(view_left() - CHIEF_MARGIN)
+	chief.hydrant_x = HYDRANT_AT
 	chief_arrived.emit(chief)
 
 

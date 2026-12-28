@@ -9,6 +9,12 @@
 - Scope: https://claude.ai/artifact/Q39274NZE4pncKSpULsE9Y
 
 ## Log (newest first)
+### 2026-12-28: The Chief redrawn, with a third phase
+- Done: new limbs and movement for the Chief, with his axe blade facing forward. With 28% of his health left he tears a fire hose off a hydrant near the end of the street, which puts out his fire, and fights with it: a low lash, a high lash, and a throw that pulls the hero into a punch. His health went from 440 to 500.
+- Decided by Alvaro: the look of the first Chief, the hose from the background, and lashes plus a grab. Approved on video.
+- Evidence: tests for each hose attack, how to answer it and breaking free, both ways. In 12 simulated fights each, players who never parried won none, 60% parries won 9, and perfect parries won 12 within a minute.
+- Merge danger: two-way door, only the game.
+
 ### 2026-12-28: Another try starts at wave 10
 - Done: after losing to the Chief, any button brings the hero back to wave 10 with full health and the gear he had there. Losing on the way back to the Chief starts at wave 10 too. Holding restart still goes back to the start of the street.
 - Decided by Alvaro: wave 10, instead of right at the Chief or the start of the street.
