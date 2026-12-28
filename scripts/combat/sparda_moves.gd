@@ -61,7 +61,7 @@ static func _add_sword(moves: Dictionary[String, Move]) -> void:
 	cut.active = [_blade(0, 2, 2), _blade(0, 3, 3)]
 	cut.recovery = [_blade(0, 3, 5), _blade(0, 4, 13)]
 	cut.leap = Vector2(1.6, 0)
-	cut.hit = _hit(Rect2(-4, -44, 54, 44), 22, 9, 30, 1.2, 3.0)
+	cut.hit = _hit(Rect2(-4, -44, 54, 44), 22, 11, 30, 1.2, 3.5)
 	cut.chains = {"a": "sword_rise", "b": "whip_lash", "down_a": "sweep", "down_b": "low_kick"}
 
 	var rise := _move(moves, "sword_rise", "Demon rise")
@@ -69,7 +69,7 @@ static func _add_sword(moves: Dictionary[String, Move]) -> void:
 	rise.active = [_blade(1, 1, 2), _blade(1, 2, 3)]
 	rise.recovery = [_blade(1, 2, 5), _blade(1, 3, 13)]
 	rise.leap = Vector2(1.8, 0)
-	rise.hit = _hit(Rect2(-4, -56, 54, 56), 22, 9, 34, 1.2, 3.0)
+	rise.hit = _hit(Rect2(-4, -56, 54, 56), 22, 12, 34, 1.2, 4.0)
 	rise.chains = {"a": "sword_drop", "b": "scythe_lift", "down_a": "sweep", "down_b": "low_kick"}
 
 	var drop := _move(moves, "sword_drop", "Demon splitter")
@@ -77,7 +77,8 @@ static func _add_sword(moves: Dictionary[String, Move]) -> void:
 	drop.active = [_blade(2, 2, 2), _blade(2, 3, 4)]
 	drop.recovery = [_blade(2, 3, 8), _blade(2, 4, 16)]
 	drop.leap = Vector2(2.0, 0)
-	drop.hit = _hit(Rect2(-4, -52, 56, 52), 38, 13, 34, 3.2, 5.0)
+	drop.hit = _hit(Rect2(-4, -52, 56, 52), 38, 18, 34, 3.2, 7.0)
+	drop.cuts = true
 
 
 ## D, D, D: slower and wider, on both sides.
@@ -87,7 +88,7 @@ static func _add_scythe(moves: Dictionary[String, Move]) -> void:
 	hook.active = [_blade(3, 2, 2), _blade(3, 3, 3)]
 	hook.recovery = [_blade(3, 3, 7), _blade(3, 4, 14)]
 	hook.leap = Vector2(1.4, 0)
-	hook.hit = _hit(Rect2(0, -44, 62, 44), 24, 9, 36, 0.0, 3.0)
+	hook.hit = _hit(Rect2(0, -44, 62, 44), 24, 11, 36, 0.0, 3.5)
 	# The hook drags them a little closer.
 	hook.hit.pull_to = 24.0
 	hook.chains = {"a": "sword_rise", "b": "scythe_back", "down_a": "sweep", "down_b": "low_kick"}
@@ -96,7 +97,7 @@ static func _add_scythe(moves: Dictionary[String, Move]) -> void:
 	back.startup = [_blade(4, 0, 8)]
 	back.active = [_blade(4, 1, 3), _blade(4, 2, 2), _blade(4, 3, 4)]
 	back.recovery = [_blade(4, 3, 4), _blade(4, 4, 12)]
-	back.hit = _hit(Rect2(-60, -50, 112, 50), 24, 9, 36, 0.8, 3.0)
+	back.hit = _hit(Rect2(-60, -50, 112, 50), 24, 12, 36, 0.8, 4.0)
 	back.hit.both_sides = true
 	back.hit.back_ticks = Vector2i(5, 9)
 	back.chains = {"a": "sword_drop", "b": "scythe_lift", "down_a": "sweep", "down_b": "low_kick"}
@@ -107,7 +108,7 @@ static func _add_scythe(moves: Dictionary[String, Move]) -> void:
 	lift.recovery = [_blade(5, 3, 7), _blade(5, 4, 16)]
 	lift.leap = Vector2(2.0, 0)
 	lift.jump_cancel = true
-	lift.hit = _hit(Rect2(-6, -62, 66, 62), 30, 13, 0, 0.0, 4.0)
+	lift.hit = _hit(Rect2(-6, -62, 66, 62), 30, 16, 0, 0.0, 6.0)
 	lift.hit.launch = Vector2(0.7, -5.2)
 
 
@@ -118,7 +119,7 @@ static func _add_whip(moves: Dictionary[String, Move]) -> void:
 	lash.startup = [_whip(0, 0, 5), _whip(0, 1, 4), _whip(0, 2, 2)]
 	lash.active = [_whip(0, 3, 2), _whip(0, 4, 4)]
 	lash.recovery = [_whip(0, 4, 5), _whip(0, 3, 5), _whip(0, 2, 6)]
-	lash.hit = _hit(Rect2(0, -36, 124, 32), 12, 8, 48, 0.0, 2.0)
+	lash.hit = _hit(Rect2(0, -36, 124, 32), 12, 10, 48, 0.0, 3.0)
 	lash.hit.pull_to = 28.0
 	lash.chains = {"a": "whip_yank", "b": "scythe_lift", "down_a": "sweep", "down_b": "low_kick"}
 
@@ -127,7 +128,8 @@ static func _add_whip(moves: Dictionary[String, Move]) -> void:
 	yank.active = [_whip(1, 3, 2), _whip(1, 4, 4)]
 	yank.recovery = [_whip(1, 4, 7), _whip(1, 5, 15)]
 	yank.leap = Vector2(1.6, 0)
-	yank.hit = _hit(Rect2(-4, -50, 58, 50), 32, 13, 34, 3.0, 5.0)
+	yank.hit = _hit(Rect2(-4, -50, 58, 50), 32, 18, 34, 3.0, 7.0)
+	yank.cuts = true
 
 
 ## In place of the shove, the uppercut and the spinning sweep at the end of a chain.
@@ -137,7 +139,8 @@ static func _add_finishers(moves: Dictionary[String, Move]) -> void:
 	slam.active = [_blade(6, 3, 5)]
 	slam.recovery = [_blade(6, 4, 7), _blade(6, 5, 7), _blade(6, 6, 6)]
 	slam.leap = Vector2(2.4, 0)
-	slam.hit = _hit(Rect2(-6, -66, 74, 66), 34, 20, 0, 0.0, 10.0)
+	slam.hit = _hit(Rect2(-6, -66, 74, 66), 34, 26, 0, 0.0, 12.0)
+	slam.cuts = true
 	slam.hit.launch = Vector2(2.2, -5.0)
 
 	var spin := _finisher(moves, "spin_sweep", "spinning_scythe", "Spinning scythe")
@@ -145,7 +148,7 @@ static func _add_finishers(moves: Dictionary[String, Move]) -> void:
 	for eighth in 8:
 		spin.active.append(_blade(7, eighth + 1, 3))
 	spin.recovery = [_blade(7, 1, 4), _blade(7, 9, 9)]
-	spin.hit = _hit(Rect2(-64, -40, 128, 40), 30, 10, 0, 0.0, 7.0)
+	spin.hit = _hit(Rect2(-64, -40, 128, 40), 30, 13, 0, 0.0, 8.0)
 	spin.hit.both_sides = true
 	spin.hit.back_ticks = Vector2i(10, 18)
 	spin.hit.launch = Vector2(3.4, -4.8)
@@ -154,7 +157,7 @@ static func _add_finishers(moves: Dictionary[String, Move]) -> void:
 	leash.startup = [_whip(2, 0, 5), _whip(2, 1, 5)]
 	leash.active = [_whip(2, 2, 6)]
 	leash.recovery = [_whip(2, 3, 4), _whip(2, 4, 5), _whip(2, 5, 7), _whip(2, 6, 5)]
-	leash.hit = _hit(Rect2(-4, -48, 128, 48), 30, 20, 0, 0.0, 8.0)
+	leash.hit = _hit(Rect2(-4, -48, 128, 48), 30, 24, 0, 0.0, 9.0)
 	leash.hit.launch = Vector2(0.0, -6.2)
 	leash.hit.pull_to = -64.0
 

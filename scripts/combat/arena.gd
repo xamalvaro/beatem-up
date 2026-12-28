@@ -312,6 +312,8 @@ func _tick_zombies() -> void:
 			queue.append(zombie)
 	queue.sort_custom(func(a: Zombie, b: Zombie) -> bool: return _distance(a) < _distance(b))
 	for zombie in zombies:
+		if hero.stops_the_fight() and zombie.hitstop == 0:
+			continue
 		var was_attacking := zombie.is_attacking()
 		var may_attack := attackers < MAX_ATTACKERS and hero.can_be_attacked()
 		var place := queue.find(zombie)
@@ -367,6 +369,8 @@ func _on_spat(from: Vector2, direction: int) -> void:
 
 
 func _fly_acid() -> void:
+	if hero.stops_the_fight():
+		return
 	for i in range(acids.size() - 1, -1, -1):
 		var acid := acids[i]
 		acid.tick()

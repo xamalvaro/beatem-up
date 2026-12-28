@@ -33,6 +33,7 @@ var _kill_prompt: KillPrompt
 var _sparks: HitSparks
 var _blood: Blood
 var _finisher_effects: FinisherEffects
+var _sparda_effects: SpardaEffects
 var _struggle: StrugglePrompt
 var _parry_meter: ParryMeter
 var _gun_effects: GunEffects
@@ -97,6 +98,10 @@ func _physics_process(_delta: float) -> void:
 	_drip_blood()
 	_blood.tick()
 	_finisher_effects.tick()
+	_sparda_effects.tick()
+	_shake = maxf(_shake, _sparda_effects.floor_shake)
+	_backdrop.modulate = _sparda_effects.light()
+	_room_backdrop.modulate = _sparda_effects.light()
 	_struggle.tick()
 	_parry_meter.tick()
 	_gun_effects.tick()
@@ -111,11 +116,21 @@ func _physics_process(_delta: float) -> void:
 	_backdrop.tick(_camera.position.x)
 	_shake *= SHAKE_FADE
 	_camera.offset = Vector2(randf_range(-_shake, _shake), randf_range(-_shake, _shake))
+	_move_closer()
 	if run.state in [StreetRun.State.WON, StreetRun.State.LOST]:
 		_ended_for += 1
 		if _ended_for > RESTART_DELAY and _button_pressed:
 			_start_run()
 	_button_pressed = false
+
+
+## Zooms in on a heavy hit of the sword. The camera is held by its top left
+## corner, so it also moves to keep that spot where it is on the screen.
+func _move_closer() -> void:
+	var zoom := 1.0 + _sparda_effects.closeness
+	var spot := _sparda_effects.close_to + Vector2(-_camera.position.x, GROUND_Y)
+	_camera.zoom = Vector2(zoom, zoom)
+	_camera.offset += spot * (1.0 - 1.0 / zoom)
 
 
 func _tick_move_list() -> void:
@@ -160,6 +175,8 @@ func _start_run() -> void:
 	arena.add_child(_blood)
 	_finisher_effects = FinisherEffects.new(arena)
 	arena.add_child(_finisher_effects)
+	_sparda_effects = SpardaEffects.new(arena)
+	arena.add_child(_sparda_effects)
 	_sparks = HitSparks.new()
 	arena.add_child(_sparks)
 	_struggle = StrugglePrompt.new(arena.hero)

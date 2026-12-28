@@ -26,7 +26,9 @@ IRON, GOLD = (88, 74, 74, 255), (206, 164, 66, 255)
 GRIP, GRIP_SHADE = (140, 100, 72, 255), (104, 72, 54, 255)
 GEM, GEM_LIGHT = (255, 58, 50, 255), (255, 190, 150, 255)
 AXE_COLORS = ((188, 27, 27, 255), (94, 57, 17, 255))
-TRAIL = (255, 80, 80)
+TRAIL_WIDTH = 22
+TRAIL_COLORS = ((.72, (255, 246, 226, 255)), (.5, (255, 150, 96, 245)), (.28, (236, 38, 48, 225)),
+                (.12, (150, 12, 40, 180)), (0, (70, 4, 34, 110)))
 SCALE = 1.2
 # The middle of the two hands on the grip, along the sword.
 HANDS = -6
@@ -157,23 +159,26 @@ def blade(draw, at, x, y, front, back, wide):
                   (at[0] - x * back + y * wide, at[1] - y * back - x * wide)], fill=PALE)
 
 
-def draw_trail(canvas, hand, radius, start, end, squash=1.0):
-    """A fading arc behind the blade, from one angle to where it is now."""
+def draw_trail(canvas, hand, radius, start, end):
+    """A crescent of light behind the blade, from one angle to where it is now.
+    White-hot at the rim and near the blade, then red, then nearly black."""
     layer = Image.new("RGBA", canvas.size)
     data = layer.load()
     low, high = min(start, end), max(start, end)
     for y in range(canvas.height):
         for x in range(canvas.width):
-            dx, dy = x - hand[0], (hand[1] - y) / squash
+            dx, dy = x - hand[0], hand[1] - y
             distance = math.hypot(dx, dy)
-            if not radius - 9 < distance <= radius:
+            if not radius - TRAIL_WIDTH < distance <= radius:
                 continue
             angle = math.degrees(math.atan2(dy, dx))
             for turned in (angle, angle + 360, angle - 360):
                 if low <= turned <= high:
                     share = abs(turned - start) / (high - low)
-                    if distance > radius - 9 * share:
-                        data[x, y] = TRAIL + (int(210 * share * (1 - (radius - distance) / 10)),)
+                    wide = TRAIL_WIDTH * share ** .7
+                    if distance > radius - wide:
+                        heat = share * (1 - (radius - distance) / wide)
+                        data[x, y] = next(color for least, color in TRAIL_COLORS if heat >= least)
     canvas.alpha_composite(layer)
 
 
@@ -274,9 +279,9 @@ def ring(turned):
     def draw_on(canvas, feet):
         layer = Image.new("RGBA", canvas.size)
         draw = ImageDraw.Draw(layer)
-        for i in range(5):
-            box = (feet[0] - 58 + i, feet[1] - 34 + i // 2, feet[0] + 58 - i, feet[1] - 4 - i // 2)
-            draw.arc(box, -turned, -turned + 200 - i * 25, fill=TRAIL + (200 - i * 36,))
+        for i in range(10):
+            box = (feet[0] - 62 + i, feet[1] - 36 + i // 2, feet[0] + 62 - i, feet[1] - 2 - i // 2)
+            draw.arc(box, -turned, -turned + 230 - i * 20, fill=TRAIL_COLORS[min(i // 2, 4)][1])
         canvas.alpha_composite(layer)
     return draw_on
 

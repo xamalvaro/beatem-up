@@ -499,6 +499,11 @@ func can_hit(target: Fighter) -> bool:
 	return target not in _hit_targets and not (_contact and move.hit.one_target)
 
 
+## A hit with Sparda's Sword stops everyone, not only him and the zombie.
+func stops_the_fight() -> bool:
+	return has_sparda and state == State.ATTACK and hitstop > 0 and SpardaMoves.uses_sword(move)
+
+
 func on_hit_landed(target: Fighter) -> void:
 	_hit_targets.append(target)
 	if not _contact:

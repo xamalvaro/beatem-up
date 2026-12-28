@@ -90,8 +90,12 @@ func _init() -> void:
 		_the_whip_brings_them_close(side)
 		_the_leash_throws_them_behind(side)
 		_the_scythe_reaches_behind(side)
+		_the_splitter_cuts_in_half(side)
+		_a_sword_hit_stops_everyone(side)
+		_sword_effects_come_and_go(side)
 	_sparda_costs_everything_he_carries()
 	_sparda_is_strong_but_heavy()
+	_sparda_hits_get_heavier()
 	_repeating_one_sparda_button_fails()
 	_the_axe_stays_with_him_when_knocked_out()
 	_axe_finishers_stay_clean_and_get_stale()
@@ -1561,6 +1565,61 @@ func _the_scythe_reaches_behind(side: int) -> void:
 	behind.health = 50
 	_play(arena, "5b 5*22 5b 5*40", side)
 	_check(behind.health < 50, "the second scythe swing hits behind him (side %d)" % side)
+
+
+## Every combo builds up: its last hit freezes the fight longest and shakes most.
+func _sparda_hits_get_heavier() -> void:
+	for combo: Array in [["sword_cut", "sword_rise", "sword_drop", "greatsword_slam"],
+			["scythe_hook", "scythe_back", "scythe_lift"], ["sword_cut", "whip_yank", "devils_leash"]]:
+		for i in range(1, combo.size()):
+			var before := HeroMoves.named(combo[i - 1]).hit
+			var after := HeroMoves.named(combo[i]).hit
+			_check(after.hitstop > before.hitstop and after.shake > before.shake, "%s feels heavier than %s" % [combo[i], combo[i - 1]])
+
+
+func _a_sword_hit_stops_everyone(side: int) -> void:
+	var arena := _sparda_arena(side, 26.0)
+	var far := arena.add_zombie(300.0 + 150.0 * side)
+	var moved := 0.0
+	var frozen := 0
+	_play(arena, "5a", side)
+	for i in 40:
+		var before := far.position.x
+		var was_frozen := arena.hero.stops_the_fight() and arena.hero.hitstop > 1
+		_play(arena, "5", side)
+		if was_frozen:
+			frozen += 1
+			moved += absf(far.position.x - before)
+	_check(frozen > 5 and moved == 0.0, "a sword hit stops zombies far away too (side %d), %d ticks, moved %.1f" % [side, frozen, moved])
+
+
+func _the_splitter_cuts_in_half(side: int) -> void:
+	var arena := _sparda_arena(side, 26.0, 60)
+	arena.zombies[0].fights_back = true
+	var cuts := [0]
+	arena.zombie_cut.connect(func(_at: Vector2) -> void: cuts[0] += 1)
+	_play(arena, "5a 5*20 5a 5*20 5a 5*50", side)
+	_check(cuts[0] == 1, "the splitter cuts a zombie it kills in half (side %d)" % side)
+
+
+func _sword_effects_come_and_go(side: int) -> void:
+	var arena := _sparda_arena(side, 26.0)
+	var effects := SpardaEffects.new(arena)
+	arena.add_child(effects)
+	var most := [0.0, 0.0, 0.0]
+	var watch := func() -> void:
+		effects.tick()
+		most[0] = maxf(most[0], effects.darkness)
+		most[1] = maxf(most[1], effects.closeness)
+		most[2] = maxf(most[2], effects.floor_shake)
+	for part in "5a 5*20 5a 5*18 6 6 2 2 3a".split(" "):
+		_play(arena, part, side)
+		watch.call()
+	for i in 200:
+		_play(arena, "5", side)
+		watch.call()
+	_check(most[0] == 1.0 and most[1] > 0.1 and most[2] > 0.0, "the slam darkens the street, moves closer and breaks the floor (side %d), got %s" % [side, most])
+	_check(effects.darkness == 0.0 and effects.closeness < 0.001 and effects.floor_shake == 0.0, "the screen goes back to normal after the slam (side %d)" % side)
 
 
 func _sparda_costs_everything_he_carries() -> void:
