@@ -39,6 +39,10 @@ var _sparda_effects: SpardaEffects
 var _struggle: StrugglePrompt
 var _parry_meter: ParryMeter
 var _gun_effects: GunEffects
+var _sword_scene: SwordSceneView
+var _broken_screen := BrokenScreen.new()
+## Which scene P shows next. For testing: one room in a hundred has the trader.
+var _next_trader := SwordScene.Kind.AMULET
 var _shake := 0.0
 var _ended_for := 0
 var _button_pressed := false
@@ -62,7 +66,8 @@ func _ready() -> void:
 	_bag.visible = false
 	add_child(_bag)
 	add_child(_restart)
-	_restart.restarted.connect(_start_run)
+	_restart.restarted.connect(_on_restart_asked)
+	add_child(_broken_screen)
 	_start_run()
 
 
@@ -77,6 +82,9 @@ func _input(event: InputEvent) -> void:
 
 func _physics_process(_delta: float) -> void:
 	_restart.visible = not _move_list.visible and not _bag.visible
+	if Input.is_action_just_pressed("test_trader"):
+		_visit_trader()
+		return
 	# The fight waits while the player reads.
 	if _move_list.visible:
 		_restart.wait_for_release()
@@ -86,11 +94,12 @@ func _physics_process(_delta: float) -> void:
 		_restart.wait_for_release()
 		_tick_bag()
 		return
-	if Input.is_action_just_pressed("open_bag") and _ended_for == 0:
+	var is_scene := run.visit != null and run.visit.scene != null
+	if Input.is_action_just_pressed("open_bag") and _ended_for == 0 and not is_scene:
 		_bag.open(run.arena.hero)
 		return
-	if Input.is_action_just_pressed("toggle_help") and _ended_for == 0:
-		_move_list.open()
+	if Input.is_action_just_pressed("toggle_help") and _ended_for == 0 and not is_scene:
+		_move_list.open(run.arena.hero.has_sparda)
 		return
 	_restart.tick(Input.is_action_pressed("restart"))
 	var frame := InputFrame.from_devices()
@@ -102,8 +111,11 @@ func _physics_process(_delta: float) -> void:
 	_finisher_effects.tick()
 	_sparda_effects.tick()
 	_shake = maxf(_shake, _sparda_effects.floor_shake)
+	_sword_scene.tick()
+	_broken_screen.tick()
+	_shake = maxf(_shake, _sword_scene.shake)
 	_backdrop.modulate = _sparda_effects.light()
-	_room_backdrop.modulate = _sparda_effects.light()
+	_room_backdrop.modulate = _sparda_effects.light() * _sword_scene.light
 	_struggle.tick()
 	_parry_meter.tick()
 	_gun_effects.tick()
@@ -126,11 +138,12 @@ func _physics_process(_delta: float) -> void:
 	_button_pressed = false
 
 
-## Zooms in on a heavy hit of the sword. The camera is held by its top left
+## Zooms in on a heavy hit of the sword, and on the scene it comes from. The camera is held by its top left
 ## corner, so it also moves to keep that spot where it is on the screen.
 func _move_closer() -> void:
-	var zoom := 1.0 + _sparda_effects.closeness
-	var spot := _sparda_effects.close_to + Vector2(-_camera.position.x, GROUND_Y)
+	var in_scene := _sword_scene.closeness > 0.0
+	var zoom := 1.0 + (_sword_scene.closeness if in_scene else _sparda_effects.closeness)
+	var spot := (_sword_scene.close_to() if in_scene else _sparda_effects.close_to) + Vector2(-_camera.position.x, GROUND_Y)
 	_camera.zoom = Vector2(zoom, zoom)
 	_camera.offset += spot * (1.0 - 1.0 / zoom)
 
@@ -179,6 +192,10 @@ func _start_run() -> void:
 	arena.add_child(_finisher_effects)
 	_sparda_effects = SpardaEffects.new(arena)
 	arena.add_child(_sparda_effects)
+	_sword_scene = SwordSceneView.new(run)
+	arena.add_child(_sword_scene)
+	_room_backdrop.material = _sword_scene.gray
+	_broken_screen.clear()
 	_sparks = HitSparks.new()
 	arena.add_child(_sparks)
 	_struggle = StrugglePrompt.new(arena.hero)
@@ -243,6 +260,8 @@ func _on_went_inside(visit: RoomVisit) -> void:
 	visit.searched.connect(func(piece: Room.Piece) -> void:
 		_room_prompt.tell(visit.room, piece)
 		_room_backdrop.queue_redraw())
+	_sword_scene.forget()
+	visit.scene_started.connect(_on_scene_started)
 	visit.ambushed.connect(func() -> void: _hud.show_banner("AMBUSH!", false))
 	_show_place()
 
@@ -284,6 +303,44 @@ func _on_chief_arrived(chief: Chief) -> void:
 func _on_hit_bounced_off(at: Vector2) -> void:
 	_sparks.burst(at, false)
 	_hud.show_bounced_off()
+
+
+func _on_restart_asked() -> void:
+	# He isn't really dead, so there is nothing to restart.
+	if run.visit and run.visit.scene and run.visit.scene.fakes_the_end():
+		return
+	_start_run()
+
+
+func _visit_trader() -> void:
+	_move_list.visible = false
+	_bag.visible = false
+	_start_run()
+	run.skip_to_trader(_next_trader)
+	_next_trader = SwordScene.Kind.DELIVERY if _next_trader == SwordScene.Kind.AMULET else SwordScene.Kind.AMULET
+
+
+func _on_scene_started(scene: SwordScene) -> void:
+	_sword_scene.play(scene)
+	scene.beat_started.connect(_on_scene_beat)
+
+
+## The delivery kills him, or so the screen says.
+func _on_scene_beat(beat: String) -> void:
+	match beat:
+		"lightning":
+			_hud.show_big("SPARDA'S SWORD")
+		"stab":
+			_hud.show_health(0)
+		"dead":
+			_on_ended(false)
+		"crack":
+			_broken_screen.crack()
+		"shatter":
+			_hud.hide_end()
+			_hud.show_health(run.arena.hero.health)
+			_hud.show_big("SPARDA'S SWORD")
+			_broken_screen.shatter()
 
 
 func _on_ended(won: bool) -> void:

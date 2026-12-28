@@ -20,6 +20,12 @@ func tick() -> void:
 
 
 func _draw() -> void:
+	if _hero.has_sparda:
+		var only := Rect2(0, 0, SLOT, SLOT)
+		draw_rect(only, BACK)
+		draw_rect(only, MenuScreen.GOLD, false, 1.0)
+		WeaponPictures.draw_sparda(self, only.get_center(), 0.3)
+		return
 	var carried := _hero.weapons()
 	if carried.is_empty():
 		return

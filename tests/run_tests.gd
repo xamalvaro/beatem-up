@@ -93,10 +93,15 @@ func _init() -> void:
 		_the_splitter_cuts_in_half(side)
 		_a_sword_hit_stops_everyone(side)
 		_sword_effects_come_and_go(side)
+		_the_sword_page_is_right(side)
 	_sparda_costs_everything_he_carries()
 	_sparda_is_strong_but_heavy()
 	_sparda_hits_get_heavier()
 	_dante_has_every_drawing()
+	_the_trader_is_rare()
+	_the_trade_gives_the_sword(SwordScene.Kind.AMULET)
+	_the_trade_gives_the_sword(SwordScene.Kind.DELIVERY)
+	_the_fake_end_is_not_the_end()
 	_repeating_one_sparda_button_fails()
 	_the_axe_stays_with_him_when_knocked_out()
 	_axe_finishers_stay_clean_and_get_stale()
@@ -1583,6 +1588,119 @@ func _the_scythe_reaches_behind(side: int) -> void:
 func _dante_has_every_drawing() -> void:
 	for sheet in HeroClothes.JACKET_WITH_STRAP:
 		_check(SpardaMoves.DANTE.has(sheet), "Dante has his own copy of %s" % sheet.resource_path)
+
+
+func _the_trader_is_rare() -> void:
+	var found := 0
+	var by_scene := [0, 0]
+	var rooms := 0
+	for luck in 3000:
+		var fate := RandomNumberGenerator.new()
+		fate.seed = hash([luck, "trader"])
+		for i in 12:
+			var room := Room.new()
+			room.has_ambush = true
+			room.roll_trader(fate)
+			rooms += 1
+			if room.has_trader:
+				found += 1
+				by_scene[room.trader_scene] += 1
+				_check(not room.has_ambush, "nobody ambushes the trader's room")
+	var share := 100.0 * found / rooms
+	_check(share > 0.8 and share < 1.2, "the trader is in one of a hundred rooms, got %.2f%%" % share)
+	_check(absf(by_scene[0] - by_scene[1]) < found * 0.2, "both scenes are equally likely, got %s" % [by_scene])
+
+
+func _the_trade_gives_the_sword(kind: SwordScene.Kind) -> void:
+	var run := StreetRun.new(3)
+	var hero := run.arena.hero
+	run.skip_to_trader(kind)
+	hero.stowed.append(CarriedWeapon.of_gun(Gun.handgun()))
+	hero.bandages = 2
+	hero.health = 30
+	run.rooms[1].bring_trader(kind)
+	var room := run.visit.room
+	_walk_to(run, room.left + SwordScene.HERO_AT + 8.0)
+	_check(run.visit.can_trade(), "he can trade when he stands at the trader")
+	run.step(InputFrame.create(Vector2i.ZERO, ["pickup"]))
+	var visit := run.visit
+	_check(visit.scene != null and visit.scene.kind == kind, "E starts the scene")
+	var scene := visit.scene
+	var seen: Array[String] = []
+	scene.beat_started.connect(func(beat: String) -> void: seen.append(beat))
+	var had_sword_at := ""
+	var ticks := 0
+	# Pressing everything must change nothing.
+	while visit.scene and ticks < 2000:
+		run.step(InputFrame.create(Vector2i(-1, -1), ["attack_a", "attack_b", "jump", "pickup"]))
+		ticks += 1
+		if had_sword_at == "" and hero.has_sparda:
+			had_sword_at = scene.beat
+	_check(seen == SwordScene.BEATS[kind].map(func(one: Array) -> String: return one[0]), "every beat plays in order, got %s" % [seen])
+	_check(absi(ticks - SwordScene.length_of(kind)) <= 1, "nothing makes the scene longer or shorter, it took %d" % ticks)
+	_check(had_sword_at == SwordScene.GETS_SWORD[kind], "he gets the sword at %s" % had_sword_at)
+	_check(hero.has_sparda and hero.weapons().is_empty() and hero.armor.is_empty(), "the slice costs his weapons and his armor")
+	_check(hero.health == Hero.MAX_HEALTH and hero.bandages == 2, "Dante is healed and keeps his bandages")
+	_check(run.state == StreetRun.State.INSIDE and run.visit != null, "he is still in the room")
+	run.step(InputFrame.new())
+	_check(hero.is_at_rest(), "he can move again")
+	_check(not run.visit.can_trade() and not run.visit.trader_is_here(), "the trader is gone")
+	_check(room.has_unpaid_demon == (kind == SwordScene.Kind.DELIVERY), "only the delivery leaves a demon with a bill")
+	_walk_to(run, room.left + Room.EXIT)
+	for i in StreetRun.DOOR_TICKS + 1:
+		run.step(InputFrame.create(Vector2i.UP))
+	_check(run.state == StreetRun.State.WALKING, "he can leave after the scene")
+	run._go_inside(run.rooms[1])
+	_check(not run.visit.trader_is_here(), "with the sword there is no second trader")
+	run.arena.free()
+
+
+## The delivery shows the end screen, but it isn't the end.
+func _the_fake_end_is_not_the_end() -> void:
+	var street: Node2D = load("res://scenes/street.tscn").instantiate()
+	street._ready()
+	street._next_trader = SwordScene.Kind.DELIVERY
+	street._visit_trader()
+	var run: StreetRun = street.run
+	var hero := run.arena.hero
+	_check(not street._move_list.visible and run.visit != null, "P goes straight to the trader")
+	hero.position.x = run.visit.room.left + SwordScene.HERO_AT
+	run.step(InputFrame.create(Vector2i.ZERO, ["pickup"]))
+	var scene := run.visit.scene
+	while not scene.fakes_the_end():
+		street._physics_process(0.0)
+	_check(street._hud._title.text == "KNOCKED OUT" and street._hud._health.size.x == 0.0, "the real end screen comes up")
+	street._on_restart_asked()
+	for i in 80:
+		street._button_pressed = true
+		street._physics_process(0.0)
+	_check(street.run == run and scene.fakes_the_end(), "no button starts a new run during the fake end")
+	while run.visit.scene:
+		street._physics_process(0.0)
+	_check(street._hud._title.text == "" and not street._hud._dim.visible and street._hud._health.size.x > 0.0, "the end screen is gone and his health is back")
+	_check(run.state == StreetRun.State.INSIDE and street._ended_for == 0, "the run goes on")
+	street._bag.open(hero)
+	_check(street._bag._places().size() == 3, "the bag has the sword and his supplies, and no pockets for weapons")
+	street._bag.visible = false
+	street._move_list.open(true)
+	_check(street._move_list.page == MoveListScreen.SPARDA_PAGE, "the move list opens on the sword's page")
+	street._visit_trader()
+	_check(run != street.run and street.run.visit.room.trader_scene == SwordScene.Kind.AMULET, "P again brings the other scene")
+	_check(not street.run.arena.hero.has_sparda, "a new run starts without the sword")
+	street._move_list.open(false)
+	_check(street._move_list.page == 0, "without the sword its page is hidden")
+	street.free()
+
+
+func _the_sword_page_is_right(side: int) -> void:
+	for entry in MoveList.SPARDA_COMBOS:
+		var buttons: Array = entry.keys.filter(func(key: String) -> bool: return key != ">")
+		var presses := buttons.map(func(key: String) -> String: return "5a" if key == "S" else "5b")
+		_play(_sparda_arena(side, 26.0), " 5*20 ".join(presses) + " 5*40", side)
+		_check(_started == entry.moves, "the sword page's %s works (side %d), got %s" % [entry.title, side, _started])
+	for entry in MoveList.SPARDA_FINISHERS:
+		_play(_sparda_arena(side, 26.0), "5a 5*20 5a 5*18 %s 5*40" % _script_for(entry.keys), side)
+		_check(_started[-1] == entry.moves[0], "the sword page's %s works (side %d), got %s" % [entry.title, side, _started])
 
 
 ## Every combo builds up: its last hit freezes the fight longest and shakes most.

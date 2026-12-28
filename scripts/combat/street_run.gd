@@ -70,6 +70,10 @@ func _init(luck_seed := 0) -> void:
 	luck.seed = luck_seed
 	for block in BLOCKS:
 		rooms.append_array(Room.pick_three(luck, block))
+	var fate := RandomNumberGenerator.new()
+	fate.seed = hash([luck_seed, "trader"])
+	for room in rooms:
+		room.roll_trader(fate)
 	for block in range(1, BLOCKS):
 		for center in WAVE_CENTERS:
 			var number := waves.size() + 1
@@ -196,6 +200,14 @@ func view_left() -> float:
 		return _locked_center - VIEW / 2.0
 	var hero := arena.hero
 	return clampf(hero.position.x + hero.facing * 20.0 - VIEW / 2.0, 0.0, LENGTH - VIEW)
+
+
+## Goes straight to the pizza trader, with something to trade.
+func skip_to_trader(scene: SwordScene.Kind) -> void:
+	rooms[0].bring_trader(scene)
+	arena.hero.has_axe = true
+	arena.hero.wear(Hero.JACKET)
+	_go_inside(rooms[0])
 
 
 ## Goes straight to the last fight.

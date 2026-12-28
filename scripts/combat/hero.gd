@@ -2,7 +2,7 @@ class_name Hero
 extends Fighter
 ## The player's firefighter. Feed it one InputFrame per tick.
 
-enum State { FREE, PRE_JUMP, AIR, ATTACK, LAND, DOWN, STUCK, HURT, GRABBED, KNOCKED_OUT, PARRY, PARRIED, AIM, SWAP, BANDAGE, SPECIAL_KILL }
+enum State { FREE, PRE_JUMP, AIR, ATTACK, LAND, DOWN, STUCK, HURT, GRABBED, KNOCKED_OUT, PARRY, PARRIED, AIM, SWAP, BANDAGE, SPECIAL_KILL, SCENE }
 
 const WALK_SPEED := 1.75
 const JUMP_SPEED := -5.2
@@ -289,7 +289,7 @@ func tick(frame: InputFrame) -> void:
 
 
 func can_be_attacked() -> bool:
-	return safe_ticks == 0 and state not in [State.HURT, State.GRABBED, State.KNOCKED_OUT, State.PARRIED, State.SPECIAL_KILL]
+	return safe_ticks == 0 and state not in [State.HURT, State.GRABBED, State.KNOCKED_OUT, State.PARRIED, State.SPECIAL_KILL, State.SCENE]
 
 
 ## Helpless for a while, which draws the zombies in.
@@ -425,6 +425,25 @@ func _start_special_kill() -> void:
 	special_kill_started.emit(prey)
 
 
+## While a scene plays he only does what the scene shows.
+func start_scene() -> void:
+	velocity = Vector2.ZERO
+	safe_ticks = 0
+	_enter(State.SCENE)
+
+
+func show_scene(cel: Cel) -> void:
+	modulate.a = 1.0
+	_show_holding(cel)
+
+
+func end_scene() -> void:
+	# The presses made during the scene are gone.
+	history.forget_presses()
+	history.forget_button("pickup")
+	_enter(State.FREE)
+
+
 func show_special_kill(cel: Cel) -> void:
 	modulate.a = 1.0
 	_show_body(cel)
@@ -558,12 +577,16 @@ func small_room() -> int:
 	return SMALL_ROOM + (PANTS_ROOM if PANTS in armor else 0)
 
 
-## Trades everything he carries and wears for the sword.
-func take_sparda() -> void:
+func give_everything_away() -> void:
 	stowed.clear()
 	armor.clear()
 	_wish_ticks = 0
 	_let_go()
+
+
+## Costs everything he carries and wears.
+func take_sparda() -> void:
+	give_everything_away()
 	has_sparda = true
 	sparda_taken.emit()
 

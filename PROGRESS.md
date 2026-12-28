@@ -9,8 +9,15 @@
 - Scope: https://claude.ai/artifact/Q39274NZE4pncKSpULsE9Y
 
 ## Log (newest first)
+### 2026-12-28: The pizza trader and both sword scenes
+- Done: one room in a hundred has the trader. E trades every weapon and all armor for a slice, and one of two scenes gives him Sparda's Sword: the slice as the amulet, or the delivery with a false end screen that breaks. The sword is in the move list (only while he has it), the bag and the weapon bar.
+- Decided by Alvaro: the trade, the 1% chance, both scenes at 50/50, and the false end screen. Claude's choices, easy to change: the scene heals him fully, he can trade with empty hands, and the trader never comes with an ambush.
+- For testing: P starts a new run at the trader, and pressing it again brings the other scene. Take `test_trader` out before a release.
+- Evidence: tests play both scenes while mashing every button, and check the false end can't restart the run.
+- Merge danger: two-way door, only the game.
+
 ### 2026-12-28: Sparda's Sword (fighting part)
-- Done: Dante's look, the sword on his back, and combos that change its form: S S S sword, D D D scythe, S D S whip, with three finishers (Greatsword slam, Spinning scythe, Devil's leash). `tools/draw_dante.py` and `tools/draw_sparda.py` draw it all. Nothing in the game hands out the sword yet: the pizza trader comes next.
+- Done: Dante's look, the sword on his back, and combos that change its form: S S S sword, D D D scythe, S D S whip, with three finishers (Greatsword slam, Spinning scythe, Devil's leash). `tools/draw_dante.py` and `tools/draw_sparda.py` draw it all.
 - Decided by Alvaro: the whip as third form, strong but heavy, one combo per form, and that it may be a bit too strong because it is rare.
 - Evidence: tests for each combo, finisher and rule, both ways. Each hit of a combo freezes longer and shakes more than the one before, and a sword hit stops everyone for that moment. In 12 simulated runs up to the end of the Chief, with the sword from the start, random pressing and S S S won none, mixed combos won 10 to 12, and S S D without the sword won 6.
 - Merge danger: two-way door, only the game.

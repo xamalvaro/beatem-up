@@ -59,3 +59,5 @@
 - **Stunned Chief**: what a parry does to him, longest for the charge. Only then does a one-hit kill hurt him, for an eighth of his health. Otherwise it bounces off.
 - **On fire**: the Chief from half health on. He is faster, and his chop and charge leave flames on the ground for about three seconds.
 - **Kneel**: the beaten Chief waits on one knee, glowing, until the hero ends it with E. That special kill is his alone and earns no bandage.
+- **Pizza trader**: the man with the shopping cart in one of a hundred rooms. He gives a slice of pizza for everything the hero carries and wears.
+- **Sword scene**: what happens after the trade, in named beats. The amulet and the delivery are the two kinds.

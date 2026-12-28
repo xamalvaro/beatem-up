@@ -93,6 +93,12 @@ func show_end(title: String, stats: String, prompt: String) -> void:
 	_prompt.text = prompt
 
 
+func hide_end() -> void:
+	_dim.visible = false
+	for label: Label in [_title, _stats, _prompt]:
+		label.text = ""
+
+
 func show_move(move: Move) -> void:
 	if move.finishes != "":
 		show_big(move.title.to_upper() + "!")

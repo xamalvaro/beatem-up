@@ -15,6 +15,7 @@ const NEWS: Dictionary = {
 	Room.Loot.AXE: "AN AXE!",
 	Room.Loot.HANDGUN: "A HANDGUN!",
 }
+const OFFER: Array[String] = ["ALL YOUR WEAPONS AND ARMOR", "FOR A SLICE OF PIZZA"]
 const GOLD := Color(1.0, 0.84, 0.35)
 const GRAY := Color(0.72, 0.74, 0.84)
 const EDGE := Color(0.05, 0.03, 0.1)
@@ -51,6 +52,8 @@ func _draw() -> void:
 	if _run.door_in_reach():
 		_draw_key(KeyIcons.arrow_for(Vector2i.UP), Vector2(_run.arena.hero.position.x, DOOR_KEY_Y - bob))
 	var visit := _run.visit
+	if visit and visit.can_trade():
+		_draw_offer(visit.room.left + SwordScene.TRADER_AT - 14.0, bob)
 	if visit and visit.piece:
 		var at := Vector2(visit.room.left + visit.piece.center(), visit.piece.place.position.y - _ground + PIECE_KEY_Y)
 		_draw_key("E", at if visit.progress > 0 else at - Vector2(0, bob))
@@ -64,6 +67,14 @@ func _draw() -> void:
 		color.a = minf(_news_left / 20.0, 1.0)
 		draw_string_outline(ThemeDB.fallback_font, _news_at + rise, _news, HORIZONTAL_ALIGNMENT_CENTER, 80, 8, 3, Color(EDGE, color.a))
 		draw_string(ThemeDB.fallback_font, _news_at + rise, _news, HORIZONTAL_ALIGNMENT_CENTER, 80, 8, color)
+
+
+func _draw_offer(x: float, bob: float) -> void:
+	_draw_key("E", Vector2(x, -58.0 - bob))
+	for i in OFFER.size():
+		var at := Vector2(x - 80, -84.0 + i * 10)
+		draw_string_outline(ThemeDB.fallback_font, at, OFFER[i], HORIZONTAL_ALIGNMENT_CENTER, 160, 8, 3, EDGE)
+		draw_string(ThemeDB.fallback_font, at, OFFER[i], HORIZONTAL_ALIGNMENT_CENTER, 160, 8, GOLD)
 
 
 func _draw_key(key: String, at: Vector2) -> void:

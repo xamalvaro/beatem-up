@@ -26,6 +26,8 @@ const EXIT := 24.0
 ## How many of a hundred pieces hold something, and how many rooms are a trap.
 const LOOT_CHANCE := 25
 const AMBUSH_CHANCE := 33
+## The pizza trader is in one of a hundred rooms.
+const TRADER_CHANCE := 1
 const BULLETS_SHARE := 60
 const AXE_SHARE := 20
 ## For each room: its door on the street, the top of its open sign, and the
@@ -52,6 +54,11 @@ var sign_top := 0.0
 var left := 0.0
 var pieces: Array[Piece] = []
 var has_ambush := false
+var has_trader := false
+## Which of the two scenes his pizza starts.
+var trader_scene := SwordScene.Kind.AMULET
+## The delivery demon stays, still holding out the bill.
+var has_unpaid_demon := false
 
 
 static func pick_three(luck: RandomNumberGenerator, block: int) -> Array[Room]:
@@ -71,6 +78,21 @@ static func pick_three(luck: RandomNumberGenerator, block: int) -> Array[Room]:
 		room.has_ambush = luck.randi_range(1, 100) <= AMBUSH_CHANCE
 		rooms.append(room)
 	return rooms
+
+
+## Rolled apart from the rest, so the same seed still fills the rooms the same way.
+func roll_trader(luck: RandomNumberGenerator) -> void:
+	var is_here := luck.randi_range(1, 100) <= TRADER_CHANCE
+	var scene := luck.randi_range(0, 1) as SwordScene.Kind
+	if is_here:
+		bring_trader(scene)
+
+
+## Nobody ambushes a room with the trader in it.
+func bring_trader(scene: SwordScene.Kind) -> void:
+	has_trader = true
+	trader_scene = scene
+	has_ambush = false
 
 
 static func _roll_loot(luck: RandomNumberGenerator) -> Loot:
