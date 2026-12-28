@@ -7,11 +7,14 @@ const SHAKE_FADE := 0.82
 const HURT_SHAKE := 3.0
 ## Mashing at the end of a fight must not skip the end screen.
 const RESTART_DELAY := 70
+## The same as the dead zone of the actions.
+const STICK_MOVED := 0.4
 
 var run: StreetRun
 var _camera := Camera2D.new()
 var _backdrop := StreetBackdrop.new()
 var _hud: CombatHud
+var _move_list := MoveListScreen.new()
 var _sparks: HitSparks
 var _blood: Blood
 var _finisher_effects: FinisherEffects
@@ -27,16 +30,30 @@ func _ready() -> void:
 	add_child(_backdrop)
 	_camera.anchor_mode = Camera2D.ANCHOR_MODE_FIXED_TOP_LEFT
 	add_child(_camera)
-	_start_run(true)
+	add_child(_move_list)
+	_start_run()
 
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventKey:
+		KeyIcons.for_gamepad = false
+	elif event is InputEventJoypadButton or event is InputEventJoypadMotion and absf(event.axis_value) > STICK_MOVED:
+		KeyIcons.for_gamepad = true
 	if (event is InputEventKey or event is InputEventJoypadButton) and event.is_pressed() and not event.is_echo():
 		_button_pressed = true
 
 
 func _physics_process(_delta: float) -> void:
-	run.step(InputFrame.from_devices())
+	# The fight waits while the player reads.
+	if _move_list.visible:
+		_tick_move_list()
+		return
+	if Input.is_action_just_pressed("toggle_help") and _ended_for == 0:
+		_move_list.open()
+		return
+	var frame := InputFrame.from_devices()
+	run.step(frame)
+	_hud.show_input(frame)
 	_sparks.tick()
 	_drip_blood()
 	_blood.tick()
@@ -47,22 +64,28 @@ func _physics_process(_delta: float) -> void:
 	_backdrop.tick(_camera.position.x)
 	_shake *= SHAKE_FADE
 	_camera.offset = Vector2(randf_range(-_shake, _shake), randf_range(-_shake, _shake))
-	if Input.is_action_just_pressed("toggle_help"):
-		_hud.toggle_help()
 	if run.state in [StreetRun.State.WON, StreetRun.State.LOST]:
 		_ended_for += 1
 		if _ended_for > RESTART_DELAY and _button_pressed:
-			_start_run(false)
+			_start_run()
 	_button_pressed = false
 
 
-func _start_run(show_help: bool) -> void:
+func _tick_move_list() -> void:
+	_button_pressed = false
+	_move_list.turn_page(int(Input.is_action_just_pressed("move_right")) - int(Input.is_action_just_pressed("move_left")))
+	_move_list.tick()
+	if Input.is_action_just_pressed("toggle_help") or Input.is_action_just_pressed("jump"):
+		_move_list.visible = false
+
+
+func _start_run() -> void:
 	if run:
 		run.arena.queue_free()
 		_hud.queue_free()
 	_ended_for = 0
 	run = StreetRun.new()
-	_hud = CombatHud.new(show_help)
+	_hud = CombatHud.new()
 	add_child(_hud)
 	var arena := run.arena
 	arena.position.y = GROUND_Y
@@ -110,7 +133,6 @@ func _drip_blood() -> void:
 
 
 func _on_wave_started(number: int) -> void:
-	_hud.hide_help()
 	_hud.show_banner("WAVE %d OF %d" % [number, run.waves.size()], false)
 
 

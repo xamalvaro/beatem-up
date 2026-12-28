@@ -31,3 +31,5 @@
 - **Slam**: the heavy axe attack from pressing both attack buttons together.
 - **Strap**: the belt across his chest while he has the axe. It holds the axe on his back.
 - **Draw / put away**: taking the axe off his back during the startup of a swing, and hanging it back up afterward.
+- **Move list**: the three screens that show each move with its keys. The fight waits while it is open.
+- **Input display**: the row at the top of the screen with the player's last inputs and how many ticks each was held.

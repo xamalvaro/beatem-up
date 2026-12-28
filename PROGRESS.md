@@ -9,6 +9,11 @@
 - Scope: https://claude.ai/artifact/Q39274NZE4pncKSpULsE9Y
 
 ## Log (newest first)
+### 2026-12-27: Move list screens and input display
+- Done: the text move list is now three screens with key icons and the hero playing each move. Tab opens them, and the fight waits meanwhile. The player's own inputs run along the top of the screen, like Street Fighter's training mode. Icons change to gamepad buttons when a gamepad is used.
+- Decided by Alvaro: pictures instead of text, after seeing them, and the input display.
+- Evidence: `tools/test.sh` plays every entry of the move list exactly as shown, both ways. A fresh review found 7 problems, all fixed.
+- Merge danger: two-way door, screens only.
 ### 2026-12-27: Axe finishers and the axe on his back
 - Done: Rising axe, Axe whirlwind (he lets go of the axe at the end) and Falling chop (cuts a zombie in half). The axe has a black outline, hangs from a strap on his back, and is drawn and put away with animations. Both whirlwinds now hit behind him only once he has turned around. `tools/draw_axe_art.py` draws the axe sheets.
 - Decided by Alvaro: all of it, after three videos and two rounds of corrections.

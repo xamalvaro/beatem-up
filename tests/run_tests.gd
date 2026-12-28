@@ -49,6 +49,7 @@ func _init() -> void:
 	for side: int in [1, -1]:
 		_repeats_are_shrugged_off(side)
 		_every_chain_has_four_endings(side)
+		_the_move_list_is_right(side)
 		_the_rising_axe_keeps_the_combo_going(side)
 		_the_falling_chop_cuts_one_zombie(side)
 		_whirlwinds_reach_behind_later(side)
@@ -58,6 +59,8 @@ func _init() -> void:
 	_the_axe_stays_with_him_when_knocked_out()
 	_axe_finishers_stay_clean_and_get_stale()
 	_falling_chop_edge_cases()
+	_inputs_are_shown_as_pressed()
+	_the_fight_waits_for_the_move_list()
 	_drawing_the_axe_costs_no_time()
 	_the_axe_goes_back_on_his_back()
 	_finishers_need_a_landed_chain()
@@ -624,6 +627,97 @@ func _every_chain_has_four_endings(side: int) -> void:
 				_play(arena, "%s %s 5*40" % [opener, ending], side)
 				var last: String = with_axe.get(endings[ending], endings[ending]) if axe else endings[ending]
 				_check(_started[-1] == last and best[0] == 3, "%s then %s (side %d, axe %s) ends in %s, got %s with %d hits" % [opener, ending, side, axe, last, _started, best[0]])
+
+
+## Plays the keys exactly as the move list shows them.
+func _the_move_list_is_right(side: int) -> void:
+	for axe: bool in [false, true]:
+		var entries: Array[Dictionary] = MoveList.AXE_MOVES + MoveList.AXE_FINISHERS if axe \
+				else MoveList.MOVES + MoveList.FINISHERS + MoveList.QUICK_ENDINGS
+		for entry in entries:
+			var keys: Array = entry.keys
+			if entry.get("chain", false):
+				keys = MoveList.TWO_HITS + [">"] + keys
+			var either := keys.find("/")
+			var ways: Array[Array] = [keys]
+			if either >= 0:
+				ways = [keys.slice(0, either), keys.slice(0, either - 1) + keys.slice(either + 1)]
+			for way in ways:
+				var arena := _arena(side, 18.0, true)
+				arena.zombies[0].attack_delay = 9999
+				arena.hero.has_axe = axe
+				_play(arena, _script_for(way) + " 5*24", side)
+				_check(_started.size() > 0 and _started[-1] == entry.move, "the move list's %s works (side %d), %s gave %s" % [entry.move, side, way, _started])
+
+
+## Turns keys from the move list into the notation of _play.
+func _script_for(keys: Array) -> String:
+	var digits: Dictionary[String, String] = {"r": "6", "dr": "3", "d": "2", "dl": "1", "l": "4"}
+	var buttons: Dictionary[String, String] = {"S": "a", "D": "b", "J": "j", "E": "e", "T": "t"}
+	var script := ""
+	var token := ""
+	for key: String in keys:
+		if key == ">":
+			script += "%s 5*%d " % [token, 12 if token.ends_with("j") else 7]
+			token = ""
+		elif digits.has(key):
+			script += (token + "*2 ") if token else ""
+			token = digits[key]
+		elif buttons.has(key):
+			token = (token if token else "5") + buttons[key]
+	return script + token
+
+
+## Each input is a direction, how many ticks it lasts, and a button held all along.
+func _show_inputs(display: InputDisplay, inputs: Array[Array]) -> Array:
+	for input in inputs:
+		var buttons: Array[String] = []
+		buttons.assign(input.slice(2))
+		display.record(InputFrame.create(input[0], buttons))
+		for i: int in input[1] - 1:
+			display.record(InputFrame.create(input[0], [], buttons))
+	return display.entries.map(func(entry: InputDisplay.Entry) -> Array: return entry.keys() + [entry.ticks])
+
+
+func _inputs_are_shown_as_pressed() -> void:
+	var display := InputDisplay.new()
+	var none := Vector2i.ZERO
+	var right := Vector2i(1, 0)
+	var shown := _show_inputs(display, [[Vector2i(0, 1), 3], [Vector2i(1, 1), 4], [right, 3], [right, 2, "attack_a"], [none, 5]])
+	_check(shown == [["d", 3], ["dr", 4], ["r", "S", 5]], "a quarter circle ends with arrow and button together, got %s" % [shown])
+	shown = _show_inputs(display, [[none, InputDisplay.LINGER + 1]])
+	_check(shown.is_empty(), "old inputs disappear, got %s" % [shown])
+	shown = _show_inputs(display, [[none, 2, "attack_a"], [none, 10, "attack_b"], [none, 9], [none, 1, "attack_a"], [none, 1], [none, 1, "attack_a"], [none, 20]])
+	_check(shown == [["S", "D", 12], ["S", 1], ["S", 1]], "a slam is one input and two quick jabs are two, got %s" % [shown])
+	_show_inputs(display, [[none, InputDisplay.LINGER + 1]])
+	shown = _show_inputs(display, [[right, 200], [right, 5, "attack_a"], [none, 1]])
+	_check(shown == [["r", InputDisplay.MOST_TICKS], ["r", "S", 5]], "a press after a long walk gets its own place, got %s" % [shown])
+	for i in 40:
+		_show_inputs(display, [[Vector2i(-1, 0), 2], [none, 2, "jump"]])
+	var drawn := 0.0
+	for entry in display.entries:
+		drawn += InputDisplay.GAP
+		for key in entry.keys():
+			drawn += InputDisplay.KEY_HEIGHT * (2.03 if key == "J" else 1.13)
+	_check(drawn <= InputDisplay.WIDTH + InputDisplay.GAP + 0.1 and display.entries.size() > 4, "the row never gets too wide, got %f" % drawn)
+	display.free()
+
+
+func _the_fight_waits_for_the_move_list() -> void:
+	var street: Node2D = load("res://scenes/street.tscn").instantiate()
+	street._ready()
+	_check(street._move_list.visible, "the game starts with the move list")
+	for i in 30:
+		street._physics_process(0.0)
+	_check(street.run.ticks == 0, "the fight waits while the move list is open")
+	street._move_list.turn_page(5)
+	_check(street._move_list.page == MoveListScreen.LAST_PAGE, "turning stops at the last page")
+	street._move_list.visible = false
+	for i in 30:
+		street._physics_process(0.0)
+	_check(street.run.ticks == 30, "the fight goes on after it closes")
+	street.run.arena.free()
+	street.free()
 
 
 func _the_rising_axe_keeps_the_combo_going(side: int) -> void:
