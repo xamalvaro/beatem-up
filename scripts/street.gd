@@ -142,13 +142,13 @@ func _tick_bag() -> void:
 		_bag.visible = false
 
 
-## After losing to the Chief he faces him again. Holding restart always goes
-## back to the start of the street.
+## After losing to the Chief he goes on from a later wave. Holding restart
+## always goes back to the start of the street.
 func _try_again() -> void:
-	var gear := run.gear_at_chief if run.state == StreetRun.State.LOST else null
+	var lost := run if run.can_retry() else null
 	_start_run()
-	if gear:
-		run.start_at_chief(gear)
+	if lost:
+		run.retry(lost)
 		_show_place()
 
 
@@ -281,10 +281,15 @@ func _on_hit_bounced_off(at: Vector2) -> void:
 
 func _on_ended(won: bool) -> void:
 	var seconds := run.ticks / 60
+	var next := "Press any button to try again"
+	if won:
+		next = "Press any button to play again"
+	elif run.can_retry():
+		next = "Press any button to try again from wave %d" % StreetRun.RETRY_WAVE
 	_hud.show_end(
 		"STREET CLEAR" if won else "KNOCKED OUT",
 		"Time %d:%02d     Best combo %d" % [seconds / 60, seconds % 60, run.best_combo],
-		"Press any button to play again" if won else ("Press any button to face him again" if run.chief else "Press any button to try again"))
+		next)
 
 
 func _on_hit_landed(at: Vector2, hit: Hit) -> void:

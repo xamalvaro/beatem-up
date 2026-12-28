@@ -9,10 +9,10 @@
 - Scope: https://claude.ai/artifact/Q39274NZE4pncKSpULsE9Y
 
 ## Log (newest first)
-### 2026-12-28: Another try starts at the Chief
-- Done: after losing to the Chief, any button brings the hero straight back to him with full health and the gear he arrived with. Holding restart still goes back to the start of the street.
-- Decided by: Claude's recommendation. Alvaro has three options for this and hasn't picked yet.
-- Evidence: tests for weapons, bullets, armor and supplies over two tries, and a run on the real screen.
+### 2026-12-28: Another try starts at wave 10
+- Done: after losing to the Chief, any button brings the hero back to wave 10 with full health and the gear he had there. Losing on the way back to the Chief starts at wave 10 too. Holding restart still goes back to the start of the street.
+- Decided by Alvaro: wave 10, instead of right at the Chief or the start of the street.
+- Evidence: tests for weapons, bullets, armor, supplies and the closed street over two tries, and a run on the real screen.
 - Merge danger: two-way door, only the game.
 
 ### 2026-12-28: The Chief, a boss after wave 12
