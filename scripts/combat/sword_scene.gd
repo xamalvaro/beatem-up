@@ -14,6 +14,7 @@ const FLOOR := 20
 ## Where everyone stands, from the left of the room.
 const HERO_AT := 172.0
 const TRADER_AT := 200.0
+## How far before his own place and past the trader he can still trade.
 const REACH := 20.0
 const WALK_TICKS := 14
 ## Each beat is: its name, its ticks, and the hero's drawings as column and

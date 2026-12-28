@@ -65,8 +65,9 @@ func trader_is_here() -> bool:
 
 func can_trade() -> bool:
 	var hero := _arena.hero
+	var x := hero.position.x - room.left
 	return trader_is_here() and hero.is_at_rest() and is_calm() \
-			and absf(hero.position.x - room.left - SwordScene.HERO_AT) <= SwordScene.REACH
+			and x >= SwordScene.HERO_AT - SwordScene.REACH and x <= SwordScene.TRADER_AT + SwordScene.REACH
 
 
 func _start_trade() -> void:

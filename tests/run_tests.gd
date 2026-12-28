@@ -101,6 +101,7 @@ func _init() -> void:
 	_sparda_hits_get_heavier()
 	_dante_has_every_drawing()
 	_the_trader_is_rare()
+	_he_can_trade_all_around_the_trader()
 	_the_trade_gives_the_sword(SwordScene.Kind.AMULET)
 	_the_trade_gives_the_sword(SwordScene.Kind.DELIVERY)
 	_the_fake_end_is_not_the_end()
@@ -1616,6 +1617,24 @@ func _the_trader_is_rare() -> void:
 	var share := 100.0 * found / rooms
 	_check(share > 0.8 and share < 1.2, "the trader is in one of a hundred rooms, got %.2f%%" % share)
 	_check(absf(by_scene[0] - by_scene[1]) < found * 0.2, "both scenes are equally likely, got %s" % [by_scene])
+
+
+func _he_can_trade_all_around_the_trader() -> void:
+	for spot: Array in [[140.0, false], [155.0, true], [172.0, true], [200.0, true], [217.0, true], [240.0, false]]:
+		var run := StreetRun.new(3)
+		run.skip_to_trader(SwordScene.Kind.AMULET)
+		var hero := run.arena.hero
+		var left := run.visit.room.left
+		hero.position.x = left + spot[0]
+		run.step(InputFrame.new())
+		_check(run.visit.can_trade() == spot[1], "at %.0f he %s trade" % [spot[0], "can" if spot[1] else "can't"])
+		if spot[1]:
+			run.step(InputFrame.create(Vector2i.ZERO, ["pickup"]))
+			_check(run.visit.scene != null, "E starts the scene at %.0f" % spot[0])
+			for i in SwordScene.WALK_TICKS + 1:
+				run.step(InputFrame.new())
+			_check(is_equal_approx(hero.position.x, left + SwordScene.HERO_AT), "he steps to his place from %.0f" % spot[0])
+		run.arena.free()
 
 
 func _the_trade_gives_the_sword(kind: SwordScene.Kind) -> void:
