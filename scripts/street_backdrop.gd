@@ -1,0 +1,74 @@
+class_name StreetBackdrop
+extends Node2D
+## The night street behind the fight. tools/draw_street.py paints the pictures;
+## this scrolls them and moves the fire, smoke, steam and signs.
+
+const STREET: Texture2D = preload("res://assets/street/street.png")
+const SKYLINE: Texture2D = preload("res://assets/street/skyline.png")
+const FLAMES: Texture2D = preload("res://assets/street/flames.png")
+## The pictures start this far outside the street, to cover screen shake.
+const MARGIN := 16
+## The far city moves this much of the camera's distance, so it looks far away.
+const SKYLINE_FOLLOW := 0.75
+const SKYLINE_WIDTH := 640
+
+const FLAME_SIZE := Vector2(16, 24)
+const FLAME_FRAMES := 8
+const FLAME_TICKS := 5
+const FIRES: Array[Rect2] = [
+	Rect2(943, -6, 14, 17), Rect2(1015, -6, 14, 17), Rect2(1051, -6, 14, 17),
+	Rect2(979, 28, 14, 17), Rect2(1051, 28, 14, 17), Rect2(1036, 72, 11, 24), Rect2(1047, 72, 11, 24),
+	Rect2(992, 84, 11, 32), Rect2(1003, 84, 11, 32), Rect2(895, 90, 11, 15)]
+const VENTS: Array[int] = [260, 620, 910]
+## Signs with a loose wire. They go dark for a moment now and then.
+const FAULTY_SIGNS: Array[Rect2] = [Rect2(155, 41, 44, 16), Rect2(819, 31, 41, 21)]
+const BEACON := Rect2(76, 52, 6, 4)
+
+var _tick := 0
+
+
+func _process(_delta: float) -> void:
+	queue_redraw()
+
+
+func _physics_process(_delta: float) -> void:
+	_tick += 1
+
+
+func _draw() -> void:
+	var camera := get_viewport().get_camera_2d()
+	var left := camera.position.x if camera else 0.0
+	var skyline_x := left * SKYLINE_FOLLOW - MARGIN
+	for i in 2:
+		draw_texture(SKYLINE, Vector2(skyline_x + i * SKYLINE_WIDTH, -MARGIN))
+	for i in 9:
+		_draw_puff(Vector2(1000 + i % 3 * 26, 0), i * 37, 330, 60.0, 5.0, Color(0.13, 0.09, 0.14, 0.5))
+	draw_texture(STREET, Vector2(-MARGIN, -MARGIN))
+	for i in FIRES.size():
+		var frame := (_tick / FLAME_TICKS + i * 3) % FLAME_FRAMES
+		draw_texture_rect_region(FLAMES, FIRES[i], Rect2(Vector2(frame * FLAME_SIZE.x, 0), FLAME_SIZE))
+	for i in 12:
+		_draw_ember(i)
+	for i in VENTS.size() * 5:
+		_draw_puff(Vector2(VENTS[i % VENTS.size()], 158), i * 31, 150, 46.0, 3.0, Color(0.75, 0.78, 0.95, 0.13))
+	for i in FAULTY_SIGNS.size():
+		var beat := (_tick + i * 170) % 340
+		if beat < 5 or (beat > 11 and beat < 15) or (beat > 60 and beat < 63):
+			draw_rect(FAULTY_SIGNS[i], Color(0.05, 0.03, 0.1, 0.72))
+	if _tick / 24 % 2 == 0:
+		draw_rect(BEACON, Color(0.25, 0.05, 0.08))
+
+
+## Smoke or steam: a soft square that rises, drifts, grows and fades.
+func _draw_puff(from: Vector2, delay: int, life: int, rise: float, size: float, color: Color) -> void:
+	var age := float((_tick + delay) % life) / life
+	var at := from + Vector2(sin(age * 5.0 + delay) * 4.0 + age * 10.0, -age * rise)
+	var side := roundf(size * (1.0 + age * 2.0))
+	color.a *= sin(age * PI)
+	draw_rect(Rect2((at - Vector2(side, side) / 2.0).round(), Vector2(side, side)), color)
+
+
+func _draw_ember(index: int) -> void:
+	var age := float((_tick + index * 41) % 190) / 190.0
+	var at := Vector2(950 + index * 53 % 120, 96) + Vector2(sin(age * 9.0 + index) * 6.0 + age * 14.0, -age * 110.0)
+	draw_rect(Rect2(at.round(), Vector2.ONE), Color(1.0, 0.65, 0.25, 1.0 - age))

@@ -1,0 +1,40 @@
+# Progress
+
+## Now
+- Runs in: Claude Projects
+- In progress: steps 1 to 4 of the first playable version (PR 15 open)
+- Next up: Alvaro plays it, then a QA sweep
+- Final polish: not yet
+- Scope: https://claude.ai/artifact/Q39274NZE4pncKSpULsE9Y
+
+## Log (newest first)
+### 2026-12-27: Richer street background
+- Done: the street now runs from the fire station past shops and a cinema to a burning building and a boarded-up hospital, with a far skyline and moving fire, smoke and steam. Alvaro found the first version plain and approved this one from a before and after picture.
+- Evidence: `tools/test.sh`, a full recorded run, and the browser build.
+- Merge danger: two-way door, looks only.
+### 2026-12-27: Risky drop kick, stuck axe, axe on the back, new spinning sweep
+- Done, all asked for by Alvaro on a call: the drop kick kills one zombie but leaves the hero down for about 1.2 seconds, and zombies hurry in. The fourth axe hit in a row sticks in the zombie, with blood, until the hero kicks it off. The axe is on the hero's back while running and jumping. The spinning sweep is redrawn as one slower full turn.
+- Chosen by Claude: one kill per drop kick, the "fourth hit in a row" rule, and blood dripping from the axe as the warning.
+- Evidence: `tools/test.sh`. In a simulation, a bot that only drop kicks lost 8 of 10 runs, and one that uses chains won all 10. A fresh review found 7 problems (no way to escape while the axe was stuck, lost kick presses, falling without kicking, kicks wasted on dead zombies, blows helping the hero up); all fixed, each with a check.
+- Merge danger: two-way door, same as step 1.
+### 2026-12-27: The full night street
+- Done: a street four screens long with pools of light, three waves of 3, 5 and 7 zombies that lock the screen, two axes, two bandages, a win screen and a retry screen. It replaces the practice street.
+- Evidence: `tools/test.sh` plays the street from start to end, and loses it too. A fresh review found 8 problems (an axe just out of reach, a camera jump on knockout, zombies gliding in, Start not restarting, missing gamepad help); all fixed.
+- Merge danger: two-way door, same as step 1.
+### 2026-12-27: Fireman axe and new zombie animations
+- Done: the axe is picked up from the street, chops, swings, slams (both buttons) and can be thrown for one instant kill. Zombies have ten new animations: sway, limp, lunge and grab wind-ups, bite, two hit reactions, tumble, get up, and a second death.
+- Evidence: `tools/test.sh`. A fresh review of the axe found 6 problems, all fixed with checks.
+- Merge danger: two-way door, same as step 1.
+- Notes: Alvaro asked for more zombie animations. The drawings are in `assets/zombie/zombie_moves.png`, one row each, so a row can be redrawn without touching code.
+### 2026-12-27: Zombies that fight back
+- Done: zombies walk up, lunge, grab, take turns (two attack at most), and die. The hero can be hurt, mash free of a grab, and be knocked out. The practice street sends groups of 1 to 4.
+- Brought forward from step 4: a simple health bar, because fights can't be judged without it.
+- Evidence: `tools/test.sh`, including dodging, interrupting, crowds and long random fights. A fresh review found 5 problems (a throw in the wrong direction, lost mash presses, look-alike attacks, two weak tests); all fixed.
+- Merge danger: two-way door, same as step 1.
+- Decision (Alvaro): keep the original axe, bat and gun aiming drawings, not the straightened copies.
+### 2026-12-27: Movement and combat core
+- Done: rebuilt the hero as a tick-based fighter with motions, chains, cancels, buffering and hitstop. Added a practice street and a browser build. Removed the old player, zombie, inventory and level code (still in git history).
+- Added beyond the scope page: jab, cross and uppercut from the new hero drawings Alvaro liked, so S now starts with a jab and the uppercut can launch.
+- Merge danger: two-way door. It replaces all game code, but the old version stays in git history.
+- Evidence: `tools/test.sh` plays every move, chain and special facing both ways. A fresh review found 7 problems (blocked presses, wrong facing, walking through zombies, extra air jump, repeated bowling hits, a test gap, chains on a miss); all fixed, each with a check.
+- Notes: the struggle and item art is kept for steps 2 and 3.

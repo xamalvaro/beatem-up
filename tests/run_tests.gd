@@ -1,0 +1,857 @@
+extends SceneTree
+## Plays exact inputs, tick by tick, and checks what the fight does.
+## Run: godot --headless --path . --script tests/run_tests.gd
+##
+## Scripts are written as if facing right, one token per tick:
+##   digits 1-9  stick direction (numpad notation), "6*4" holds it for 4 ticks
+##   a, b, j     button pressed on that tick (e picks up, t throws), e.g. "6a"
+
+var _failures := 0
+var _checks := 0
+var _started: Array[String] = []
+
+
+func _init() -> void:
+	for side: int in [1, -1]:
+		_every_input_gives_its_move(side)
+		_chains_are_real_combos(side)
+		_motions_forgive_human_timing(side)
+		_plain_inputs_do_not_misfire(side)
+		_shove_bowls_over_the_crowd(side)
+		_spin_hits_both_sides(side)
+		_flying_kick_goes_through_a_crowd(side)
+	_controls_respond_at_once()
+	_extra_presses_do_not_block_later_ones()
+	_the_hero_attacks_where_the_player_points()
+	_bodies_stay_solid()
+	_air_hits_do_not_give_extra_jumps()
+	_mashing_never_locks_up()
+	_combos_end_and_zombies_recover()
+	_same_inputs_give_same_fight()
+	for side: int in [1, -1]:
+		_zombie_walks_up_and_attacks(side)
+		_lunge_can_be_dodged_and_interrupted(side)
+		_grab_is_broken_by_mashing(side)
+		_axe_moves_and_chains(side)
+		_thrown_axe_kills_one_zombie(side)
+	_axe_is_picked_up_only_when_close()
+	_the_drop_kick_kills_and_leaves_the_hero_down(1)
+	_the_drop_kick_kills_and_leaves_the_hero_down(-1)
+	_a_missed_drop_kick_is_open_to_attack()
+	_the_fourth_axe_hit_sticks(1)
+	_the_fourth_axe_hit_sticks(-1)
+	_the_axe_comes_free_alone_or_when_hurt()
+	_other_hits_wipe_the_axe()
+	_the_kick_is_never_lost()
+	_a_quick_kick_beats_the_crowd()
+	_late_and_wasted_drop_kicks()
+	_a_blow_does_not_help_the_hero_up()
+	_bandages_heal_once()
+	_the_street_locks_and_opens()
+	_the_locked_screen_holds()
+	_pickups_are_reachable()
+	_a_zombie_at_the_edge_can_be_hit()
+	_the_street_can_be_won()
+	_the_street_can_be_lost()
+	_attacks_give_warning()
+	_a_grab_during_a_hit_freeze_can_be_mashed()
+	_long_fights_never_lock_up()
+	_a_crowd_takes_turns()
+	_hero_gets_a_break_after_being_hurt()
+	_hero_can_be_knocked_out()
+	_zombies_die_and_are_cleared()
+	_a_zombie_can_walk_in_from_outside()
+	print("%d checks, %d failed" % [_checks, _failures])
+	quit(1 if _failures > 0 else 0)
+
+
+func _every_input_gives_its_move(side: int) -> void:
+	var expected: Dictionary[String, String] = {
+		"5a": "jab", "5b": "front_kick", "2 2a": "sweep", "2 2b": "low_kick",
+		"2 2 3 3 6a": "shove", "2 2 3 3 6b": "flying_kick", "2 2 1 1 4b": "spin_sweep",
+		"6 6 5 2 2 3a": "uppercut", "5j 5*8 5a": "drop_kick", "5j 5*8 5b": "drop_kick",
+	}
+	for script in expected:
+		var arena := _arena(side, 300.0)
+		_play(arena, script + " 5*50", side)
+		_check(_started == [expected[script]], "%s (side %d) gives %s, got %s" % [script, side, expected[script], _started])
+
+
+func _chains_are_real_combos(side: int) -> void:
+	_expect_combo("5a 5*6 5a 5*6 5b", side, ["jab", "cross", "front_kick"])
+	_expect_combo("5a 5*6 5a 5*6 5a 5*8 5b", side, ["jab", "cross", "low_kick", "front_kick"])
+	_expect_combo("5a 5*6 5a 2*6 2a", side, ["jab", "cross", "sweep"])
+	_expect_combo("5a 5*6 5a 5*4 2 2 3 3 6a", side, ["jab", "cross", "shove"])
+	_expect_combo("5a 5*6 5a 5*4 2 2 3 3 6b", side, ["jab", "cross", "flying_kick"])
+	_expect_combo("5a 5*6 5a 5*4 2 2 1 1 4b", side, ["jab", "cross", "spin_sweep"])
+	_expect_combo("5a 5*6 5a 5*4 6 6 2 2 3a", side, ["jab", "cross", "uppercut"])
+	_expect_combo("5a 5*6 5a 5*6 5b 5*6 2 2 3 3 6b", side, ["jab", "cross", "front_kick", "flying_kick"])
+	_expect_combo("5a 5*6 5b", side, ["jab", "front_kick"])
+	_expect_combo("5a 2*6 2a", side, ["jab", "sweep"])
+	_expect_combo("5a 2*6 2b", side, ["jab", "low_kick"])
+	_expect_combo("5a 5*6 5a 2*6 2b", side, ["jab", "cross", "low_kick"])
+	_expect_combo("5a 5*6 5a 5*6 5a 2*8 2a", side, ["jab", "cross", "low_kick", "sweep"])
+	# Launch, jump after it, and kick it out of the air.
+	_expect_combo("6 6 2 2 3a 5*8 6j 6*18 6a", side, ["uppercut", "drop_kick"])
+
+
+func _motions_forgive_human_timing(side: int) -> void:
+	_expect_first("2*20 3*3 6*2 6a", side, "shove", "holding down first")
+	_expect_first("2*4 3*8 6*8 6a", side, "shove", "slow motion")
+	_expect_first("2 3 6 5*4 5a", side, "shove", "late button")
+	_expect_first("2 2 3a 3 6 6", side, "shove", "early button", true)
+	_expect_first("6*30 2*2 3*2 6a", side, "shove", "walking into it")
+	_expect_first("6*30 5*2 2*3 3a", side, "uppercut", "walking into an uppercut")
+	_expect_first("6 3 2 3a", side, "uppercut", "keyboard uppercut without letting go")
+	_expect_first("2 2 1 1 4a", side, "shove", "quarter circle to the other side")
+
+
+func _plain_inputs_do_not_misfire(side: int) -> void:
+	_expect_first("6*20 6a", side, "jab", "walking forward")
+	_expect_first("2*20 5*3 6*6 6a", side, "jab", "standing up, then walking")
+	_expect_first("2 3 6 5*30 5a", side, "jab", "motion long ago")
+	_expect_first("4*10 4a", side, "jab", "walking back")
+	_expect_first("2*10 2a", side, "sweep", "crouching")
+	_expect_first("6*20 5b", side, "front_kick", "kick after walking")
+
+
+func _shove_bowls_over_the_crowd(side: int) -> void:
+	var arena := _arena(side, 18.0)
+	var behind := _add_partner(arena, 300.0 + 50.0 * side)
+	var hits := [0]
+	arena.hit_landed.connect(func(_at: Vector2, _hit: Hit) -> void: hits[0] += 1)
+	_play(arena, "2 2 3 3 6a 5*40", side)
+	_check(hits[0] == 2, "a shoved zombie hits each other zombie once (side %d), got %d hits" % [side, hits[0]])
+	_check(behind.is_reeling(), "shoved zombie knocks over the one behind (side %d)" % side)
+
+
+func _spin_hits_both_sides(side: int) -> void:
+	var arena := _arena(side, 18.0)
+	var other := _add_partner(arena, 300.0 - 18.0 * side)
+	_play(arena, "2 2 1 1 4b 5*20", side)
+	_check(arena.zombies[0].is_reeling() and other.is_reeling(), "spin hits both sides (side %d)" % side)
+	_check(signf(other.position.x - 300.0) == -side, "spin throws outward (side %d)" % side)
+
+
+func _flying_kick_goes_through_a_crowd(side: int) -> void:
+	var arena := _arena(side, 22.0)
+	_add_partner(arena, 300.0 + 36.0 * side)
+	_add_partner(arena, 300.0 + 50.0 * side)
+	_play(arena, "2 2 3 3 6b 5*36", side)
+	_check(arena.combo_hits == 3, "flying kick hits 3 in a line (side %d), got %d" % [side, arena.combo_hits])
+
+
+func _controls_respond_at_once() -> void:
+	var arena := _arena(1, 300.0)
+	_play(arena, "5*5 5a", 1)
+	_check(arena.hero.state == Hero.State.ATTACK, "attack starts on the tick it is pressed")
+	arena = _arena(1, 300.0)
+	var before := arena.hero.position.x
+	_play(arena, "6", 1)
+	_check(arena.hero.position.x > before, "walking starts on the tick it is pressed")
+	arena = _arena(1, 300.0)
+	_play(arena, "5j 5*3", 1)
+	_check(not arena.hero.on_ground(), "jump leaves the ground within 4 ticks")
+	_check(HeroMoves.named("jab").startup_ticks() <= 4, "jab hits within 4 ticks")
+	for move in HeroMoves.all():
+		# Big axe swings are slower on purpose.
+		_check(move.startup_ticks() <= (15 if move.id == HeroMoves.AXE_HEAVY else 9 if move.id == "axe_swing" else 8), "%s starts quickly" % move.id)
+	# A press just before landing or before a move ends must not be lost.
+	arena = _arena(1, 300.0)
+	_play(arena, "5b 5*18 5a 5*8", 1)
+	_check(_started == ["front_kick", "jab"], "early press comes out after a miss, got %s" % [_started])
+
+
+func _extra_presses_do_not_block_later_ones() -> void:
+	var arena := _arena(1, 18.0)
+	_play(arena, "5a 5*6 5a 5*6 5a 5*4 5a 5*2 2 2 3 3 6b 5*20", 1)
+	_check(_started.back() == "flying_kick", "an extra press does not eat a special, got %s" % [_started])
+	arena = _arena(1, 18.0)
+	_play(arena, "5a 5*5 5j 5a 5*20", 1)
+	_check(_started.slice(0, 2) == ["jab", "cross"], "a stray jump does not stop a chain, got %s" % [_started])
+	arena = _arena(1, 300.0)
+	_play(arena, "5a 5*20 5a 5*5", 1)
+	_check(_started == ["jab", "jab"], "a miss does not chain, got %s" % [_started])
+
+
+func _the_hero_attacks_where_the_player_points() -> void:
+	for script: String in ["4a", "4b", "1a", "4j 5*8 5a", "5j 5*8 4a"]:
+		var arena := _arena(1, 300.0)
+		_play(arena, script + " 5", 1)
+		_check(arena.hero.facing == -1, "%s faces the held direction" % script)
+
+
+func _bodies_stay_solid() -> void:
+	for side: int in [1, -1]:
+		var arena := _arena(side, 30.0)
+		_play(arena, "6*120", side)
+		_check((arena.zombies[0].position.x - arena.hero.position.x) * side > 8.0, "hero can't walk through a zombie")
+	var arena := _arena(1, 30.0)
+	arena.right_wall = 340.0
+	_play(arena, "6*120", 1)
+	_check(arena.hero.position.x < 332.0, "hero can't walk through a zombie at the wall")
+
+
+func _air_hits_do_not_give_extra_jumps() -> void:
+	var arena := _arena(1, 40.0)
+	var highest := [0.0]
+	for script: String in ["6j 6*20 6a 6 6 2 2 3a 3*8 3j 5*50", "6 6 2 2 3a 5*8 6j 6*18 6a 6 6 2 2 3a 5j 5*60"]:
+		arena = _arena(1, 26.0)
+		for token in script.split(" "):
+			for i in (int(token.split("*")[1]) if "*" in token else 1):
+				_play(arena, token.split("*")[0], 1)
+				highest[0] = minf(highest[0], arena.hero.position.y)
+	_check(highest[0] > -46.0, "no second jump in the air, reached %.1f" % highest[0])
+
+
+func _mashing_never_locks_up() -> void:
+	var random := RandomNumberGenerator.new()
+	random.seed = 7
+	var arena := _arena(1, 40.0)
+	for x: float in [340.0, 346.0, 352.0, 260.0]:
+		_add_partner(arena, x)
+	var biggest_step := 0.0
+	for i in 20000:
+		var pressed: Array[String] = []
+		for button in InputFrame.BUTTONS:
+			if random.randf() < 0.12:
+				pressed.append(button)
+		var before := arena.hero.position.x
+		arena.step(InputFrame.create(Vector2i(random.randi_range(-1, 1), random.randi_range(0, 1)), pressed))
+		biggest_step = maxf(biggest_step, absf(arena.hero.position.x - before))
+	_check(biggest_step < 7.0, "hero never jumps to a new spot, moved %.1f in one tick" % biggest_step)
+	_play(arena, "5*120", 1)
+	_check(arena.hero.state == Hero.State.FREE and arena.hero.on_ground(), "hero is free after mashing")
+
+
+func _combos_end_and_zombies_recover() -> void:
+	var arena := _arena(1, 18.0)
+	_play(arena, "5a 5*6 5a 5*6 5b 5*120", 1)
+	_check(arena.combo_hits == 0, "combo counter resets")
+	_check(arena.zombies[0].state == Zombie.State.IDLE, "zombie recovers")
+	_check(arena.zombies[0].health == Zombie.MAX_HEALTH, "training zombie heals")
+
+
+func _same_inputs_give_same_fight() -> void:
+	var ends: Array[Vector2] = []
+	for run in 2:
+		var arena := _arena(1, 18.0)
+		_play(arena, "5a 5*6 5a 5*4 2 2 3 3 6a 6*60 5b 5*20", 1)
+		ends.append(Vector2(arena.hero.position.x, arena.zombies[0].position.x))
+	_check(ends[0] == ends[1], "same inputs give the same result")
+
+
+func _zombie_walks_up_and_attacks(side: int) -> void:
+	var arena := _arena(side, 120.0, true)
+	var seen := _watch(arena, 400, side)
+	_check(Zombie.State.LUNGE in seen, "zombie walks up and lunges (side %d)" % side)
+	_check(arena.hero.health < Hero.MAX_HEALTH, "standing still gets the hero hurt (side %d)" % side)
+
+
+func _lunge_can_be_dodged_and_interrupted(side: int) -> void:
+	# Jump over it: the zombie flies past and lies on its face, open to a low kick.
+	var arena := _lunging(side)
+	_play(arena, "5*18 5j 5*36", side)
+	_check(arena.hero.health == Hero.MAX_HEALTH, "a jump clears the lunge (side %d)" % side)
+	_check(arena.zombies[0].state == Zombie.State.PRONE, "a missed lunge ends face down (side %d)" % side)
+	arena = _arena(side, 20.0)
+	arena.zombies[0].state = Zombie.State.PRONE
+	_play(arena, "2 2b 2*10", side)
+	_check(arena.combo_hits == 1, "a low kick reaches a zombie on the ground (side %d)" % side)
+	arena = _arena(side, 20.0)
+	arena.zombies[0].state = Zombie.State.PRONE
+	_play(arena, "5a 5*10", side)
+	_check(arena.combo_hits == 0, "a jab goes over a zombie on the ground (side %d)" % side)
+	# Or hit it first.
+	arena = _arena(side, 24.0, true)
+	arena.zombies[0].attack_delay = 0
+	_play(arena, "5*3 5b 5*50", side)
+	_check(arena.hero.health == Hero.MAX_HEALTH, "a kick stops the wind-up (side %d)" % side)
+
+
+func _grab_is_broken_by_mashing(side: int) -> void:
+	var arena := _grabbed(side)
+	_check(arena.hero.state == Hero.State.GRABBED, "zombie grabs up close (side %d)" % side)
+	_play(arena, "5*60", side)
+	_check(arena.hero.state == Hero.State.GRABBED, "the grab holds without mashing (side %d)" % side)
+	_check(arena.hero.health < Hero.MAX_HEALTH, "a grab hurts (side %d)" % side)
+	var hero_x := arena.hero.position.x
+	for i in 7:
+		_play(arena, "5a 5*5", side)
+	_play(arena, "5*20", side)
+	_check(arena.hero.position.x == hero_x, "breaking free does not move the hero (side %d)" % side)
+	_check(arena.hero.state != Hero.State.GRABBED, "mashing breaks free (side %d)" % side)
+	var zombie := arena.zombies[0]
+	_check((zombie.position.x - arena.hero.position.x) * side > 20.0, "breaking free throws the zombie off (side %d)" % side)
+
+
+func _long_fights_never_lock_up() -> void:
+	var random := RandomNumberGenerator.new()
+	random.seed = 11
+	var arena := _arena(1, 60.0, true)
+	var stuck := 0
+	var longest := 0
+	for i in 12000:
+		if arena.axes.is_empty():
+			arena.add_axe(arena.hero.position.x)
+		if arena.zombies.size() < 4:
+			arena.add_zombie(300.0 + random.randi_range(-200, 200))
+		arena.hero.health = Hero.MAX_HEALTH
+		var pressed: Array[String] = []
+		for button in InputFrame.BUTTONS:
+			if random.randf() < 0.06:
+				pressed.append(button)
+		arena.step(InputFrame.create(Vector2i(random.randi_range(-1, 1), random.randi_range(0, 1)), pressed))
+		# Attacks and jumps are the player's own doing, so only count lost control.
+		var helpless := arena.hero.state in [
+			Hero.State.HURT, Hero.State.GRABBED, Hero.State.KNOCKED_OUT, Hero.State.STUCK, Hero.State.DOWN]
+		stuck = stuck + 1 if helpless else 0
+		longest = maxi(longest, stuck)
+	_check(longest < 240, "the hero always gets control back, longest wait %d ticks" % longest)
+
+
+func _a_grab_during_a_hit_freeze_can_be_mashed() -> void:
+	var arena := _arena(1, 14.0, true)
+	arena.hero.hitstop = 10
+	arena.zombies[0].facing = -1
+	arena.hero.get_grabbed(arena.zombies[0])
+	_play(arena, "5a 5a 5a", 1)
+	_check(arena.hero.struggle > 0.5, "presses count when a grab lands during a hit freeze, got %.2f" % arena.hero.struggle)
+
+
+func _axe_moves_and_chains(side: int) -> void:
+	var expected: Dictionary[String, Array] = {
+		"5a": ["axe_chop"], "5b": ["axe_swing"], "2 2a": ["sweep"],
+		"5ab": ["axe_heavy"], "5a 5b": ["axe_chop", "axe_heavy"],
+		"5b 5 5 5a": ["axe_swing", "axe_heavy"],
+		"5a 5*8 5a 5*8 5b": ["axe_chop", "axe_rise", "axe_swing"],
+		"5a 5*8 5b": ["axe_chop", "axe_swing"],
+		"5a 5*8 5a 5*8 5ab": ["axe_chop", "axe_rise", "axe_heavy"],
+		"2b 5*8 5b": ["low_kick", "axe_swing"],
+		"5a 5*8 2 2 3 3 6b": ["axe_chop", "flying_kick"],
+	}
+	for script in expected:
+		var arena := _arena(side, 18.0)
+		arena.hero.has_axe = true
+		var best := [0]
+		arena.combo_changed.connect(func(hits: int, _damage: int) -> void: best[0] = maxi(best[0], hits))
+		_play(arena, script + " 5*60", side)
+		_check(_started == expected[script], "axe: %s (side %d) gives %s, got %s" % [script, side, expected[script], _started])
+		var hits: int = expected[script].size()
+		if script in ["5a 5b", "5b 5 5 5a"]:
+			hits = 1
+		_check(best[0] == hits, "axe: %s (side %d) is a %d hit combo, got %d" % [script, side, hits, best[0]])
+		_check(arena.hero.has_axe, "swinging keeps the axe")
+	for pair: Array in [["axe_chop", "cross"], ["axe_swing", "front_kick"], ["axe_heavy", "uppercut"]]:
+		_check(HeroMoves.named(pair[0]).hit.damage > HeroMoves.named(pair[1]).hit.damage, "%s hits harder than %s" % pair)
+	var bare := _arena(side, 300.0)
+	_play(bare, "5ab 5*3", side)
+	_check(_started == ["jab"], "both buttons do nothing special without the axe, got %s" % [_started])
+
+
+func _thrown_axe_kills_one_zombie(side: int) -> void:
+	var arena := _arena(side, 80.0, true)
+	var behind := arena.add_zombie(300.0 + 110.0 * side)
+	arena.hero.has_axe = true
+	_play(arena, "5t 5*30", side)
+	_check(not arena.zombies[0].is_alive(), "a thrown axe kills at full health (side %d)" % side)
+	_check(behind.is_alive(), "a thrown axe stops at the first zombie (side %d)" % side)
+	_check(not arena.hero.has_axe and arena.axes.is_empty() and arena.thrown_axes.is_empty(), "a thrown axe leaves nothing behind (side %d)" % side)
+	arena = _arena(side, 1500.0)
+	arena.hero.has_axe = true
+	_play(arena, "5t 5*100 5t 5*10", side)
+	_check(arena.thrown_axes.is_empty() and _started == ["axe_throw"], "a missed axe is gone too (side %d)" % side)
+	# After a swing connects, at any moment.
+	for wait: int in [2, 6, 9, 14, 20, 26]:
+		arena = _arena(side, 18.0)
+		arena.hero.has_axe = true
+		_play(arena, "5b 5*%d 5t 5*30" % wait, side)
+		_check(_started == ["axe_swing", "axe_throw"], "a throw %d ticks after a swing comes out (side %d), got %s" % [wait, side, _started])
+	# A dead zombie in the air must not soak it up, and one on the ground must not dodge it.
+	arena = _arena(side, 40.0, true)
+	behind = arena.add_zombie(300.0 + 70.0 * side)
+	arena.zombies[0].health = 0
+	arena.zombies[0].state = Zombie.State.AIRBORNE
+	arena.zombies[0].position.y = -8.0
+	arena.zombies[0].velocity.y = -3.0
+	arena.hero.has_axe = true
+	_play(arena, "5t 5*30", side)
+	_check(not behind.is_alive(), "a thrown axe passes a dead zombie (side %d)" % side)
+	arena = _arena(side, 60.0, true)
+	arena.zombies[0].state = Zombie.State.PRONE
+	arena.hero.has_axe = true
+	_play(arena, "5t 5*30", side)
+	_check(not arena.zombies[0].is_alive(), "a thrown axe hits a zombie on the ground (side %d)" % side)
+	# Point blank, with a zombie right in front.
+	arena = _arena(side, 12.0, true)
+	arena.hero.has_axe = true
+	_play(arena, "5t 5*20", side)
+	_check(not arena.zombies[0].is_alive(), "a thrown axe works point blank (side %d)" % side)
+
+
+func _axe_is_picked_up_only_when_close() -> void:
+	var arena := _arena(1, 1500.0)
+	arena.add_axe(360.0)
+	_play(arena, "5e 5*20", 1)
+	_check(not arena.hero.has_axe, "an axe out of reach stays on the street")
+	_play(arena, "6*30 5e 5", 1)
+	_check(arena.hero.has_axe and arena.axes.is_empty(), "an axe in reach is picked up")
+	arena.add_axe(arena.hero.position.x)
+	_play(arena, "5e 5*5", 1)
+	_check(arena.axes.size() == 1, "a second axe stays while one is held")
+
+
+func _the_drop_kick_kills_and_leaves_the_hero_down(side: int) -> void:
+	var arena := _arena(side, 30.0)
+	arena.zombies[0].fights_back = true
+	arena.zombies[0].attack_delay = 9999
+	var second := arena.add_zombie(arena.zombies[0].position.x + 4.0 * side)
+	second.attack_delay = 9999
+	_play(arena, "5j 6*14 6a", side)
+	var hero := arena.hero
+	for i in 90:
+		if hero.state != Hero.State.DOWN:
+			_play(arena, "5", side)
+	_check(hero.state == Hero.State.DOWN, "a drop kick leaves the hero down (side %d)" % side)
+	var dead := 0
+	for zombie in [arena.zombies[0], second]:
+		dead += int(not zombie.is_alive())
+	_check(dead == 1, "a drop kick kills one zombie, killed %d (side %d)" % [dead, side])
+	_play(arena, "6a 6j 4b 5*20", side)
+	_check(hero.state == Hero.State.DOWN and hero.can_be_attacked(), "mashing doesn't cut the fall short (side %d)" % side)
+	for zombie in arena.zombies:
+		zombie.position.x += 400.0 * side
+	_play(arena, "5*60", side)
+	_check(hero.state == Hero.State.FREE, "the hero gets back up (side %d)" % side)
+
+
+func _the_fourth_axe_hit_sticks(side: int) -> void:
+	var arena := _bloody_axe(side)
+	var zombie := arena.zombies[0]
+	var hero := arena.hero
+	_play(arena, "5b 5*14", side)
+	_check(hero.state == Hero.State.STUCK and zombie.state == Zombie.State.STUCK, "the fourth axe hit sticks (side %d)" % side)
+	_play(arena, "5a 6j 4 5*8", side)
+	_check(hero.state == Hero.State.STUCK, "nothing but a kick frees the axe (side %d)" % side)
+	var launched := false
+	_play(arena, "5b", side)
+	for i in 40:
+		_play(arena, "5", side)
+		launched = launched or zombie.state == Zombie.State.AIRBORNE
+	_check(launched, "the kick sends the zombie flying (side %d)" % side)
+	_check(_started.back() == "axe_kick_free" and hero.state != Hero.State.STUCK, "kicking frees the axe (side %d)" % side)
+	_check(zombie.state != Zombie.State.STUCK and hero.has_axe, "the zombie comes off and the hero keeps the axe (side %d)" % side)
+	_play(arena, "5*60", side)
+	_check(hero.state == Hero.State.FREE and not hero.axe_is_bloody(), "the count starts over (side %d)" % side)
+
+
+func _the_axe_comes_free_alone_or_when_hurt() -> void:
+	var arena := _bloody_axe(1)
+	_play(arena, "5b 5*130", 1)
+	_check(_started.back() == "axe_kick_free", "the hero frees the axe alone in the end")
+	arena = _bloody_axe(1)
+	_play(arena, "5b 5*14", 1)
+	arena.hero.take_hit(10, -1, 0)
+	_check(arena.zombies[0].state == Zombie.State.STUNNED and arena.hero.has_axe, "a hit on the hero lets the zombie go")
+	arena = _bloody_axe(1)
+	_play(arena, "5b 5*14", 1)
+	arena.hero.lose_health(Hero.MAX_HEALTH)
+	_play(arena, "5*60", 1)
+	_check(arena.zombies[0].state != Zombie.State.STUCK, "a knockout lets the zombie go")
+	arena = _bloody_axe(1)
+	arena.zombies[0].fights_back = true
+	arena.zombies[0].health = 1
+	_play(arena, "5b 5*14", 1)
+	_check(arena.zombies[0].state == Zombie.State.STUCK, "a dead zombie stays on the axe")
+	_play(arena, "5b 5*300", 1)
+	_check(arena.zombies.is_empty(), "a dead zombie is cleared after the kick")
+
+
+func _the_kick_is_never_lost() -> void:
+	var arena := _bloody_axe(1)
+	_play(arena, "5b 5*14 5a 5a 5b 5a 5*25", 1)
+	_check(_started.back() == "axe_kick_free", "other presses don't swallow the kick")
+
+
+func _a_quick_kick_beats_the_crowd() -> void:
+	for gap: float in [-52.0, -30.0, -20.0, 20.0, 30.0, 44.0, 52.0]:
+		var arena := _bloody_axe(1)
+		var other := arena.add_zombie(arena.hero.position.x + gap)
+		other.attack_delay = 12
+		_play(arena, "5b 5*24", 1)
+		if arena.hero.state != Hero.State.STUCK and _started.back() != "axe_kick_free":
+			_check(false, "the axe did not stick with a zombie at %d" % gap)
+		_play(arena, "5b", 1)
+		for i in 60:
+			if arena.hero.state == Hero.State.FREE:
+				break
+			_play(arena, "5", 1)
+		_check(arena.hero.health == Hero.MAX_HEALTH and arena.hero.state == Hero.State.FREE, "a quick kick gets out before a zombie at %d attacks" % gap)
+
+
+func _late_and_wasted_drop_kicks() -> void:
+	for wait in range(28, 40):
+		var arena := _arena(1, 1500.0)
+		_play(arena, "5j 5*%d 5a" % wait, 1)
+		var kicked := false
+		var fell := false
+		for i in 60:
+			_play(arena, "5", 1)
+			kicked = kicked or arena.hero.is_hitting() and arena.hero.move.is_air
+			fell = fell or arena.hero.state == Hero.State.DOWN
+		_check(kicked == fell and not _started.is_empty(), "an attack %d ticks into a jump never falls without kicking" % wait)
+	var arena := _arena(1, 60.0)
+	var corpse := arena.zombies[0]
+	corpse.fights_back = true
+	var living := arena.add_zombie(corpse.position.x + 6.0)
+	corpse.attack_delay = 9999
+	living.attack_delay = 9999
+	_play(arena, "5j 6*22", 1)
+	corpse.take_hit(HeroMoves.thrown_axe_hit, Zombie.MAX_HEALTH, 1)
+	corpse.hitstop = 0
+	corpse.velocity = Vector2(0, -3)
+	_play(arena, "6a 5*30", 1)
+	_check(not living.is_alive(), "a drop kick goes past a dead zombie")
+
+
+func _a_blow_does_not_help_the_hero_up() -> void:
+	var arena := _arena(1, 1500.0)
+	_play(arena, "5j 5*14 5a", 1)
+	for i in 90:
+		if arena.hero.state != Hero.State.DOWN:
+			_play(arena, "5", 1)
+	_check(arena.hero.take_hit(10, 1, 0), "the hero can be hurt while down")
+	_play(arena, "5*40", 1)
+	_check(arena.hero.state == Hero.State.DOWN and arena.hero.health == 84, "a blow keeps the hero down")
+	_check(not arena.hero.take_hit(10, 1, 0), "but only lands once")
+	_play(arena, "5*50", 1)
+	_check(arena.hero.state == Hero.State.FREE, "and the hero still gets up")
+
+
+func _other_hits_wipe_the_axe() -> void:
+	var arena := _bloody_axe(1)
+	_play(arena, "2b 5*50", 1)
+	_check(not arena.hero.axe_is_bloody(), "a kick resets the count")
+
+
+## An axe that has landed three hits in a row on a training partner.
+func _bloody_axe(side: int) -> Arena:
+	var arena := _arena(side, 18.0)
+	arena.hero.has_axe = true
+	for i in 3:
+		arena.zombies[0].position.x = arena.hero.position.x + 18.0 * side
+		_play(arena, "5a 5*60", side)
+	arena.zombies[0].position.x = arena.hero.position.x + 18.0 * side
+	_check(arena.hero.axe_is_bloody(), "three axe hits bloody the axe (side %d)" % side)
+	return arena
+
+
+func _a_missed_drop_kick_is_open_to_attack() -> void:
+	var arena := _arena(1, 1500.0)
+	_play(arena, "5j 5*14 5a", 1)
+	for i in 90:
+		if arena.hero.state != Hero.State.DOWN:
+			_play(arena, "5", 1)
+	_check(arena.hero.state == Hero.State.DOWN, "a missed drop kick leaves the hero down")
+	var zombie := arena.add_zombie(arena.hero.position.x + 30.0)
+	zombie.attack_delay = 0
+	_play(arena, "5*50", 1)
+	_check(arena.hero.health < Hero.MAX_HEALTH or arena.hero.state == Hero.State.GRABBED, "a zombie can punish it")
+
+
+func _bandages_heal_once() -> void:
+	var arena := _arena(1, 1500.0)
+	arena.add_bandage(330.0)
+	_play(arena, "6*30", 1)
+	_check(arena.bandages.size() == 1, "a bandage is not wasted at full health")
+	arena.hero.health = 40
+	_play(arena, "4*30", 1)
+	_check(arena.hero.health == 40 + BandagePickup.HEAL and arena.bandages.is_empty(), "a bandage heals on touch, once")
+	arena.add_bandage(arena.hero.position.x)
+	arena.hero.health = 90
+	_play(arena, "5", 1)
+	_check(arena.hero.health == Hero.MAX_HEALTH, "healing stops at full health")
+
+
+func _the_street_locks_and_opens() -> void:
+	var run := _street()
+	var right := InputFrame.create(Vector2i(1, 0))
+	for i in 400:
+		if run.state == StreetRun.State.WALKING:
+			run.step(right)
+	_check(run.state == StreetRun.State.FIGHTING, "walking right starts the first wave")
+	for i in 20:
+		run.step(right)
+	for i in 300:
+		run.arena.hero.health = Hero.MAX_HEALTH
+		run.step(right)
+	var view := run.view_left()
+	_check(run.arena.hero.position.x <= view + StreetRun.VIEW, "the hero can't leave a locked screen")
+	var most := 0
+	for i in 2000:
+		run.arena.hero.health = Hero.MAX_HEALTH
+		run.step(InputFrame.new())
+		most = maxi(most, run.arena.zombies.size())
+	_check(most == run.waves[0].arrivals.size(), "every zombie of the wave arrives, saw %d" % most)
+	_check(run.state == StreetRun.State.FIGHTING, "the screen stays locked while zombies live")
+	_beat_everyone(run)
+	_check(run.state == StreetRun.State.WALKING and run.wave_index == 1, "clearing the wave opens the street")
+
+
+func _the_locked_screen_holds() -> void:
+	var run := _street()
+	for i in 400:
+		if run.state == StreetRun.State.WALKING:
+			run.step(InputFrame.create(Vector2i(1, 0)))
+	var view := run.view_left()
+	for i in 300:
+		run.arena.hero.health = Hero.MAX_HEALTH
+		run.step(InputFrame.create(Vector2i(-1, 0)))
+	_check(run.arena.hero.position.x >= view, "the hero can't walk back out of a locked screen")
+	run.arena.hero.lose_health(Hero.MAX_HEALTH)
+	for i in 200:
+		run.step(InputFrame.new())
+	_check(run.state == StreetRun.State.LOST and run.view_left() == view, "the camera stays put when the hero is knocked out")
+
+
+## Nothing may lie in sight but just out of reach while the screen is locked.
+func _pickups_are_reachable() -> void:
+	var run := _street()
+	for wave in run.waves:
+		var edge := StreetRun.VIEW / 2.0
+		for x: float in StreetRun.AXES + StreetRun.BANDAGES:
+			var off := absf(x - wave.center)
+			_check(off <= edge - Arena.EDGE + BandagePickup.REACH or off >= edge + 16.0, "pickup at %d is in reach or out of sight in the wave at %d" % [x, wave.center])
+
+
+func _a_zombie_at_the_edge_can_be_hit() -> void:
+	var arena := _arena(1, 1500.0, true)
+	arena.right_wall = arena.hero.position.x + 5.0
+	var zombie := arena.add_zombie(arena.right_wall + Arena.EDGE - 1.0)
+	_play(arena, "5", 1)
+	_play(arena, "5a 5*10", 1)
+	_check(zombie.health < Zombie.MAX_HEALTH, "a zombie in view at the edge can be hit")
+	_play(arena, "5b 5*20 2 3 6b 5*30", 1)
+	_check(zombie.position.x <= arena.right_wall + Arena.EDGE, "a blow can't knock it out of sight")
+
+
+func _the_street_can_be_won() -> void:
+	var run := _street()
+	var seen_alive := 0
+	for i in 60 * 60 * 5:
+		if run.state == StreetRun.State.WON:
+			break
+		run.arena.hero.health = Hero.MAX_HEALTH
+		run.step(_simple_player(run.arena, i))
+		seen_alive = maxi(seen_alive, run.arena.zombies.filter(func(z: Zombie) -> bool: return z.is_alive()).size())
+	_check(run.state == StreetRun.State.WON, "a simple player reaches the end, got to wave %d" % (run.wave_index + 1))
+	_check(run.view_left() == run.waves[-1].center - StreetRun.VIEW / 2.0, "the camera stays put after winning")
+	_check(seen_alive <= StreetRun.MAX_ALIVE, "never more than %d zombies at once, saw %d" % [StreetRun.MAX_ALIVE, seen_alive])
+
+
+func _the_street_can_be_lost() -> void:
+	var run := _street()
+	var ends := [0]
+	run.ended.connect(func(_won: bool) -> void: ends[0] += 1)
+	for i in 60 * 60:
+		run.step(InputFrame.create(Vector2i(1 if run.state == StreetRun.State.WALKING else 0, 0)))
+	_check(run.state == StreetRun.State.LOST, "standing still loses")
+	_check(ends[0] == 1, "the end is announced once, got %d" % ends[0])
+
+
+func _street() -> StreetRun:
+	var run := StreetRun.new()
+	root.add_child(run.arena)
+	return run
+
+
+func _beat_everyone(run: StreetRun) -> void:
+	for i in 1000:
+		for zombie in run.arena.zombies:
+			if zombie.can_be_hit() and zombie.is_alive():
+				zombie.take_hit(HeroMoves.thrown_axe_hit, Zombie.MAX_HEALTH, 1)
+		run.arena.hero.health = Hero.MAX_HEALTH
+		# Mash, in case a zombie is holding the hero.
+		var pressed: Array[String] = []
+		if i % 4 == 0:
+			pressed.append("attack_a")
+		run.step(InputFrame.create(Vector2i.ZERO, pressed))
+		if run.state != StreetRun.State.FIGHTING:
+			return
+
+
+## Walks to the nearest zombie and presses attack, or walks right.
+func _simple_player(arena: Arena, tick: int) -> InputFrame:
+	var nearest: Zombie = null
+	for zombie in arena.zombies:
+		if zombie.is_alive() and (nearest == null or absf(zombie.position.x - arena.hero.position.x) < absf(nearest.position.x - arena.hero.position.x)):
+			nearest = zombie
+	if nearest == null:
+		return InputFrame.create(Vector2i(1, 0))
+	var gap := nearest.position.x - arena.hero.position.x
+	var direction := Vector2i(1 if gap > 0 else -1, 0)
+	var pressed: Array[String] = []
+	if absf(gap) < 26.0 and tick % 8 == 0:
+		pressed.append("attack_b" if tick % 24 == 0 else "attack_a")
+	return InputFrame.create(direction, pressed)
+
+
+func _attacks_give_warning() -> void:
+	_check(Zombie.LUNGE_WINDUP_TICKS >= 24 and Zombie.GRAB_WINDUP_TICKS >= 20, "attacks show at least a third of a second of warning")
+
+
+func _a_crowd_takes_turns() -> void:
+	var arena := _arena(1, 60.0, true)
+	for x: float in [240.0, 200.0, 380.0, 400.0, 180.0]:
+		arena.add_zombie(x)
+	var most := 0
+	var closest_waiting := 1000.0
+	for i in 1500:
+		arena.hero.health = Hero.MAX_HEALTH
+		_play(arena, "5", 1)
+		most = maxi(most, arena.zombies.filter(func(z: Zombie) -> bool: return z.is_attacking()).size())
+	_check(most <= Arena.MAX_ATTACKERS and most > 0, "at most two attack at once, saw %d" % most)
+	for i in arena.zombies.size():
+		for j in range(i + 1, arena.zombies.size()):
+			var a := arena.zombies[i]
+			var b := arena.zombies[j]
+			if a.state in Arena.CROWD_STATES and b.state in Arena.CROWD_STATES:
+				closest_waiting = minf(closest_waiting, absf(a.position.x - b.position.x))
+	_check(closest_waiting > 5.0, "waiting zombies don't stand inside each other, got %.1f" % closest_waiting)
+
+
+func _hero_gets_a_break_after_being_hurt() -> void:
+	var arena := _arena(1, 40.0, true)
+	for x: float in [260.0, 250.0, 350.0]:
+		arena.add_zombie(x)
+	var last_hurt := -1000
+	var shortest := 1000
+	var tick := [0]
+	var times: Array[int] = []
+	arena.hero_hurt.connect(func(_at: Vector2) -> void: times.append(tick[0]))
+	for i in 1500:
+		arena.hero.health = Hero.MAX_HEALTH
+		tick[0] = i
+		_play(arena, "5" if i % 5 else "5a", 1)
+	for time in times:
+		shortest = mini(shortest, time - last_hurt)
+		last_hurt = time
+	_check(times.size() > 1 and shortest >= Hero.HURT_TICKS + Hero.SAFE_AFTER_HURT, "no two hits in a row without a chance to act, shortest gap %d" % shortest)
+
+
+func _hero_can_be_knocked_out() -> void:
+	var arena := _grabbed(1)
+	arena.hero.health = 3
+	_play(arena, "5*60", 1)
+	_check(arena.hero.state == Hero.State.KNOCKED_OUT, "a grab can knock the hero out")
+	_check(arena.zombies[0].state != Zombie.State.GRABBING, "the zombie lets go of a knocked out hero")
+	_play(arena, "6a 5j 5*100", 1)
+	_check(arena.hero.state == Hero.State.KNOCKED_OUT and arena.hero.on_ground(), "a knocked out hero stays down")
+	_check(arena.zombies.all(func(z: Zombie) -> bool: return not z.is_attacking()), "zombies leave a knocked out hero alone")
+
+
+func _zombies_die_and_are_cleared() -> void:
+	for script: String in ["5a 5*14", "2a 5*60", "2 2 3 3 6a 5*90"]:
+		var arena := _arena(1, 18.0, true)
+		arena.zombies[0].health = 1
+		_play(arena, script, 1)
+		_check(not arena.zombies[0].is_alive(), "%s kills a weak zombie" % script)
+		_play(arena, "5*200", 1)
+		_check(arena.zombies.is_empty(), "%s: the dead zombie is cleared" % script)
+		_check(arena.hero.health == Hero.MAX_HEALTH, "%s: a dead zombie does no harm" % script)
+
+
+func _a_zombie_can_walk_in_from_outside() -> void:
+	var arena := _arena(1, 1500.0, true)
+	arena.left_wall = 200.0
+	var zombie := arena.add_zombie(150.0)
+	_play(arena, "5", 1)
+	_check(not zombie.can_be_hit(), "a zombie can't be hit before it is in view")
+	_check(zombie.state == Zombie.State.WALK, "a zombie walks in, not glides")
+	_check(zombie.position.x < 160.0, "a new zombie does not pop onto the street")
+	_play(arena, "5*120", 1)
+	_check(zombie.on_street, "a new zombie walks onto the street")
+
+
+## A zombie that has just started its lunge wind-up, 34 pixels away.
+func _lunging(side: int) -> Arena:
+	var arena := _arena(side, 34.0, true)
+	arena.zombies[0].attack_delay = 0
+	_play(arena, "5", side)
+	_check(arena.zombies[0].state == Zombie.State.LUNGE_WINDUP, "zombie in range winds up (side %d)" % side)
+	return arena
+
+
+func _grabbed(side: int) -> Arena:
+	var arena := _arena(side, 14.0, true)
+	arena.zombies[0].attack_delay = 0
+	_play(arena, "5*30", side)
+	return arena
+
+
+## Every zombie state seen while the hero stands still.
+func _watch(arena: Arena, ticks: int, side: int) -> Array[Zombie.State]:
+	var seen: Array[Zombie.State] = []
+	for i in ticks:
+		_play(arena, "5", side)
+		if arena.zombies[0].state not in seen:
+			seen.append(arena.zombies[0].state)
+	return seen
+
+
+func _expect_combo(script: String, side: int, moves: Array[String]) -> void:
+	var arena := _arena(side, 18.0)
+	var best := [0]
+	arena.combo_changed.connect(func(hits: int, _damage: int) -> void: best[0] = maxi(best[0], hits))
+	_play(arena, script + " 5*60", side)
+	_check(_started == moves, "%s (side %d) plays %s, got %s" % [script, side, moves, _started])
+	_check(best[0] == moves.size(), "%s (side %d) is a %d hit combo, got %d" % [script, side, moves.size(), best[0]])
+
+
+func _expect_first(script: String, side: int, move: String, why: String, upgraded := false) -> void:
+	var arena := _arena(side, 300.0)
+	_play(arena, script + " 5*3", side)
+	var got := "nothing" if _started.is_empty() else (_started[-1] if upgraded else _started[0])
+	_check(got == move, "%s (side %d): expected %s, got %s" % [why, side, move, got])
+
+
+## A hero in the middle of a wide street with one zombie in front.
+## The zombies are training partners, unless `fights_back`.
+func _arena(side: int, distance: float, fights_back := false) -> Arena:
+	var arena := Arena.new()
+	arena.left_wall = -1000.0
+	arena.right_wall = 2000.0
+	arena.hero.position.x = 300.0
+	arena.hero.facing = side
+	arena.add_zombie(300.0 + distance * side)
+	arena.zombies[0].facing = -side
+	_started = []
+	arena.hero.move_started.connect(func(move: Move) -> void: _started.append(move.id))
+	arena.zombies[0].fights_back = fights_back
+	root.add_child(arena)
+	return arena
+
+
+func _add_partner(arena: Arena, x: float) -> Zombie:
+	var zombie := arena.add_zombie(x)
+	zombie.fights_back = false
+	return zombie
+
+
+func _play(arena: Arena, script: String, side: int) -> void:
+	for token in script.split(" ", false):
+		var parts := token.split("*")
+		var digit := int(parts[0].left(1)) - 1
+		var direction := Vector2i((digit % 3 - 1) * side, 1 - floori(digit / 3.0))
+		var pressed: Array[String] = []
+		for letter in parts[0].substr(1):
+			pressed.append({"a": "attack_a", "b": "attack_b", "j": "jump", "e": "pickup", "t": "throw"}[letter])
+		for i in (int(parts[1]) if parts.size() > 1 else 1):
+			arena.step(InputFrame.create(direction, pressed))
+
+
+func _check(passed: bool, what: String) -> void:
+	_checks += 1
+	if not passed:
+		_failures += 1
+		printerr("FAIL: " + what)

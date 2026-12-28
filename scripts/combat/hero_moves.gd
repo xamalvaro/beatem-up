@@ -1,0 +1,293 @@
+class_name HeroMoves
+extends RefCounted
+## Every hero move and drawing in one place. Tune the feel of combat here.
+
+const BODY: Texture2D = preload("res://assets/Don's sprite animation/Player_Concept_3.png")
+const SWINGS: Texture2D = preload("res://assets/Don's sprite animation/Swing_Animations.png")
+const SWING_SIZE := 36
+const SPIN: Texture2D = preload("res://assets/hero/spinning_sweep.png")
+const NEW: Texture2D = preload("res://assets/hero/hero_moves.png")
+
+## Checked in order, so 623 wins over 236 when both fit.
+const SPECIALS: Array[Dictionary] = [
+	{"motion": "623", "button": "attack_a", "move": "uppercut"},
+	{"motion": "236", "button": "attack_a", "move": "shove"},
+	{"motion": "236", "button": "attack_b", "move": "flying_kick"},
+	{"motion": "214", "button": "attack_b", "move": "spin_sweep"},
+	# A quarter circle toward the other side turns the hero around.
+	{"motion": "236", "button": "attack_a", "move": "shove", "either_way": true},
+]
+const NORMALS: Dictionary[String, String] = {
+	"a": "jab", "b": "front_kick", "down_a": "sweep", "down_b": "low_kick",
+}
+## With the axe in hand, these bare-hand moves become swings.
+const WITH_AXE: Dictionary[String, String] = {
+	"jab": "axe_chop", "cross": "axe_rise", "front_kick": "axe_swing",
+}
+## Both attack buttons at once, with the axe.
+const AXE_HEAVY := "axe_heavy"
+const AXE_THROW := "axe_throw"
+## Boots a zombie off the stuck axe.
+const AXE_KICK_FREE := "axe_kick_free"
+
+static var idle: Array[Cel] = [_body(0, 1, 14), _body(0, 2, 14), _body(0, 3, 14), _body(0, 1, 14)]
+static var run: Array[Cel] = [
+	_body(1, 6, 5), _body(1, 7, 5), _body(1, 8, 5), _body(1, 9, 5),
+	_body(1, 10, 5), _body(2, 0, 5), _body(2, 1, 5), _body(2, 2, 5)]
+static var crouch: Array[Cel] = [_body(4, 0, 3), _body(4, 7, 1)]
+static var pre_jump: Array[Cel] = [_body(2, 4)]
+static var rise: Array[Cel] = [_body(2, 5, 6), _body(2, 6)]
+static var fall: Array[Cel] = [_body(2, 6)]
+static var land: Array[Cel] = [_body(2, 4)]
+static var hurt: Array[Cel] = [_new(5, 0, 7), _new(5, 1, 8), _new(5, 2, 5)]
+static var knocked_out: Array[Cel] = [_new(6, 0, 7), _new(6, 1, 12), _new(6, 2, 6), _new(6, 3)]
+## Flat on the ground after a drop kick, then slowly back up.
+static var get_up: Array[Cel] = [
+	_body(3, 1, 3), _body(3, 2, 26), _body(3, 3, 12), _body(3, 8, 12), _body(3, 9, 11), _body(3, 10, 10)]
+static var struggle: Array[Cel] = [_body(0, 4, 5), _body(0, 5, 5), _body(0, 6, 5), _body(0, 7, 5)]
+
+## The axe at the hero's side while standing.
+static var carried_axe := _axe_only(0)
+## The axe on the hero's back, drawn behind the body.
+static var axe_on_back := _axe_only(3)
+## Both hands on the axe while it is stuck in a zombie.
+static var axe_stuck: Array[Cel] = [_swing(7, 1)]
+
+## What a shoved zombie does to the ones it slides into.
+static var bowl_hit := _bowl_hit()
+static var thrown_axe_hit := _thrown_axe_hit()
+
+static var _moves: Dictionary[String, Move] = _build()
+
+
+static func named(id: String) -> Move:
+	return _moves[id]
+
+
+static func all() -> Array[Move]:
+	return _moves.values()
+
+
+static func _build() -> Dictionary[String, Move]:
+	var moves: Dictionary[String, Move] = {}
+
+	var jab := _move(moves, "jab", "Jab")
+	jab.startup = [_new(0, 0, 1), _new(0, 1, 3)]
+	jab.active = [_new(0, 2, 3)]
+	jab.recovery = [_new(0, 2, 2), _new(0, 3, 3), _new(0, 4, 3)]
+	jab.hit = _hit(Rect2(0, -28, 20, 14), 6, 5, 18, 0.9)
+	jab.chains = {"a": "cross", "b": "front_kick", "down_a": "sweep", "down_b": "low_kick"}
+
+	var cross := _move(moves, "cross", "Cross")
+	cross.startup = [_new(1, 1, 3), _new(1, 2, 2)]
+	cross.active = [_new(1, 3, 3)]
+	cross.recovery = [_new(1, 3, 4), _new(1, 4, 4), _new(1, 5, 3)]
+	cross.leap = Vector2(1.6, 0)
+	cross.hit = _hit(Rect2(0, -28, 22, 14), 8, 6, 20, 1.1)
+	cross.chains = {"a": "low_kick", "b": "front_kick", "down_a": "sweep", "down_b": "low_kick"}
+
+	var low_kick := _move(moves, "low_kick", "Low kick")
+	low_kick.startup = [_body(5, 10, 3), _body(6, 0, 2)]
+	low_kick.active = [_body(6, 1, 3)]
+	low_kick.recovery = [_body(6, 2, 6), _body(6, 3, 4)]
+	low_kick.leap = Vector2(1.6, 0)
+	low_kick.hit = _hit(Rect2(0, -16, 22, 16), 8, 6, 20, 1.0)
+	low_kick.hit.low = true
+	low_kick.chains = {"b": "front_kick", "down_a": "sweep"}
+
+	var front_kick := _move(moves, "front_kick", "Front kick")
+	front_kick.startup = [_body(6, 4, 2), _body(6, 6, 3), _body(6, 8, 2)]
+	front_kick.active = [_body(6, 9, 4)]
+	front_kick.recovery = [_body(6, 9, 4), _body(6, 10, 5), _body(7, 0, 5)]
+	front_kick.leap = Vector2(1.8, 0)
+	front_kick.hit = _hit(Rect2(0, -24, 24, 14), 14, 9, 26, 2.2)
+	front_kick.hit.shake = 2.0
+	front_kick.hit.low = true
+
+	var sweep := _move(moves, "sweep", "Sweep")
+	sweep.startup = [_body(4, 9, 2), _body(5, 0, 3)]
+	sweep.active = [_body(5, 1, 2), _body(5, 2, 2)]
+	sweep.recovery = [_body(5, 3, 5), _body(5, 4, 4), _body(5, 5, 4)]
+	sweep.leap = Vector2(1.6, 0)
+	sweep.hit = _hit(Rect2(0, -12, 24, 12), 10, 8, 0, 0.0)
+	sweep.axe_offset = Vector2(0, 7)
+	sweep.hit.launch = Vector2(0.8, -2.4)
+
+	var drop_kick := _move(moves, "drop_kick", "Drop kick")
+	drop_kick.is_air = true
+	drop_kick.startup = [_body(2, 7, 2), _body(2, 8, 2)]
+	drop_kick.active = [_body(2, 9, 2), _body(2, 10, 40)]
+	drop_kick.leap = Vector2(2.4, 1.2)
+	drop_kick.rebound = Vector2(0.6, -2.6)
+	drop_kick.after_hit = [_body(2, 10, 8), _body(3, 0, 10), _body(3, 1)]
+	drop_kick.falls_down = true
+	drop_kick.hit = _hit(Rect2(-4, -26, 24, 26), Zombie.MAX_HEALTH, 13, 0, 0.0)
+	drop_kick.hit.kills = true
+	drop_kick.hit.one_target = true
+	drop_kick.hit.launch = Vector2(3.2, -2.8)
+	drop_kick.hit.shake = 4.0
+
+	var uppercut := _move(moves, "uppercut", "Rising uppercut", true)
+	uppercut.startup = [_new(2, 1, 3), _new(2, 2, 2)]
+	uppercut.active = [_new(2, 3, 5)]
+	uppercut.recovery = [_new(2, 3, 7), _new(2, 4, 6), _new(2, 5, 5)]
+	uppercut.jump_cancel = true
+	uppercut.leap = Vector2(1.6, 0)
+	uppercut.hit = _hit(Rect2(-2, -36, 22, 34), 18, 11, 0, 0.0)
+	uppercut.hit.launch = Vector2(0.9, -5.4)
+	uppercut.hit.shake = 3.0
+
+	var shove := _move(moves, "shove", "Breach shove", true)
+	shove.startup = [_new(3, 0, 2), _new(3, 1, 5)]
+	shove.active = [_new(3, 2, 5)]
+	shove.recovery = [_new(3, 2, 6), _new(3, 3, 5), _new(3, 4, 4)]
+	shove.leap = Vector2(2.6, 0)
+	shove.hit = _hit(Rect2(0, -28, 24, 20), 12, 10, 40, 5.0)
+	shove.hit.bowls = true
+	shove.hit.shake = 3.0
+
+	var flying_kick := _move(moves, "flying_kick", "Flying kick", true)
+	flying_kick.startup = [_body(2, 4, 3), _body(2, 7, 2), _body(2, 8, 3)]
+	flying_kick.active = [_body(2, 9, 2), _body(2, 10, 18)]
+	flying_kick.recovery = [_body(2, 4, 8)]
+	flying_kick.leap = Vector2(3.6, -2.4)
+	flying_kick.hit = _hit(Rect2(-4, -26, 26, 26), 18, 7, 0, 0.0)
+	flying_kick.hit.launch = Vector2(2.4, -2.8)
+	flying_kick.hit.shake = 3.0
+
+	var spin := _move(moves, "spin_sweep", "Spinning sweep", true)
+	spin.startup = [_turn(0, 3), _turn(1, 5)]
+	spin.active = [_turn(2, 4), _turn(3, 4), _turn(4, 4), _turn(5, 5), _turn(6, 4), _turn(7, 5)]
+	spin.recovery = [_turn(7, 3), _turn(8, 7)]
+	spin.hit = _hit(Rect2(-26, -16, 52, 16), 14, 8, 0, 0.0)
+	spin.axe_on_back = true
+	spin.axe_offset = Vector2(5, 8)
+	spin.hit.both_sides = true
+	spin.hit.launch = Vector2(1.6, -3.0)
+	spin.hit.shake = 3.0
+
+	_add_axe_moves(moves)
+	return moves
+
+
+static func _add_axe_moves(moves: Dictionary[String, Move]) -> void:
+	var chop := _move(moves, "axe_chop", "Axe chop")
+	chop.startup = [_swing(3, 3), _swing(5, 2)]
+	chop.active = [_swing(6, 3)]
+	chop.recovery = [_swing(7, 6), _swing(2, 4)]
+	chop.swings_axe = true
+	chop.leap = Vector2(1.2, 0)
+	chop.hit = _hit(Rect2(0, -34, 26, 28), 14, 7, 22, 1.0)
+	chop.chains = {"a": "axe_rise", "b": "axe_swing", "down_a": "sweep", "down_b": "low_kick"}
+
+	var rise := _move(moves, "axe_rise", "Rising chop")
+	rise.startup = [_swing(9, 4)]
+	rise.active = [_swing(8, 3)]
+	rise.recovery = [_swing(7, 6), _swing(3, 4)]
+	rise.swings_axe = true
+	rise.leap = Vector2(1.6, 0)
+	rise.hit = _hit(Rect2(0, -28, 26, 26), 14, 7, 24, 1.0)
+	rise.chains = {"b": "axe_swing", "down_a": "sweep", "down_b": "low_kick"}
+
+	var swing := _move(moves, "axe_swing", "Full swing")
+	swing.startup = [_swing(3, 2), _swing(4, 3), _swing(5, 4)]
+	swing.active = [_swing(6, 2), _swing(8, 3)]
+	swing.recovery = [_swing(9, 9), _swing(2, 5)]
+	swing.swings_axe = true
+	swing.leap = Vector2(2.0, 0)
+	swing.hit = _hit(Rect2(0, -36, 28, 34), 24, 11, 28, 2.6)
+	swing.hit.shake = 3.0
+
+	var heavy := _move(moves, AXE_HEAVY, "Axe slam")
+	heavy.startup = [_swing(4, 6), _swing(5, 9)]
+	heavy.active = [_swing(6, 2), _swing(8, 4)]
+	heavy.recovery = [_swing(9, 14), _swing(2, 6)]
+	heavy.swings_axe = true
+	heavy.leap = Vector2(3.0, 0)
+	heavy.hit = _hit(Rect2(-2, -38, 32, 38), 40, 14, 0, 0.0)
+	heavy.hit.launch = Vector2(2.0, -3.6)
+	heavy.hit.shake = 5.0
+
+	var kick_free := _move(moves, AXE_KICK_FREE, "Kick free", true)
+	kick_free.startup = [_with_stuck_axe(_body(6, 6, 4)), _with_stuck_axe(_body(6, 8, 3))]
+	kick_free.active = [_with_stuck_axe(_body(6, 9, 4))]
+	kick_free.recovery = [_with_stuck_axe(_body(6, 9, 5)), _with_stuck_axe(_body(6, 10, 6)), _with_stuck_axe(_body(7, 0, 5))]
+	kick_free.hit = _hit(Rect2(0, -26, 26, 18), 10, 9, 0, 0.0)
+	kick_free.hit.launch = Vector2(2.6, -2.4)
+	kick_free.hit.shake = 3.0
+
+	var throwing := _move(moves, AXE_THROW, "Axe throw")
+	var windup := _new(4, 0, 7)
+	windup.overlay = _axe_only(5)
+	throwing.startup = [windup]
+	throwing.active = [_new(4, 1, 3)]
+	throwing.recovery = [_new(4, 2, 9), _new(4, 3, 5), _new(4, 4, 4)]
+	throwing.throws_axe = true
+	throwing.hit = null
+
+
+static func _move(moves: Dictionary[String, Move], id: String, title: String, special := false) -> Move:
+	var move := Move.new()
+	move.id = id
+	move.title = title
+	move.is_special = special
+	moves[id] = move
+	return move
+
+
+static func _hit(box: Rect2, damage: int, hitstop: int, stun: int, push: float) -> Hit:
+	var hit := Hit.new()
+	hit.box = box
+	hit.damage = damage
+	hit.hitstop = hitstop
+	hit.stun = stun
+	hit.push = push
+	return hit
+
+
+static func _thrown_axe_hit() -> Hit:
+	var hit := _hit(Rect2(), Zombie.MAX_HEALTH, 12, 0, 0.0)
+	hit.kills = true
+	hit.launch = Vector2(2.4, -3.0)
+	hit.shake = 4.0
+	return hit
+
+
+static func _bowl_hit() -> Hit:
+	var hit := _hit(Rect2(), 6, 4, 0, 0.0)
+	hit.launch = Vector2(1.6, -2.6)
+	return hit
+
+
+static func _body(row: int, column: int, ticks := 1, mirrored := false) -> Cel:
+	return Cel.new(BODY, row, column, ticks, mirrored)
+
+
+## Frame 0 to 9 of the swing: the hero with the axe on top.
+static func _swing(frame: int, ticks: int) -> Cel:
+	# The last frame has no body of its own and shares the one before it.
+	var body := mini(frame, 8)
+	var cel := Cel.new(SWINGS, 4 + body / 5, body % 5, ticks)
+	cel.size = SWING_SIZE
+	cel.overlay = _axe_only(frame)
+	return cel
+
+
+## One frame of the spinning sweep's full turn.
+static func _turn(frame: int, ticks: int) -> Cel:
+	return Cel.new(SPIN, 0, frame, ticks)
+
+
+static func _with_stuck_axe(cel: Cel) -> Cel:
+	cel.overlay = _axe_only(7)
+	return cel
+
+
+static func _axe_only(frame: int) -> Cel:
+	var cel := Cel.new(SWINGS, frame / 5, frame % 5)
+	cel.size = SWING_SIZE
+	return cel
+
+
+static func _new(row: int, column: int, ticks := 1) -> Cel:
+	return Cel.new(NEW, row, column, ticks)
