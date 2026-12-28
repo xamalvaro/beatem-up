@@ -19,6 +19,9 @@ var _camera := Camera2D.new()
 var _backdrop := StreetBackdrop.new()
 var _hud: CombatHud
 var _move_list := MoveListScreen.new()
+var _bag := BagScreen.new()
+var _weapon_bar: WeaponBar
+var _bandage_meter: BandageMeter
 var _sparks: HitSparks
 var _blood: Blood
 var _finisher_effects: FinisherEffects
@@ -38,6 +41,8 @@ func _ready() -> void:
 	_camera.anchor_mode = Camera2D.ANCHOR_MODE_FIXED_TOP_LEFT
 	add_child(_camera)
 	add_child(_move_list)
+	_bag.visible = false
+	add_child(_bag)
 	add_child(_restart)
 	_restart.restarted.connect(_start_run)
 	_start_run()
@@ -53,11 +58,18 @@ func _input(event: InputEvent) -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	_restart.visible = not _move_list.visible
+	_restart.visible = not _move_list.visible and not _bag.visible
 	# The fight waits while the player reads.
 	if _move_list.visible:
 		_restart.wait_for_release()
 		_tick_move_list()
+		return
+	if _bag.visible:
+		_restart.wait_for_release()
+		_tick_bag()
+		return
+	if Input.is_action_just_pressed("open_bag") and _ended_for == 0:
+		_bag.open(run.arena.hero)
 		return
 	if Input.is_action_just_pressed("toggle_help") and _ended_for == 0:
 		_move_list.open()
@@ -73,6 +85,9 @@ func _physics_process(_delta: float) -> void:
 	_struggle.tick()
 	_parry_meter.tick()
 	_gun_effects.tick()
+	_weapon_bar.tick()
+	_bandage_meter.tick()
+	_hud.show_spare_bullets(run.arena.hero.bag_bullets)
 	_hud.tick(run.arena.combo_hits > 0)
 	_camera.position.x = lerpf(_camera.position.x, run.view_left(), CAMERA_SPEED)
 	_backdrop.tick(_camera.position.x)
@@ -91,6 +106,20 @@ func _tick_move_list() -> void:
 	_move_list.tick()
 	if Input.is_action_just_pressed("toggle_help") or Input.is_action_just_pressed("jump"):
 		_move_list.visible = false
+
+
+func _tick_bag() -> void:
+	_button_pressed = false
+	_bag.move_choice(Vector2i(
+		int(Input.is_action_just_pressed("move_right")) - int(Input.is_action_just_pressed("move_left")),
+		int(Input.is_action_just_pressed("crouch")) - int(Input.is_action_just_pressed("look_up"))))
+	if Input.is_action_just_pressed("attack_a") and _bag.use():
+		return
+	if Input.is_action_just_pressed("attack_b"):
+		_bag.drop()
+	_bag.tick()
+	if Input.is_action_just_pressed("open_bag"):
+		_bag.visible = false
 
 
 func _start_run() -> void:
@@ -118,11 +147,16 @@ func _start_run() -> void:
 	arena.add_child(_parry_meter)
 	_gun_effects = GunEffects.new()
 	arena.add_child(_gun_effects)
+	_weapon_bar = WeaponBar.new(arena.hero)
+	_weapon_bar.position = Vector2(8, 158)
+	_hud.add_child(_weapon_bar)
+	_bandage_meter = BandageMeter.new(arena.hero)
+	arena.add_child(_bandage_meter)
 	arena.bullet_flew.connect(_gun_effects.shot)
 	arena.exploded.connect(_on_exploded)
 	arena.hero.shot_fired.connect(func(gun: Gun, _from: Vector2, _way: Vector2) -> void: _shake = maxf(_shake, RIFLE_SHAKE if gun.pierces or gun.is_bazooka else GUN_SHAKE))
 	arena.hero.bullets_changed.connect(_hud.show_bullets)
-	arena.hero.weapon_dropped.connect(func(_gun: Gun, _wear: int, _blood: int) -> void: _hud.show_axe(0))
+	arena.hero.axe_stowed.connect(_hud.show_axe.bind(0))
 	run.secret_found.connect(func() -> void: _hud.show_big("SECRET BAZOOKA!"))
 	arena.hit_landed.connect(_on_hit_landed)
 	arena.hero_hurt.connect(_on_hero_hurt)

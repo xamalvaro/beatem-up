@@ -1,9 +1,10 @@
 class_name BulletPickup
 extends Node2D
-## A box of bullets. It fits whichever gun he carries, and waits if he has none.
+## A box of bullets for his bag. They fit every gun but the bazooka.
 
 const SHEET: Texture2D = preload("res://assets/guns/bullet_icons.png")
 const REACH := 10.0
+const BULLETS := 4
 const BOB_TICKS := 24
 
 var _tick := 0

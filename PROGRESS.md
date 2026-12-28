@@ -2,13 +2,18 @@
 
 ## Now
 - Runs in: Claude Projects
-- In progress: guns, waiting for Alvaro to try them and merge
+- In progress: guns and the bag, waiting for Alvaro to try them and merge
 - Not picked yet from the QA sweep: no pause when the window loses focus, KICK! prompt without a button
-- Next up: the inventory, then puzzles
+- Next up: stop random pressing from winning with the jacket and bandages, then puzzles
 - Final polish: not yet
 - Scope: https://claude.ai/artifact/Q39274NZE4pncKSpULsE9Y
 
 ## Log (newest first)
+### 2026-12-27: The bag and carried weapons
+- Done: one big and two small weapons, all visible on him, swapping with Q, the bag screen (I), jacket, pants, bandages and bullets kept in the bag, bandaging that takes a second.
+- Evidence: tests for carrying, swapping, supplies, armor and the bag screen. In 12 simulated runs each, random pressing won about 6, finishers mixed with shots won 12.
+- Merge danger: two-way door, only the game.
+
 ### 2026-12-27: Guns and the secret bazooka
 - Done: handgun, rifle, bullet boxes, aiming with F, empty guns as clubs, one weapon at a time, and the bazooka behind a secret code. New move list page.
 - Evidence: tests for every gun, both ways. In 12 simulated runs each, random pressing with guns won 3, only shooting won 0, finishers mixed with shots won 11. A fresh review found 10 problems, all fixed.

@@ -16,7 +16,7 @@ var _tick := 0
 
 func tick(hero: Hero) -> void:
 	_tick += 1
-	in_reach = hero.on_ground() and not hero.has_axe and absf(hero.position.x - position.x) <= REACH
+	in_reach = hero.on_ground() and not hero.carries_axe() and absf(hero.position.x - position.x) <= REACH
 	queue_redraw()
 
 

@@ -117,6 +117,10 @@ func show_bullets(gun: Gun) -> void:
 		label.position.y = _lines[label] + room
 
 
+func show_spare_bullets(count: int) -> void:
+	_bullets.show_spare(count)
+
+
 func show_axe_broke() -> void:
 	_warn(AXE_BROKE)
 

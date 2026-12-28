@@ -12,6 +12,8 @@ const WHIRLWIND: Texture2D = preload("res://assets/axe/axe_whirlwind.png")
 const CHOP: Texture2D = preload("res://assets/axe/falling_chop.png")
 const HANDGUN_HIT: Texture2D = preload("res://assets/guns/handgun_hit.png")
 const RIFLE_HIT: Texture2D = preload("res://assets/guns/rifle_hit.png")
+const HANDGUN_DRAW: Texture2D = preload("res://assets/guns/handgun_draw.png")
+const RIFLE_DRAW: Texture2D = preload("res://assets/guns/rifle_draw.png")
 const AIM: Texture2D = preload("res://assets/hero/aim.png")
 const PARRY: Texture2D = preload("res://assets/hero/parry.png")
 const BIG_SIZE := 64
@@ -472,6 +474,29 @@ static func _big(sheet: Texture2D, column: int, ticks: int) -> Cel:
 
 
 ## The axe is part of this drawing, so it isn't on his back.
+## Four drawings of taking a weapon from where it hangs. Backward, it goes back.
+static func drawing_steps(weapon: CarriedWeapon) -> Array[Cel]:
+	if weapon == null:
+		return []
+	if weapon.gun == null:
+		return [axe_reach, axe_reach, axe_lift, axe_ready]
+	var sheet := RIFLE_DRAW if weapon.is_big() else HANDGUN_DRAW
+	var bodies: Array[Cel] = [_new(1, 1), _new(1, 1), Cel.new(AIM, 0, 2), Cel.new(BODY, 7, 1)]
+	if weapon.is_big():
+		bodies = [axe_reach, axe_reach, Cel.new(AIM, 0, 6), Cel.new(BODY, 7, 1)]
+	for step in range(1, 4):
+		var body := bodies[step]
+		bodies[step] = Cel.new(body.sheet, body.row, body.column)
+		bodies[step].overlay = Cel.new(sheet, 0, step)
+		bodies[step].overlay.size = 64
+		bodies[step].overlay.middle = 32
+	return bodies
+
+
+static func has_weapon_drawn(cel: Cel) -> bool:
+	return has_axe_drawn(cel) or cel.sheet in [HANDGUN_HIT, RIFLE_HIT]
+
+
 static func has_axe_drawn(cel: Cel) -> bool:
 	return cel.overlay != null or cel.sheet in [WHIRLWIND, CHOP]
 

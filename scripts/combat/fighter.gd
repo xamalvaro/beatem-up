@@ -13,9 +13,7 @@ var height := 28.0
 var _flash := 0
 var _flash_color := Color.WHITE
 var _cel: Cel
-var _held: Cel
-var _held_offset := Vector2.ZERO
-var _held_behind := false
+var _held: Array[HeldCel] = []
 var _jitter := 0.0
 ## Stays on the ground line while the fighter jumps.
 var _shadow := Node2D.new()
@@ -65,12 +63,10 @@ func flash(color := Color(8, 8, 8)) -> void:
 	_flash_color = color
 
 
-## `held` is an extra drawing on top or behind, moved by `held_offset`.
-func show_cel(cel: Cel, held: Cel = null, held_offset := Vector2.ZERO, held_behind := false) -> void:
+## `held` are extra drawings, on top or behind.
+func show_cel(cel: Cel, held: Array[HeldCel] = []) -> void:
 	_cel = cel
-	_held = held if held else cel.overlay
-	_held_offset = held_offset
-	_held_behind = held_behind
+	_held = held
 	_shadow.position.y = -position.y
 	queue_redraw()
 
@@ -80,21 +76,30 @@ func _draw() -> void:
 		return
 	var flipped := (facing < 0) != _cel.mirrored
 	draw_set_transform(Vector2(_jitter, 0), 0.0, Vector2(-1 if flipped else 1, 1))
-	if _held and _held_behind:
-		_draw_cel(_held, _held_offset)
-	_draw_cel(_cel, Vector2.ZERO)
-	if _held and not _held_behind:
-		_draw_cel(_held, _held_offset)
+	_draw_all(self, _cel, _held)
+
+
+func _draw_all(canvas: CanvasItem, cel: Cel, held: Array[HeldCel]) -> void:
+	for part in held:
+		if part.is_behind:
+			_draw_cel(canvas, part.cel, part.offset)
+	_draw_cel(canvas, cel, Vector2.ZERO)
+	for part in held:
+		if not part.is_behind:
+			_draw_cel(canvas, part.cel, part.offset)
+	if cel.overlay:
+		_draw_cel(canvas, cel.overlay, Vector2.ZERO)
 
 
 ## Every drawing has the feet at the bottom.
-func _draw_cel(cel: Cel, offset: Vector2) -> void:
+func _draw_cel(canvas: CanvasItem, cel: Cel, offset: Vector2) -> void:
 	var size := Vector2(cel.size, cel.size)
 	var source := Rect2(Vector2(cel.column, cel.row) * cel.size, size)
 	var tint := _flash_color if _flash > 0 else Color.WHITE
-	draw_texture_rect_region(_sheet_for(cel), Rect2(Vector2(-cel.middle, -cel.size) + offset, size), source, tint)
+	for sheet in _sheets_for(cel):
+		canvas.draw_texture_rect_region(sheet, Rect2(Vector2(-cel.middle, -cel.size) + offset, size), source, tint)
 
 
 ## Lets a fighter wear something without a second set of drawings.
-func _sheet_for(cel: Cel) -> Texture2D:
-	return cel.sheet
+func _sheets_for(cel: Cel) -> Array[Texture2D]:
+	return [cel.sheet]

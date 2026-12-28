@@ -66,6 +66,7 @@ func _init() -> void:
 		_every_chain_has_four_endings(side)
 		_the_move_list_is_right(side)
 		_the_gun_page_is_right(side)
+		_he_cycles_through_his_weapons(side)
 		_a_club_hit_leads_to_a_kick(side)
 		_a_shot_cannot_revive_an_old_chain(side)
 		_an_axe_after_a_shot_works(side)
@@ -87,7 +88,7 @@ func _init() -> void:
 	_finisher_chains_start_over()
 	_acid_details()
 	_the_restart_button_needs_a_hold()
-	_he_carries_one_weapon()
+	_he_carries_one_big_weapon()
 	_the_secret_bazooka()
 	_a_worn_out_axe_is_not_dropped()
 	_a_rocket_blows_up_in_view()
@@ -100,7 +101,11 @@ func _init() -> void:
 	_only_one_zombie_answers_a_shrug()
 	_mashing_one_command_loses_the_street()
 	_patient_chops_lose_the_street()
-	_bandages_heal_once()
+	_he_carries_two_small_weapons()
+	_supplies_go_in_the_bag()
+	_bandaging_takes_a_moment()
+	_the_jacket_softens_hits()
+	_the_bag_screen_works()
 	_the_street_locks_and_opens()
 	_the_locked_screen_holds()
 	_pickups_are_reachable()
@@ -940,7 +945,7 @@ func _a_worn_out_axe_is_not_dropped() -> void:
 	arena.hero.has_axe = true
 	arena.hero._axe_wear = Hero.AXE_LIFE
 	arena.add_gun(Gun.handgun(), arena.hero.position.x)
-	arena.hero._drop_weapon()
+	arena.hero._take(CarriedWeapon.of_gun(Gun.rifle()))
 	_check(arena.axes.is_empty() and not arena.hero.has_axe, "a worn-out axe breaks instead of landing on the street")
 
 
@@ -959,37 +964,148 @@ func _a_rocket_blows_up_in_view() -> void:
 	run.arena.free()
 
 
-func _he_carries_one_weapon() -> void:
+func _he_carries_one_big_weapon() -> void:
 	var arena := _arena(1, 400.0)
 	var hero := arena.hero
 	arena.add_axe(305.0).wear = 3
+	arena.axes[0].blood = 2
+	arena.add_gun(Gun.rifle(), 300.0)
+	_play(arena, "5 5e 5", 1)
+	_check(hero.gun != null and hero.weapons().size() == 1, "he picks up the rifle")
+	_play(arena, "5e 5", 1)
+	_check(hero.gun == null and hero.has_axe and hero._axe_wear == 3 and hero._axe_hits == 2 and arena.guns.size() == 1 and hero.stowed.is_empty(), "the axe replaces the rifle, as worn and bloody as it was")
+	_play(arena, "5e 5", 1)
+	_check(hero.gun != null and not hero.carries_axe() and arena.axes.size() == 1 and arena.axes[0].wear == 3 and arena.axes[0].blood == 2, "the rifle replaces the axe, which stays as it was")
+
+
+func _he_carries_two_small_weapons() -> void:
+	var arena := _arena(1, 400.0)
+	var hero := arena.hero
+	hero.has_axe = true
+	for i in 2:
+		arena.add_gun(Gun.handgun(), 300.0)
+		_play(arena, "5 5e 5", 1)
+	_check(hero.weapons().size() == 3 and arena.guns.is_empty() and arena.axes.is_empty(), "an axe and two handguns fit")
+	arena.add_gun(Gun.handgun(), 300.0)
+	var held := hero.gun
+	_play(arena, "5 5e 5", 1)
+	_check(hero.weapons().size() == 3 and arena.guns.size() == 1 and arena.guns[0].gun == held, "for a third handgun he drops the one in his hand")
+	hero.wear(Hero.PANTS)
+	_play(arena, "5 5e 5", 1)
+	_check(hero.weapons().size() == 4 and arena.guns.is_empty(), "the pants have room for it")
+
+
+func _he_cycles_through_his_weapons(side: int) -> void:
+	var arena := _arena(side, 400.0)
+	var hero := arena.hero
+	hero.has_axe = true
+	hero._axe_wear = 4
+	hero._axe_hits = 2
+	var handgun := Gun.handgun()
+	hero.stowed.append(CarriedWeapon.of_gun(handgun))
+	_play(arena, "5w 5*%d" % (Hero.SWAP_TICKS + 1), side)
+	_check(hero.gun == handgun and not hero.has_axe and hero.carries_axe() and hero.state == Hero.State.FREE, "the button swaps the axe for the handgun (side %d)" % side)
+	_play(arena, "5w 5*%d" % (Hero.SWAP_TICKS + 1), side)
+	_check(hero.gun == null and hero.has_axe and hero._axe_wear == 4 and hero._axe_hits == 2, "and back, as worn and bloody as before (side %d)" % side)
+	hero.stowed.clear()
+	_play(arena, "5w 5*30 5a 5*30", side)
+	_check(not hero.has_axe and _started == ["jab"], "with only an axe, the button frees his hands (side %d)" % side)
+	_play(arena, "5w 5*30 5a 5*30", side)
+	_check(hero.has_axe and _started == ["jab", "axe_swing"] or _started[-1] != "jab", "and takes the axe back (side %d), %s" % [side, _started])
+	var none := _arena(side, 400.0)
+	_play(none, "5w 5*3", side)
+	_check(none.hero.state == Hero.State.FREE, "without weapons the button does nothing (side %d)" % side)
+	var fight := _arena(side, 18.0)
+	fight.hero.gun = Gun.handgun()
+	fight.hero.stowed.append(CarriedWeapon.of_axe(0, 0))
+	_play(fight, "5a 5*5 5w 5", side)
+	_check(fight.hero.state == Hero.State.ATTACK, "he can't swap in the middle of a move (side %d)" % side)
+	var hurt := _arena(side, 400.0)
+	hurt.hero.has_axe = true
+	_play(hurt, "5w 5*4", side)
+	hurt.hero.take_hit(1, side, 0)
+	_play(hurt, "5*30", side)
+	_check(hurt.hero.has_axe, "a hit stops the swap (side %d)" % side)
+
+
+func _supplies_go_in_the_bag() -> void:
+	var arena := _arena(1, 400.0)
+	var hero := arena.hero
+	for i in 3:
+		arena.add_bullets(300.0)
+		arena.add_bandage(300.0)
+	_play(arena, "5*2", 1)
+	_check(hero.bag_bullets == 12 and hero.bandages == 3 and arena.bullet_boxes.is_empty(), "he can carry any number of supplies")
 	arena.add_gun(Gun.handgun(), 300.0)
 	_play(arena, "5 5e 5", 1)
-	_check(hero.gun != null and not hero.has_axe, "he picks up the gun")
-	_play(arena, "5e 5", 1)
-	_check(hero.gun == null and hero.has_axe and hero._axe_wear == 3 and arena.guns.size() == 1, "the axe replaces the gun, as worn as it was")
-	_play(arena, "5e 5", 1)
-	_check(hero.gun != null and not hero.has_axe and arena.axes.size() == 1 and arena.axes[0].wear == 3, "the gun replaces the axe, which keeps its wear")
-	hero._axe_hits = 0
-	arena.axes[0].blood = 2
-	_play(arena, "5e 5 5e 5 5e 5", 1)
-	_check(hero.has_axe and hero._axe_hits == 2, "putting the axe down doesn't clean it")
-	arena.add_gun(Gun.rifle(), 302.0)
-	var held: Array[String] = []
-	for i in 3:
-		_play(arena, "5e 5", 1)
-		held.append(hero.gun.id if hero.gun else "axe")
-	held.sort()
-	_check(held == ["axe", "handgun", "rifle"], "picking up again goes through every weapon, %s" % [held])
-	while hero.gun == null or hero.gun.id != "handgun":
-		_play(arena, "5e 5", 1)
-	hero.gun.bullets = 4
-	arena.add_bullets(300.0)
+	_check(hero.gun.bullets == 8 and hero.bag_bullets == 8, "the gun loads from the bag")
+	hero.gun.bullets = 0
+	_play(arena, "5f*8", 1)
+	hero.gun.bullets = 0
+	hero.bag_bullets = 5
+	_play(arena, "5fa 5f*3", 1)
+	_check(hero.gun.bullets == 5 and hero.bag_bullets == 0 and _started.is_empty(), "the trigger of an empty gun loads it")
+	_play(arena, "5*30", 1)
+	hero.gun = null
+	hero.stowed = [CarriedWeapon.of_gun(Gun.rifle())]
+	hero.bag_bullets = 5
+	_play(arena, "5w 5*30", 1)
+	_check(hero.gun.bullets == 4 and hero.bag_bullets == 1, "a rifle shot takes two bullets")
+
+
+func _bandaging_takes_a_moment() -> void:
+	var arena := _arena(1, 400.0)
+	var hero := arena.hero
+	hero.bandages = 2
+	hero.wish(hero.use_bandage)
 	_play(arena, "5*3", 1)
-	_check(hero.gun.bullets == 8 and arena.bullet_boxes.is_empty(), "a box of bullets fills the gun")
-	arena.add_bullets(300.0)
-	_play(arena, "5*3", 1)
-	_check(arena.bullet_boxes.size() == 1, "a full gun leaves the box")
+	_check(hero.state == Hero.State.FREE, "no bandaging at full health")
+	hero.health = 40
+	hero.wish(hero.use_bandage)
+	_play(arena, "5*20", 1)
+	hero.take_hit(5, 1, 0)
+	_play(arena, "5*100", 1)
+	_check(hero.health == 35 and hero.bandages == 2, "a hit interrupts it, but the bandage isn't lost")
+	hero.wish(hero.use_bandage)
+	_play(arena, "5*%d" % (Hero.BANDAGE_TICKS + 2), 1)
+	_check(hero.health == 35 + Hero.HEAL and hero.bandages == 1, "a second later he is healed")
+
+
+func _the_jacket_softens_hits() -> void:
+	var arena := _arena(1, 400.0)
+	arena.add_armor(Hero.JACKET, 300.0)
+	_play(arena, "5*2", 1)
+	_check(Hero.JACKET in arena.hero.armor and arena.armor.is_empty(), "he puts the jacket on by touching it")
+	for i in 10:
+		arena.hero.lose_health(2)
+	_check(arena.hero.health == 85, "every hit hurts a quarter less, small ones too")
+
+
+func _the_bag_screen_works() -> void:
+	var arena := _arena(1, 400.0)
+	var hero := arena.hero
+	hero.has_axe = true
+	hero.stowed = [CarriedWeapon.of_gun(Gun.handgun())]
+	hero.health = 40
+	hero.bandages = 1
+	var bag := BagScreen.new()
+	root.add_child(bag)
+	bag.open(hero)
+	_check(not bag.use(), "the weapon in use can't be taken again")
+	bag.move_choice(Vector2i.DOWN)
+	_check(bag.use() and not bag.visible, "choosing the handgun closes the bag")
+	_play(arena, "5*30", 1)
+	_check(hero.gun != null and hero.stowed.size() == 1, "he takes the handgun out")
+	bag.open(hero)
+	bag.move_choice(Vector2i.DOWN)
+	bag.move_choice(Vector2i.DOWN)
+	_check(bag.use(), "a bandage can be used from the bag")
+	_play(arena, "5*70", 1)
+	_check(hero.health == 75 and hero.bandages == 0, "he bandages himself")
+	bag.open(hero)
+	bag.drop()
+	_check(not hero.carries_axe() and arena.axes.size() == 1, "a weapon can be dropped from the bag")
+	bag.free()
 
 
 func _the_secret_bazooka() -> void:
@@ -1188,8 +1304,9 @@ func _the_gun_page_is_right(side: int) -> void:
 				arena.add_gun(gun, hero.position.x)
 			"club":
 				gun.bullets = 0
-			"bullets":
-				arena.add_bullets(hero.position.x)
+			"swap":
+				hero.gun = null
+				hero.stowed = [CarriedWeapon.of_gun(gun)]
 		var keys: Array = card.keys
 		_play(arena, "5 " + _script_for(keys.slice(0, keys.find("/")) if "/" in keys else keys), side)
 		_play(arena, "5f*3" if "F" in keys else "5*3", side)
@@ -1205,8 +1322,8 @@ func _the_gun_page_is_right(side: int) -> void:
 				works = hero.aim_step > 0
 			"club":
 				works = _started == [gun.empty_move]
-			"bullets":
-				works = gun.bullets == 8
+			"swap":
+				works = hero.gun == gun
 		_check(works, "the gun page's \"%s\" works (side %d)" % [card.title, side])
 	var combo := _gun_arena(side, 18.0, Gun.handgun())
 	_play(combo, _script_for(MoveList.GUN_NOTES[0][2]) + " 5f*4 5*13 2 2 3 3 6a 5*30", side)
@@ -1216,7 +1333,7 @@ func _the_gun_page_is_right(side: int) -> void:
 ## Turns keys from the move list into the notation of _play.
 func _script_for(keys: Array) -> String:
 	var digits: Dictionary[String, String] = {"r": "6", "dr": "3", "d": "2", "dl": "1", "l": "4", "u": "8"}
-	var buttons: Dictionary[String, String] = {"S": "a", "D": "b", "J": "j", "E": "e", "T": "t", "A": "p"}
+	var buttons: Dictionary[String, String] = {"S": "a", "D": "b", "J": "j", "E": "e", "T": "t", "A": "p", "Q": "w"}
 	var script := ""
 	var token := ""
 	for key: String in keys:
@@ -1611,20 +1728,6 @@ func _gap_to_nearest(arena: Arena) -> float:
 	return gap
 
 
-func _bandages_heal_once() -> void:
-	var arena := _arena(1, 1500.0)
-	arena.add_bandage(330.0)
-	_play(arena, "6*30", 1)
-	_check(arena.bandages.size() == 1, "a bandage is not wasted at full health")
-	arena.hero.health = 40
-	_play(arena, "4*30", 1)
-	_check(arena.hero.health == 40 + BandagePickup.HEAL and arena.bandages.is_empty(), "a bandage heals on touch, once")
-	arena.add_bandage(arena.hero.position.x)
-	arena.hero.health = 90
-	_play(arena, "5", 1)
-	_check(arena.hero.health == Hero.MAX_HEALTH, "healing stops at full health")
-
-
 func _the_street_locks_and_opens() -> void:
 	var run := _street()
 	var right := InputFrame.create(Vector2i(1, 0))
@@ -1671,7 +1774,7 @@ func _pickups_are_reachable() -> void:
 	var run := _street()
 	for wave in run.waves:
 		var edge := StreetRun.VIEW / 2.0
-		for x: float in StreetRun.AXES + StreetRun.BANDAGES:
+		for x: float in StreetRun.AXES + StreetRun.BANDAGES + StreetRun.HANDGUNS + [StreetRun.RIFLE, StreetRun.PANTS, StreetRun.JACKET] + StreetRun.BULLETS:
 			var off := absf(x - wave.center)
 			_check(off <= edge - Arena.EDGE + BandagePickup.REACH or off >= edge + 16.0, "pickup at %d is in reach or out of sight in the wave at %d" % [x, wave.center])
 
@@ -1897,7 +2000,7 @@ func _play(arena: Arena, script: String, side: int) -> void:
 		var direction := Vector2i((digit % 3 - 1) * side, 1 - floori(digit / 3.0))
 		var pressed: Array[String] = []
 		for letter in parts[0].substr(1):
-			pressed.append({"a": "attack_a", "b": "attack_b", "j": "jump", "e": "pickup", "t": "throw", "p": "parry", "f": "shoot"}[letter])
+			pressed.append({"a": "attack_a", "b": "attack_b", "j": "jump", "e": "pickup", "t": "throw", "p": "parry", "f": "shoot", "w": "switch"}[letter])
 		for i in (int(parts[1]) if parts.size() > 1 else 1):
 			arena.step(InputFrame.create(direction, pressed))
 

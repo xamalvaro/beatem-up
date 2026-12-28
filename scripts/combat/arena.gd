@@ -44,6 +44,7 @@ var axes: Array[AxePickup] = []
 var bandages: Array[BandagePickup] = []
 var guns: Array[GunPickup] = []
 var bullet_boxes: Array[BulletPickup] = []
+var armor: Array[ArmorPickup] = []
 var thrown_axes: Array[ThrownAxe] = []
 var acids: Array[Acid] = []
 var rockets: Array[Rocket] = []
@@ -113,6 +114,14 @@ func add_bullets(x: float) -> BulletPickup:
 	return pickup
 
 
+func add_armor(id: String, x: float) -> ArmorPickup:
+	var pickup := ArmorPickup.new(id)
+	pickup.position.x = x
+	armor.append(pickup)
+	add_child(pickup)
+	return pickup
+
+
 func add_bandage(x: float) -> BandagePickup:
 	var bandage := BandagePickup.new()
 	bandage.position.x = x
@@ -131,8 +140,7 @@ func step(frame: InputFrame) -> void:
 	_land_bowling_hits()
 	_fly_axes()
 	_fly_rockets()
-	_use_bandages()
-	_use_bullets()
+	_pick_up_supplies()
 	_land_zombie_strikes()
 	_fly_acid()
 	_clear_the_dead()
@@ -176,27 +184,33 @@ func _on_gun_picked_up() -> void:
 			return
 
 
-func _on_weapon_dropped(gun: Gun, axe_wear: int, axe_blood: int) -> void:
-	if gun:
-		_just_dropped = add_gun(gun, hero.position.x)
+func _on_weapon_dropped(weapon: CarriedWeapon) -> void:
+	if weapon.gun:
+		_just_dropped = add_gun(weapon.gun, hero.position.x)
 		return
 	var axe := add_axe(hero.position.x)
-	axe.wear = axe_wear
-	axe.blood = axe_blood
+	axe.wear = weapon.axe_wear
+	axe.blood = weapon.axe_blood
 	_just_dropped = axe
 
 
-func _use_bullets() -> void:
-	for box in bullet_boxes:
-		box.tick()
-	if hero.gun == null or hero.gun.is_full():
-		return
-	for box in bullet_boxes:
-		if box.is_touching(hero):
-			hero.reload()
-			bullet_boxes.erase(box)
-			box.queue_free()
-			return
+## Bandages, bullets and armor go straight into his bag, however many he has.
+func _pick_up_supplies() -> void:
+	for i in range(bullet_boxes.size() - 1, -1, -1):
+		bullet_boxes[i].tick()
+		if bullet_boxes[i].is_touching(hero):
+			hero.bag_bullets += BulletPickup.BULLETS
+			bullet_boxes.pop_at(i).queue_free()
+	for i in range(bandages.size() - 1, -1, -1):
+		bandages[i].tick()
+		if bandages[i].is_touching(hero):
+			hero.bandages += 1
+			bandages.pop_at(i).queue_free()
+	for i in range(armor.size() - 1, -1, -1):
+		armor[i].tick()
+		if armor[i].is_touching(hero):
+			hero.wear(armor[i].id)
+			armor.pop_at(i).queue_free()
 
 
 ## The bullet arrives at once. It stops at the first zombie unless it pierces,
@@ -281,15 +295,6 @@ func _fly_axes() -> void:
 		if axe.done:
 			thrown_axes.remove_at(i)
 			axe.queue_free()
-
-
-func _use_bandages() -> void:
-	for i in range(bandages.size() - 1, -1, -1):
-		var bandage := bandages[i]
-		bandage.tick()
-		if bandage.is_touching(hero) and hero.heal(BandagePickup.HEAL):
-			bandages.remove_at(i)
-			bandage.queue_free()
 
 
 func _on_axe_thrown() -> void:

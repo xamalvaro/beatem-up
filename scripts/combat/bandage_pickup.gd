@@ -1,6 +1,6 @@
 class_name BandagePickup
 extends Node2D
-## Heals the hero on touch, and waits on the street while they are at full health.
+## A bandage for his bag. Using it takes a moment.
 
 const SHEET: Texture2D = preload("res://assets/item animations/Bandage.png")
 const REACH := 10.0

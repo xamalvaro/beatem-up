@@ -1,5 +1,5 @@
 class_name MoveListScreen
-extends CanvasLayer
+extends MenuScreen
 ## The move list: four pages of moves, each played by the hero next to its keys.
 
 const PAGES: Array[String] = ["MOVES", "COMBOS", "WITH THE AXE", "WITH A GUN"]
@@ -7,18 +7,11 @@ const HINTS: Array[String] = [
 	"Hold down to crouch. Grabbed? Mash any button to break free.",
 	"Zombies shrug off repeats and loose hits. Do chains and specials.",
 	"It breaks after 10 hits. Dripping blood? The next hit sticks: kick.",
-	"He carries one weapon at a time. Shots alone won't save you: mix them into combos."]
+	"Shots alone won't save you: mix them into combos."]
 const AXE_PAGE := 2
 const LAST_PAGE := 3
 const POWER: Array[Array] = [["2 hits", 0.66, "x2"], ["3 hits", 0.83, "x2.5"], ["4 hits", 1.0, "x3"]]
-const GOLD := Color("ffd65a")
-const TEXT := Color("eef0ff")
-const SOFT := Color("b9bee0")
 const TAB_COLOR := Color("d63030")
-const CARD := Color("171732b0")
-const CARD_EDGE := Color("2c2d55")
-const GOLD_CARD := Color("2b2133c0")
-const GOLD_EDGE := Color("e0a92e")
 ## Skips most of the first rest, so something moves right away.
 const FIRST_TICK := (MoveLoop.REST_TICKS - 6) * MoveLoop.SLOWDOWN
 const KEY := 36.0
@@ -30,18 +23,9 @@ const GAP := 14.0
 const AXE_ROOM := 152.0
 
 var page := 0
-var _canvas := Node2D.new()
 var _tick := FIRST_TICK
 ## Only for the pictures.
 var _gun := Gun.handgun()
-
-
-func _init() -> void:
-	layer = 5
-	# Laid out on a 1280x720 page.
-	_canvas.scale = Vector2(0.25, 0.25)
-	_canvas.draw.connect(_draw_page)
-	add_child(_canvas)
 
 
 func open() -> void:
@@ -94,16 +78,16 @@ func _draw_header() -> void:
 func _draw_footer() -> void:
 	KeyIcons.draw_key(_canvas, "r", Vector2(LEFT, 652), 34)
 	_write("the way he faces", Vector2(LEFT + 46, 676), 18, SOFT)
-	var x := 292.0
+	var x := 256.0
 	if KeyIcons.for_gamepad:
 		x = 1040.0
 	else:
 		_write("Gamepad", Vector2(x, 676), 18, SOFT)
 		x += 96.0
-		for key: String in ["S", "D", "J", "A", "E", "T", "F"]:
+		for key: String in ["S", "D", "J", "A", "E", "T", "F", "Q", "I"]:
 			x += KeyIcons.draw_key(_canvas, key, Vector2(x, 652), 34) + 5.0
 			_write(KeyIcons.name_of(key, true), Vector2(x, 676), 18, TEXT)
-			x += 26.0 + 10.0 * KeyIcons.name_of(key, true).length()
+			x += 18.0 + 10.0 * KeyIcons.name_of(key, true).length()
 	x = maxf(x, 1052.0) if KeyIcons.for_gamepad else x + 14.0
 	x += KeyIcons.draw_key(_canvas, "TAB", Vector2(x, 652), 34) + 8.0
 	_write("open / close", Vector2(x, 676), 18, SOFT)
@@ -176,8 +160,8 @@ func _draw_gun_picture(what: String, feet: Vector2) -> void:
 	match what:
 		"pickup":
 			_draw_picture(GunPickup.SHEET, Rect2(0, 0, 32, 16), feet + Vector2(-48, -70), 3.0)
-		"bullets":
-			_draw_picture(BulletPickup.SHEET, Rect2(0, 0, 32, 16), feet + Vector2(-42, -80), 3.0)
+		"swap":
+			_draw_swap(feet)
 		"club":
 			_draw_hero("gun_whip", feet, false)
 		"turn":
@@ -189,13 +173,14 @@ func _draw_gun_picture(what: String, feet: Vector2) -> void:
 				_draw_picture(GunEffects.FLASH, Rect2(0, 0, 16, 16), feet + Vector2(_gun.muzzle_at(0, 1) + Vector2(0, -9)) * 3.0, 3.0)
 
 
+func _draw_swap(feet: Vector2) -> void:
+	var steps := HeroMoves.drawing_steps(CarriedWeapon.of_gun(_gun))
+	_draw_cel(steps[_tick / 12 % steps.size()], feet, false, 3.0)
+
+
 func _draw_aiming(step: int, feet: Vector2) -> void:
 	_draw_cel(HeroMoves.aim(step), feet, false, 3.0)
 	_draw_cel(_gun.drawing(step), feet, false, 3.0)
-
-
-func _draw_picture(sheet: Texture2D, part: Rect2, at: Vector2, zoom: float) -> void:
-	_canvas.draw_texture_rect_region(sheet, Rect2(at, part.size * zoom), part)
 
 
 ## `area` is as wide as the grid and as high as one row.
@@ -239,16 +224,7 @@ func _draw_cel(cel: Cel, feet: Vector2, with_axe: bool, zoom: float) -> void:
 	_canvas.draw_set_transform(Vector2.ZERO)
 
 
-func _box(box: Rect2, gold: bool) -> void:
-	_canvas.draw_rect(box, GOLD_CARD if gold else CARD)
-	_canvas.draw_rect(box, GOLD_EDGE if gold else CARD_EDGE, false, 2.0)
-
-
 func _step(number: String, title: String, at: Vector2) -> void:
 	_canvas.draw_rect(Rect2(at, Vector2(34, 34)), GOLD)
 	_write(number, at + Vector2(10, 25), 22, KeyIcons.INK)
 	_write(title, at + Vector2(46, 26), 24, TEXT)
-
-
-func _write(text: String, at: Vector2, size: int, color: Color, font: Font = KeyIcons.bold) -> void:
-	_canvas.draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)

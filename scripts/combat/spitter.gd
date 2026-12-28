@@ -70,8 +70,8 @@ func _show_own_state() -> void:
 	show_cel(Cel.at(_spit_windup if state == State.SPIT_WINDUP else _spit, _state_tick))
 
 
-func _sheet_for(cel: Cel) -> Texture2D:
-	return LOOKS.get(cel.sheet, cel.sheet)
+func _sheets_for(cel: Cel) -> Array[Texture2D]:
+	return [LOOKS.get(cel.sheet, cel.sheet)]
 
 
 static func _attack(column: int, ticks: int) -> Cel:

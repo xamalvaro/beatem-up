@@ -13,9 +13,11 @@ const SPAWN_MARGIN := 20.0
 const MAX_ALIVE := 4
 const AXES: Array[float] = [300.0, 800.0]
 const BANDAGES: Array[float] = [600.0, 960.0]
-const HANDGUN := 520.0
-const RIFLE := 900.0
-const BULLETS: Array[float] = [660.0, 840.0, 1000.0, 1180.0]
+const HANDGUNS: Array[float] = [520.0, 1040.0]
+const RIFLE := 920.0
+const PANTS := 700.0
+const JACKET := 870.0
+const BULLETS: Array[float] = [660.0, 1000.0]
 
 signal wave_started(number: int)
 signal wave_cleared(number: int)
@@ -46,7 +48,10 @@ func _init() -> void:
 		arena.add_axe(x)
 	for x in BANDAGES:
 		arena.add_bandage(x)
-	arena.add_gun(Gun.handgun(), HANDGUN)
+	for x in HANDGUNS:
+		arena.add_gun(Gun.handgun(), x)
+	arena.add_armor(Hero.PANTS, PANTS)
+	arena.add_armor(Hero.JACKET, JACKET)
 	arena.add_gun(Gun.rifle(), RIFLE)
 	for x in BULLETS:
 		arena.add_bullets(x)

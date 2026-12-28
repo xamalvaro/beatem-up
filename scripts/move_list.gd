@@ -2,7 +2,8 @@ class_name MoveList
 extends RefCounted
 ## What the move list shows. The tests play every entry, so it can't be wrong.
 
-## Keys: S punch, D kick, J jump, E pick up, T throw, A parry, F aim, and arrows for a
+## Keys: S punch, D kick, J jump, E pick up, T throw, A parry, F aim, Q next weapon,
+## I bag, and arrows for a
 ## hero who faces right: r, dr, d, dl, l, u. "+" is at the same time, ">" is one after the other, "/" is either one.
 ## An entry with `chain` only works after two hits.
 const TWO_HITS: Array[String] = ["S", ">", "S"]
@@ -44,14 +45,14 @@ const AXE_FINISHERS: Array[Dictionary] = [
 	{"move": "axe_whirlwind", "keys": ["d", "dl", "l", "+", "D"], "chain": true, "note": "hits all around, then the axe flies off"},
 ]
 const GUN_CARDS: Array[Dictionary] = [
-	{"title": "Pick up a gun", "keys": ["E"], "note": "drops his old weapon", "shows": "pickup"},
+	{"title": "Pick up a gun", "keys": ["E"], "note": "one big weapon, two small", "shows": "pickup"},
 	{"title": "Aim", "keys": ["F"], "note": "hold it, he stands still", "shows": "aim"},
 	{"title": "Shoot", "keys": ["F", "+", "S"], "note": "hold F, press S", "shows": "shoot"},
 	{"title": "Turn the gun", "keys": ["F", "+", "u", "/", "d"], "note": "for zombies in the air", "shows": "turn"},
-	{"title": "Empty? Hit with it", "keys": ["F", "+", "S"], "note": "until you find bullets", "shows": "club"},
-	{"title": "Bullets", "keys": [], "note": "walk over the box", "shows": "bullets"},
+	{"title": "Empty? Hit with it", "keys": ["F", "+", "S"], "note": "bullets load by themselves", "shows": "club"},
+	{"title": "Next weapon", "keys": ["Q"], "note": "between moves", "shows": "swap"},
 ]
 const GUN_NOTES: Array[Array] = [
 	["Handgun", "A shot keeps your combo going:", ["S", ">", "S", ">", "F", "+", "S"], "then a finisher"],
-	["Rifle", "Slow, but one bullet knocks down the whole line.", [], ""],
+	["Rifle", "Slow, but one bullet knocks down the whole line.", ["I"], "opens the bag: bandages, armor and weapons"],
 ]

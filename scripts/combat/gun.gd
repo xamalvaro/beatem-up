@@ -20,8 +20,10 @@ var id := ""
 var title := ""
 var bullets := 0
 var capacity := 0
-## Bullets in one box from the street.
-var box := 0
+## Bullets from the bag that one shot takes. 0 means it can't be loaded.
+var bullet_cost := 0
+## Goes on his back. The rest hang on his hips.
+var is_big := false
 var hit := Hit.new()
 ## Goes through everyone in the line instead of stopping at the first.
 var pierces := false
@@ -43,7 +45,7 @@ static func handgun() -> Gun:
 	gun.id = "handgun"
 	gun.title = "Handgun"
 	gun.capacity = 8
-	gun.box = 4
+	gun.bullet_cost = 1
 	gun.bullets = 4
 	gun.shot_ticks = 14
 	gun.muzzles = HANDGUN_MUZZLES
@@ -62,7 +64,8 @@ static func rifle() -> Gun:
 	gun.id = "rifle"
 	gun.title = "Rifle"
 	gun.capacity = 4
-	gun.box = 2
+	gun.bullet_cost = 2
+	gun.is_big = true
 	gun.bullets = 2
 	gun.shot_ticks = 38
 	gun.muzzles = RIFLE_MUZZLES
@@ -86,6 +89,7 @@ static func bazooka() -> Gun:
 	gun.bullets = 1
 	gun.shot_ticks = 44
 	gun.is_bazooka = true
+	gun.is_big = true
 	gun.sheet = preload("res://assets/guns/bazooka.png")
 	gun.picture = 2
 	gun.hit.damage = Zombie.MAX_HEALTH
@@ -96,12 +100,13 @@ static func bazooka() -> Gun:
 	return gun
 
 
-func is_full() -> bool:
-	return bullets >= capacity or box == 0
-
-
-func reload() -> void:
-	bullets = mini(bullets + box, capacity)
+## Loads what fits, and returns how many bullets it took from the bag.
+func load_from(bag_bullets: int) -> int:
+	if bullet_cost == 0:
+		return 0
+	var shots := mini(capacity - bullets, bag_bullets / bullet_cost)
+	bullets += shots
+	return shots * bullet_cost
 
 
 static func direction(step: int, facing: int) -> Vector2:
@@ -120,13 +125,6 @@ func drawing(step: int) -> Cel:
 	if is_bazooka:
 		column = 1 if bullets == 0 else 0
 	return _cel(column)
-
-
-## On his back while he isn't aiming. The handgun is small enough to hide.
-func drawing_on_back(lies_flat: bool) -> Cel:
-	if id == "handgun":
-		return null
-	return _cel(0 if lies_flat or is_bazooka else 6)
 
 
 func _cel(column: int) -> Cel:
