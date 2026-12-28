@@ -7,6 +7,9 @@ signal hit_landed(at: Vector2, hit: Hit)
 signal combo_changed(hits: int, damage: int)
 signal axe_stuck(at: Vector2)
 signal hero_hurt(at: Vector2)
+signal zombie_cut(at: Vector2)
+## A zombie took no notice, because the player keeps repeating one attack.
+signal hit_shrugged_off(at: Vector2)
 
 ## Fighters stay this far inside the edges of the screen or street.
 const EDGE := 12.0
@@ -34,6 +37,7 @@ var zombies: Array[Zombie] = []
 var axes: Array[AxePickup] = []
 var bandages: Array[BandagePickup] = []
 var thrown_axes: Array[ThrownAxe] = []
+var acids: Array[Acid] = []
 var combo_hits := 0
 var combo_damage := 0
 var left_wall := EDGE
@@ -48,7 +52,17 @@ func _init() -> void:
 
 
 func add_zombie(x: float) -> Zombie:
-	var zombie := Zombie.new()
+	return _add(Zombie.new(), x)
+
+
+func add_spitter(x: float) -> Spitter:
+	var spitter := Spitter.new()
+	spitter.spat.connect(_on_spat)
+	_add(spitter, x)
+	return spitter
+
+
+func _add(zombie: Zombie, x: float) -> Zombie:
 	zombie.position.x = x
 	zombie.facing = -1
 	zombie.set_order(zombies.size())
@@ -88,10 +102,12 @@ func step(frame: InputFrame) -> void:
 	_fly_axes()
 	_use_bandages()
 	_land_zombie_strikes()
+	_fly_acid()
 	_clear_the_dead()
 	if combo_hits > 0 and not zombies.any(func(zombie: Zombie) -> bool: return zombie.is_reeling()):
 		combo_hits = 0
 		combo_damage = 0
+		hero.end_combo()
 
 
 func _tick_zombies() -> void:
@@ -99,7 +115,7 @@ func _tick_zombies() -> void:
 	var queue: Array[Zombie] = []
 	for zombie in zombies:
 		attackers += int(zombie.is_attacking())
-		if zombie.is_alive():
+		if zombie.is_alive() and not zombie is Spitter:
 			queue.append(zombie)
 	queue.sort_custom(func(a: Zombie, b: Zombie) -> bool: return _distance(a) < _distance(b))
 	for zombie in zombies:
@@ -153,9 +169,44 @@ func _on_axe_picked_up() -> void:
 func _land_zombie_strikes() -> void:
 	for zombie in zombies:
 		if zombie.is_striking() and zombie.strike_box().intersects(hero.body_box()):
-			if hero.take_hit(Zombie.LUNGE_DAMAGE, zombie.facing, STRIKE_FREEZE):
+			if hero.try_parry(zombie.position.x):
+				zombie.get_parried(-zombie.facing)
+			elif hero.take_hit(Zombie.LUNGE_DAMAGE, zombie.facing, STRIKE_FREEZE):
 				zombie.on_strike_landed(STRIKE_FREEZE)
 				hero_hurt.emit(hero.position + Vector2(0, -18))
+
+
+func _on_spat(from: Vector2, direction: int) -> void:
+	var acid := Acid.new(from, direction)
+	acids.append(acid)
+	add_child(acid)
+
+
+func _fly_acid() -> void:
+	for i in range(acids.size() - 1, -1, -1):
+		var acid := acids[i]
+		acid.tick()
+		if acid.is_gone():
+			acids.remove_at(i)
+			acid.queue_free()
+		elif acid.is_returned and not acid.is_splashing:
+			_hit_with_acid(acid)
+		elif not acid.is_splashing and acid.box().intersects(hero.body_box()):
+			if hero.try_parry(acid.position.x - acid.direction * 20.0):
+				acid.send_back(hero.facing)
+			elif hero.take_hit(Acid.DAMAGE, acid.direction, STRIKE_FREEZE):
+				acid.splash()
+				hero_hurt.emit(acid.position)
+
+
+func _hit_with_acid(acid: Acid) -> void:
+	for zombie in zombies:
+		if zombie.is_alive() and zombie.can_be_hit() and acid.box().intersects(zombie.body_box()):
+			_apply(HeroMoves.acid_kill if zombie is Spitter else HeroMoves.acid_hit, zombie, acid.direction)
+			acid.splash()
+			return
+	if acid.position.x < left_wall - 40.0 or acid.position.x > right_wall + 40.0:
+		acid.splash()
 
 
 func _clear_the_dead() -> void:
@@ -195,11 +246,20 @@ func _land_hero_hits() -> void:
 	for zombie: Zombie in reached:
 		if not hero.can_hit(zombie) or (hit.one_target and not zombie.is_alive()):
 			continue
+		var is_behind := (zombie.position.x - hero.position.x) * hero.facing < 0.0
+		if not hero.move.reaches(is_behind, hero.move_tick):
+			continue
 		var away := hero.facing
 		if hit.both_sides and zombie.position.x != hero.position.x:
 			away = 1 if zombie.position.x > hero.position.x else -1
 		var sticks := hero.will_stick() and zombie.is_alive() and zombie.state != Zombie.State.AIRBORNE
-		_apply(hit, zombie, away)
+		if hero.is_stale() and not sticks:
+			_shrug_off(zombie, away)
+		else:
+			_apply(hit, zombie, away, hero.power)
+			if hero.move.cuts and not zombie.is_alive():
+				zombie.cut_in_half()
+				zombie_cut.emit(zombie.position + Vector2(0, -22))
 		hero.on_hit_landed(zombie)
 		if sticks:
 			zombie.get_stuck()
@@ -222,16 +282,24 @@ func _land_bowling_hits() -> void:
 				_apply(HeroMoves.bowl_hit, other, 1 if ball.velocity.x > 0 else -1)
 
 
-func _apply(hit: Hit, zombie: Zombie, away: int) -> void:
+## `power` over 1 is a finisher, which long combos don't weaken.
+func _apply(hit: Hit, zombie: Zombie, away: int, power := 1.0) -> void:
 	var scale_by := clampf(1.0 - DAMAGE_FALLOFF * (combo_hits - 1), MIN_DAMAGE_SCALE, 1.0)
-	if hit.kills:
-		scale_by = 1.0
+	if hit.kills or power > 1.0:
+		scale_by = power
 	var damage := maxi(roundi(hit.damage * scale_by), 1)
 	zombie.take_hit(hit, damage, away)
 	combo_hits += 1
 	combo_damage += damage
 	hit_landed.emit(zombie.position + Vector2(-5 * away, -18), hit)
 	combo_changed.emit(combo_hits, combo_damage)
+
+
+## The zombie answers only while the crowd has a turn left.
+func _shrug_off(zombie: Zombie, away: int) -> void:
+	var attackers := zombies.filter(func(other: Zombie) -> bool: return other.is_attacking()).size()
+	zombie.shrug_off(hero, zombie.fights_back and attackers < MAX_ATTACKERS)
+	hit_shrugged_off.emit(zombie.position + Vector2(-5 * away, -18))
 
 
 ## Keeps fighters from standing inside each other, and inside the street.

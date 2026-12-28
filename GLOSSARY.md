@@ -1,7 +1,7 @@
 # Glossary
 
 - **Tick**: one step of the fight. There are 60 per second. All combat timing is counted in ticks.
-- **Cel**: one 32x32 drawing from a sprite sheet, shown for some ticks.
+- **Cel**: one drawing from a sprite sheet (32x32, or larger when the axe is drawn in), shown for some ticks.
 - **Move**: one attack. It has startup (winding up), active (can hit) and recovery (can't act).
 - **Normal**: a move from one button, such as the jab.
 - **Special**: a move from a motion plus a button, such as the breach shove.
@@ -12,6 +12,14 @@
 - **Hitstop**: the short freeze when a hit lands.
 - **Stun**: how long a zombie can't act after a hit.
 - **Launch**: a hit that sends a zombie into the air.
+- **Finisher**: the stronger version of a special, used right after a chain of two or more landed moves.
+- **Axe finisher**: the finisher he does while holding the axe: Rising axe instead of Sky breaker, and Axe whirlwind instead of Whirlwind. It never sticks and leaves the axe clean.
+- **Falling chop**: down + D in a jump with the axe. It cuts one zombie in half, then he has to recover. No chain is needed.
+- **Shrug off**: a zombie taking no damage from a hit, and grabbing back, because the player repeated one command too often or landed too many loose hits.
+- **Loose hit**: a hit that is neither a special nor the third move of a chain. After 6, zombies shrug off everything but those two. They forget one loose hit every two and a half seconds.
+- **Parry**: a tap just before a lunge, grab or acid lands. It stuns the zombie or sends the acid back. It works from both sides and in the air, and a success has no cooldown. After a miss he is open for a moment and can't parry for one second.
+- **Spitter**: a zombie that keeps its distance and spits acid.
+- **Axe life**: an axe breaks after 10 swings that hit, the Rising axe and the Falling chop included. The marks under the health bar show what is left.
 - **Bowl**: a shoved zombie knocking over the ones behind it.
 - **Combo**: hits that land before the zombie recovers.
 - **Wind-up**: the warning a zombie gives before it attacks.
@@ -21,7 +29,12 @@
 - **Street run**: one attempt at the street, from the start until the hero wins or is knocked out.
 - **Wave**: one group of zombies. The screen is locked until all of them are dead.
 - **Bandage**: heals the hero on touch. It stays on the street while they are at full health.
-- **Drop kick**: the attack from a jump. It kills the nearest zombie in one hit, then leaves the hero down, hit or miss.
-- **Down**: the hero is on the ground after a drop kick, can't act, and can be hurt or grabbed.
+- **Drop kick**: the attack from a jump. It flies far forward, kills the nearest zombie in one hit, then leaves the hero down, hit or miss.
+- **Flying kick**: the special with down, down-forward, forward + D. A short hop that bounces off a zombie, then leaves the hero down, hit or miss. As a finisher it is the Rocket kick, which goes through everyone in front and also leaves him down.
+- **Down**: the hero is on the ground after a drop kick, a flying kick or a Rocket kick, can't act, and can be hurt or grabbed.
 - **Stuck axe**: after three axe hits in a row, the fourth stays in the zombie until the hero kicks it off. Any other hit resets the count.
 - **Slam**: the heavy axe attack from pressing both attack buttons together.
+- **Strap**: the belt across his chest while he has the axe. It holds the axe on his back.
+- **Draw / put away**: taking the axe off his back during the startup of a swing, and hanging it back up afterward.
+- **Move list**: the three screens that show each move with its keys. The fight waits while it is open.
+- **Input display**: the row at the top of the screen with the player's last inputs and how many ticks each was held.

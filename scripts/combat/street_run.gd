@@ -25,8 +25,8 @@ var ticks := 0
 var best_combo := 0
 var waves: Array[Wave] = [
 	Wave.create(400.0, [12, 90, -240]),
-	Wave.create(740.0, [12, -36, 180, -360, 480]),
-	Wave.create(1110.0, [12, -30, 90, -240, 360, -540, 660]),
+	Wave.create(740.0, [12, -36, 180, -360, 480], [2]),
+	Wave.create(1110.0, [12, -30, 90, -240, 360, -540, 660], [2, 5]),
 ]
 var _screen_locked := false
 var _wave_tick := 0
@@ -82,7 +82,11 @@ func _run_wave() -> void:
 	if _arrived < wave.arrivals.size():
 		var next := wave.arrivals[_arrived]
 		if _wave_tick >= next.tick and alive < MAX_ALIVE:
-			arena.add_zombie(view_left() + (VIEW + SPAWN_MARGIN if next.from_right else -SPAWN_MARGIN))
+			var x := view_left() + (VIEW + SPAWN_MARGIN if next.from_right else -SPAWN_MARGIN)
+			if next.spits:
+				arena.add_spitter(x)
+			else:
+				arena.add_zombie(x)
 			_arrived += 1
 	elif arena.zombies.is_empty():
 		_clear_wave()

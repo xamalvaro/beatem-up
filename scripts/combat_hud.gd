@@ -1,28 +1,28 @@
 class_name CombatHud
 extends CanvasLayer
-## Health bar, combo counter, move names, move list, banners and the end screen.
+## Health bar, combo counter, move names, inputs, banners and the end screen.
 
 const HEALTH_SIZE := Vector2(80, 6)
 const COMBO_LINGER := 50
 const MOVE_LINGER := 50
+const WARNING_LINGER := 80
 const BANNER_LINGER := 80
-const HELP := """S punch   D kick   Space jump   Down crouch
-S S S / S S D / S S Down+S  chains
-Down, Down-Fwd, Fwd + S  shove    + D  flying kick
-Down, Down-Back, Back + D  spinning sweep
-Fwd, Down, Down-Fwd + S  uppercut, then Space, S
-E pick up axe   T throw it   S+D together: axe slam
-Jump, then S or D  drop kick: kills, but leaves you down
-Axe dripping? Its next hit sticks: kick (D) to free it
-Grabbed? Mash any button to break free
-Gamepad: X punch  Y kick  A jump  B pick up  RB throw
-Tab or Back hides this"""
+const FINISHER_LINGER := 60
+const MOVE_COLOR := Color(0.75, 0.85, 1.0)
+const WARNING_COLOR := Color(1.0, 0.55, 0.3)
+const SHRUGGED_OFF := "Shrugged off! Mix it up"
+const USED_TO_HIM := "Too many loose hits! Do a combo"
+const AXE_BROKE := "The axe broke!"
 
-var _combo := _label(Vector2(8, 16), 14, Color(1.0, 0.84, 0.35))
-var _damage := _label(Vector2(8, 34), 7, Color.WHITE)
-var _move := _label(Vector2(8, 44), 7, Color(0.75, 0.85, 1.0))
-var _help := _label(Vector2(140, 4), 6, Color(0.85, 0.87, 0.95))
+var _combo := _label(Vector2(8, 20), 14, Color(1.0, 0.84, 0.35))
+var _damage := _label(Vector2(8, 38), 7, Color.WHITE)
+var _warning := _label(Vector2(8, 58), 7, WARNING_COLOR)
+var _move := _label(Vector2(8, 48), 7, MOVE_COLOR)
+var _inputs := InputDisplay.new()
+var _axe := AxeMeter.new()
 var _banner := _centered(56, 16)
+var _finisher := _centered(26, 18)
+var _finisher_left := 0
 var _dim := ColorRect.new()
 var _title := _centered(52, 22)
 var _stats := _centered(86, 8)
@@ -32,9 +32,10 @@ var _banner_stays := false
 var _health := ColorRect.new()
 var _combo_left := 0
 var _move_left := 0
+var _warning_left := 0
 
 
-func _init(show_help := true) -> void:
+func _init() -> void:
 	_health.color = Color(0.84, 0.19, 0.19)
 	var back := ColorRect.new()
 	back.color = Color(0.04, 0.03, 0.08)
@@ -44,19 +45,16 @@ func _init(show_help := true) -> void:
 	_health.position = Vector2(10, 8)
 	_health.size = HEALTH_SIZE
 	add_child(_health)
-	_help.visible = show_help
-	var panel := ColorRect.new()
-	panel.color = Color(0.03, 0.02, 0.07, 0.72)
-	panel.show_behind_parent = true
-	panel.position = Vector2(-5, -2)
-	panel.size = Vector2(182, 106)
-	_help.add_child(panel)
+	_axe.position = Vector2(10, 18)
+	add_child(_axe)
+	_inputs.position = Vector2(102, 6)
+	add_child(_inputs)
+	_finisher.add_theme_color_override("font_color", Color(1.0, 0.84, 0.35))
 	_dim.color = Color(0.02, 0.02, 0.06, 0.72)
 	_dim.size = Vector2(320, 180)
 	_dim.visible = false
 	add_child(_dim)
 	move_child(_dim, 0)
-	_help.text = HELP
 
 
 func show_combo(hits: int, damage: int) -> void:
@@ -78,6 +76,7 @@ func show_banner(text: String, stays: bool) -> void:
 
 func show_end(title: String, stats: String, prompt: String) -> void:
 	_banner.text = ""
+	_finisher.text = ""
 	_dim.visible = true
 	_title.text = title
 	_stats.text = stats
@@ -85,27 +84,51 @@ func show_end(title: String, stats: String, prompt: String) -> void:
 
 
 func show_move(move: Move) -> void:
+	if move.finishes != "":
+		show_big(move.title.to_upper() + "!")
 	_move.text = move.title
 	_move_left = MOVE_LINGER
 
 
-func hide_help() -> void:
-	_help.visible = false
+func show_big(text: String) -> void:
+	_finisher.text = text
+	_finisher_left = FINISHER_LINGER
 
 
-func toggle_help() -> void:
-	_help.visible = not _help.visible
+func show_shrugged_off(loose: bool) -> void:
+	_warn(USED_TO_HIM if loose else SHRUGGED_OFF)
+
+
+func show_axe(hits_left: int) -> void:
+	_axe.show_hits(hits_left)
+
+
+func show_axe_broke() -> void:
+	_warn(AXE_BROKE)
+
+
+func _warn(text: String) -> void:
+	_warning.text = text
+	_warning_left = WARNING_LINGER
+
+
+func show_input(frame: InputFrame) -> void:
+	_inputs.record(frame)
 
 
 func tick(combo_running: bool) -> void:
 	if not combo_running:
 		_combo_left = maxi(_combo_left - 1, 0)
 	_move_left = maxi(_move_left - 1, 0)
+	_warning_left = maxi(_warning_left - 1, 0)
 	_banner_left -= 1
+	_finisher_left = maxi(_finisher_left - 1, 0)
+	_finisher.visible = _finisher_left > 0
 	_banner.visible = _banner_left > 0 or (_banner_stays and _banner_left / 20 % 2 == 0)
 	_combo.visible = _combo_left > 0
 	_damage.visible = _combo_left > 0
 	_move.visible = _move_left > 0
+	_warning.visible = _warning_left > 0
 
 
 func _centered(y: float, font_size: int) -> Label:

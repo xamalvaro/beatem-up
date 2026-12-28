@@ -8,12 +8,16 @@ enum State {
 	LUNGE_WINDUP, LUNGE, PRONE,
 	GRAB_WINDUP, GRABBING, STUCK, RECOVER,
 	STUNNED, AIRBORNE, DOWN, RISING, DYING, DEAD,
+	SPIT_WINDUP, SPIT,
 }
 
 const SHEET: Texture2D = preload("res://assets/Don's sprite animation/zombie1_1.png")
 const NEW_SHEET: Texture2D = preload("res://assets/zombie/zombie_moves.png")
+const CUT_SHEET: Texture2D = preload("res://assets/zombie/zombie_cut.png")
+const CUT_FALL_SPEED := 5.0
 const MAX_HEALTH := 60
 const HEIGHT := 28.0
+const SHRUG_FLASH := Color(5, 1.2, 0.6)
 const PRONE_HEIGHT := 10.0
 const DOWN_TICKS := 34
 const SLIDE_FRICTION := 0.16
@@ -39,6 +43,11 @@ const BITE_DAMAGE := 2
 const BITE_EVERY := 24
 const STUCK_DISTANCE := 15.0
 const LOOSE_STUN := 24
+## A parry leaves it reeling this long, enough for a whole combo.
+const PARRY_STUN := 60
+const SHRUG_FREEZE := 3
+## The grab after a shrug bites at once, however fast the player breaks free.
+const ANSWER_DAMAGE := 6
 const HOLD_DISTANCE := 9.0
 const RECOVER_TICKS := 26
 const FIRST_ATTACK_DELAY := 40
@@ -71,6 +80,7 @@ static var _collapse: Array[Cel] = [
 static var _collapsed: Array[Cel] = [_old(5, 1)]
 static var _fall_back: Array[Cel] = [_new(9, 0, 4), _new(9, 1, 5), _new(9, 2, 5), _new(9, 3, 5), _new(9, 4, 5)]
 static var _fallen_back: Array[Cel] = [_new(9, 5)]
+static var _cut: Array[Cel] = [_half(0, 5), _half(1, 6), _half(2, 6), _half(3, 5), _half(4, 6), _half(5)]
 
 ## Off for a training partner, which stands still, never dies, and heals.
 var fights_back := true
@@ -93,6 +103,11 @@ var _limps := false
 var _reaction := _hit_high
 ## Heavy blows knock it over backward, light ones make it crumple.
 var _falls_back := false
+## Attacking because the player repeated a move.
+var _is_answering := false
+var is_cut := false
+## Ticks since a cut zombie reached the ground, where the halves come apart.
+var _cut_ticks := 0
 
 
 func set_order(index: int) -> void:
@@ -102,7 +117,7 @@ func set_order(index: int) -> void:
 
 
 func can_be_hit() -> bool:
-	if not in_view:
+	if not in_view or is_cut:
 		return false
 	match state:
 		State.AIRBORNE:
@@ -157,6 +172,17 @@ func shake_off(away: int) -> void:
 	_enter(State.STUNNED)
 
 
+## The hero knocked its attack aside.
+func get_parried(away: int) -> void:
+	hitstop = Hero.PARRY_FREEZE
+	facing = -away
+	velocity = Vector2(0.8 * away, 0)
+	_is_answering = false
+	_stun_left = PARRY_STUN
+	_reaction = _hit_high
+	_enter(State.STUNNED)
+
+
 ## Lets go without being thrown back, for example when the hero is knocked out.
 func release() -> void:
 	if state == State.GRABBING:
@@ -175,6 +201,17 @@ func come_loose() -> void:
 	if state == State.STUCK:
 		_stun_left = LOOSE_STUN
 		_enter(State.STUNNED)
+
+
+## The killing blow split it. In the air, that also drives it to the ground.
+func cut_in_half() -> void:
+	is_cut = true
+	if on_ground():
+		velocity = Vector2.ZERO
+		_enter(State.DEAD)
+	else:
+		velocity = Vector2(0, CUT_FALL_SPEED)
+		_enter(State.AIRBORNE)
 
 
 ## `away` is 1 or -1, the side the hit pushes toward.
@@ -200,6 +237,21 @@ func take_hit(hit: Hit, damage: int, away: int) -> void:
 	_enter(State.STUNNED if is_alive() or is_bowling else State.DYING)
 
 
+## A hit it saw coming: no damage and no stun. With `strikes_back`
+## the zombie grabs or lunges right away.
+func shrug_off(hero: Hero, strikes_back: bool) -> void:
+	hitstop = SHRUG_FREEZE
+	flash(SHRUG_FLASH)
+	if state == State.AIRBORNE:
+		_air_hits += 1
+	elif is_alive() and not is_attacking() and state != State.PRONE:
+		_recover()
+		if strikes_back:
+			_is_answering = true
+			var in_reach := absf(hero.position.x - position.x) <= GRAB_RANGE
+			_begin_attack(State.GRAB_WINDUP if in_reach else State.LUNGE_WINDUP)
+
+
 func tick(hero: Hero, may_attack: bool, in_front: bool) -> void:
 	if tick_hitstop():
 		# Shaking in place sells the impact while time is frozen.
@@ -215,6 +267,7 @@ func tick(hero: Hero, may_attack: bool, in_front: bool) -> void:
 			if fights_back:
 				_hunt(hero, may_attack, in_front)
 		State.LUNGE_WINDUP:
+			_track(hero)
 			if _state_tick >= LUNGE_WINDUP_TICKS:
 				_enter(State.LUNGE)
 				velocity.x = LUNGE_SPEED * facing
@@ -226,6 +279,7 @@ func tick(hero: Hero, may_attack: bool, in_front: bool) -> void:
 			if _state_tick >= PRONE_TICKS:
 				_enter(State.RISING)
 		State.GRAB_WINDUP:
+			_track(hero)
 			if _state_tick >= GRAB_WINDUP_TICKS:
 				_try_grab(hero)
 		State.GRABBING:
@@ -256,6 +310,8 @@ func tick(hero: Hero, may_attack: bool, in_front: bool) -> void:
 		State.DYING:
 			if _state_tick >= Cel.length_of(_death()):
 				_enter(State.DEAD)
+		_:
+			_tick_own_state()
 	height = PRONE_HEIGHT if state == State.PRONE else HEIGHT
 	_show()
 
@@ -270,7 +326,7 @@ func _hunt(hero: Hero, may_attack: bool, in_front: bool) -> void:
 		if state != State.WALK:
 			_enter(State.WALK)
 		return
-	if may_attack and (attack_delay == 0 or hero.state == Hero.State.DOWN):
+	if may_attack and (attack_delay == 0 or hero.is_recovering()):
 		if distance <= GRAB_RANGE and grab_delay == 0:
 			_begin_attack(State.GRAB_WINDUP)
 			return
@@ -288,17 +344,36 @@ func _hunt(hero: Hero, may_attack: bool, in_front: bool) -> void:
 			_enter(State.IDLE)
 
 
+## For kinds of zombies with states of their own.
+func _tick_own_state() -> void:
+	pass
+
+
+func _show_own_state() -> void:
+	pass
+
+
 func _begin_attack(windup: State) -> void:
 	velocity.x = 0.0
 	attack_delay = ATTACK_DELAY + _spread
 	_enter(windup)
 
 
+## A zombie answering a repeated attack isn't fooled by the hero passing by.
+func _track(hero: Hero) -> void:
+	if _is_answering and hero.position.x != position.x:
+		facing = 1 if hero.position.x > position.x else -1
+
+
 func _try_grab(hero: Hero) -> void:
 	var gap := hero.position.x - position.x
-	var reached := absf(gap) <= GRAB_RANGE + 3.0 and (gap == 0.0 or signf(gap) == facing)
-	if reached and hero.get_grabbed(self):
+	var reached := absf(gap) <= GRAB_RANGE + 3.0 and (gap == 0.0 or signf(gap) == facing) and hero.on_ground()
+	if reached and hero.try_parry(position.x):
+		get_parried(-facing)
+	elif reached and hero.get_grabbed(self):
 		_enter(State.GRABBING)
+		if _is_answering:
+			hero.lose_health(ANSWER_DAMAGE)
 	else:
 		_enter(State.RECOVER)
 
@@ -310,6 +385,7 @@ func _hold(hero: Hero) -> void:
 
 
 func _recover() -> void:
+	_is_answering = false
 	is_bowling = false
 	_air_hits = 0
 	if not fights_back:
@@ -323,6 +399,13 @@ func _enter(new_state: State) -> void:
 
 
 func _show() -> void:
+	if state == State.DEAD:
+		modulate.a = clampf(2.0 - 2.0 * _state_tick / DEAD_TICKS, 0.0, 1.0)
+	if is_cut:
+		show_cel(Cel.at(_cut, _cut_ticks))
+		if on_ground():
+			_cut_ticks += 1
+		return
 	match state:
 		State.IDLE:
 			show_cel(Cel.at(_idle, _state_tick, true))
@@ -352,7 +435,8 @@ func _show() -> void:
 			show_cel(Cel.at(_death(), _state_tick))
 		State.DEAD:
 			show_cel(Cel.at(_fallen_back if _falls_back else _collapsed, 0))
-			modulate.a = clampf(2.0 - 2.0 * _state_tick / DEAD_TICKS, 0.0, 1.0)
+		_:
+			_show_own_state()
 
 
 func _death() -> Array[Cel]:
@@ -365,3 +449,10 @@ static func _old(row: int, column: int, ticks := 1) -> Cel:
 
 static func _new(row: int, column: int, ticks := 1) -> Cel:
 	return Cel.new(NEW_SHEET, row, column, ticks)
+
+
+static func _half(column: int, ticks := 1) -> Cel:
+	var cel := Cel.new(CUT_SHEET, 0, column, ticks)
+	cel.size = 64
+	cel.middle = 32
+	return cel

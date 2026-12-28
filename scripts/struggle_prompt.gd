@@ -14,6 +14,7 @@ var _tick := 0
 func _init(hero: Hero) -> void:
 	_hero = hero
 	z_index = 3
+	visible = false
 
 
 func tick() -> void:

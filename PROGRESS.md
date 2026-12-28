@@ -2,12 +2,54 @@
 
 ## Now
 - Runs in: Claude Projects
-- In progress: moving to Godot 4.8, then a QA sweep
-- Next up: Alvaro picks fixes from the sweep, then the next feature (guns, inventory or puzzles)
+- In progress: PR 17, waiting for Alvaro to try it and merge
+- Not picked yet from the QA sweep: no block, no pause, KICK! prompt without a button
+- Next up: the next feature (guns, inventory or puzzles)
 - Final polish: not yet
 - Scope: https://claude.ai/artifact/Q39274NZE4pncKSpULsE9Y
 
 ## Log (newest first)
+### 2026-12-27: Parry in every direction, restart button
+- Done: the parry works from both sides at once and in the air, has no cooldown after a success, and a miss looks calmer. Restart button (click, or hold R / Start).
+- Evidence: tests for each, both ways. A fresh review found 4 problems, all fixed.
+- Merge danger: two-way door, only the game.
+
+### 2026-12-27: Parry and Spitter
+- Done: a tap on A (LB) within 10 ticks before a hit parries lunges, grabs and acid. The zombie is stunned long enough for a full combo, and acid flies back. A miss leaves him open for 24 ticks and takes the parry away for one second, shown by a bar over his head. The Spitter keeps its distance and spits acid that can be jumped or parried. One is in wave 2, two in wave 3.
+- Decided by Alvaro: both, from three options each, the cooldown, that acid can be parried, and a yes to the video.
+- Evidence: `tools/test.sh` presses parry on every tick around each attack, both ways. In 12 simulated runs each, random pressing won 0 to 2, only parrying won 0, and a simple player won 9. A fresh review found 5 problems, all fixed.
+- Merge danger: two-way door.
+### 2026-12-27: Zombies get used to loose hits, and the axe breaks
+- Done: after 6 loose hits (neither a special nor the third move of a chain) zombies shrug off everything but those two, and they forget one every 2.5 seconds. An axe breaks after 10 swings that hit, and marks under the health bar show what is left.
+- Decided by Alvaro: both rules, each picked from three options.
+- Evidence: `tools/test.sh`. In 12 simulated runs each, pressing buttons at random won 0 without the axe and 3 with it, where it used to win all 12. A slow, simple player won 10 and a strong one 12. With a limit of 5 and no forgetting, random pressing won 0, but the simple player only 5.
+- A fresh review found 5 problems, all fixed. Zombies now also remember a repeated move for 7 seconds instead of 5, which ends the last known way to win with one kick.
+- Merge danger: two-way door.
+### 2026-12-27: Drop kick and flying kick swap how they move
+- Done: the drop kick (from a jump) flies far forward, and the flying kick is a short hop that bounces off the zombie. Both leave the hero down, hit or miss, and so does the Rocket kick, which still goes through everyone in front.
+- Decided by Alvaro: the swap, and that both kicks end with a fall.
+- Evidence: `tools/test.sh`. In simulated runs, repeating either kick, or mixing the two, never won. Combos that end in a kick now win much less often, because the fall leaves him open; combos with the other finishers are about as strong as before.
+- Merge danger: two-way door.
+### 2026-12-27: Move list screens and input display
+- Done: the text move list is now three screens with key icons and the hero playing each move. Tab opens them, and the fight waits meanwhile. The player's own inputs run along the top of the screen, like Street Fighter's training mode. Icons change to gamepad buttons when a gamepad is used.
+- Decided by Alvaro: pictures instead of text, after seeing them, and the input display.
+- Evidence: `tools/test.sh` plays every entry of the move list exactly as shown, both ways. A fresh review found 7 problems, all fixed.
+- Merge danger: two-way door, screens only.
+### 2026-12-27: Axe finishers and the axe on his back
+- Done: Rising axe, Axe whirlwind (he lets go of the axe at the end) and Falling chop (cuts a zombie in half). The axe has a black outline, hangs from a strap on his back, and is drawn and put away with animations. Both whirlwinds now hit behind him only once he has turned around. `tools/draw_axe_art.py` draws the axe sheets.
+- Decided by Alvaro: all of it, after three videos and two rounds of corrections.
+- Evidence: `tools/test.sh`. Drawing the axe adds no delay to a swing. In simulated runs, repeating any single attack never won, the falling chop included, also for a player who waits until zombies stop shrugging it off. A fresh review found 5 problems, all fixed.
+- Merge danger: two-way door.
+### 2026-12-27: Finishers
+- Done: a special after a chain of two or more landed moves becomes a finisher: Battering ram, Rocket kick, Whirlwind or Sky breaker. It does 2x damage after two moves, 2.5x after three, 3x after four. Plain hits do about 20% less.
+- Decided by Alvaro: this reward, that one chain can end in different finishers, and these four, after seeing them in a video.
+- Evidence: `tools/test.sh` plays three chains into all four endings, both ways, with and without the axe. In simulated runs, repeating any single attack never won, and random button mashing won 3 of 6 without the axe.
+- Merge danger: two-way door.
+### 2026-12-27: Forgiving specials, smooth motion, no winning by mashing
+- Done: quarter circles may skip the diagonal and go slower. Movement is drawn between ticks, so it is even on 75, 120 and 144 Hz screens. Zombies shrug off a command used too often (the 4th normal in a row, or a special or drop kick used in 2 of the last 4 hits): no damage, and the zombie grabs back.
+- Decided by Alvaro: the shrug-off rule, picked from three options, and that mashing any one button must not win. Alvaro wants three options with upsides and downsides for every gameplay decision.
+- Evidence: `tools/test.sh`. In simulated runs of the street, repeating any single attack never won, with or without the axe. S S D won 5 of 6 and longer mixes 6 of 6. Pressing all buttons at random still wins. A fresh review found 7 problems, among them a way to win by mashing D with the axe; 6 are fixed. Left as is: a player who waits 5 seconds between bursts of one special can still win.
+- Merge danger: two-way door.
 ### 2026-12-27: Godot 4.8
 - Done: moved from Godot 4.7 to 4.8, the newest stable version, because Alvaro asked for the latest. The first playable version (PR 15) is merged.
 - Evidence: `tools/test.sh` on 4.8, a browser build, and 78 simulated runs of the street that end exactly the same on 4.7 and 4.8.

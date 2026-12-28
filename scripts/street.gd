@@ -5,60 +5,97 @@ const GROUND_Y := 142.0
 const CAMERA_SPEED := 0.12
 const SHAKE_FADE := 0.82
 const HURT_SHAKE := 3.0
+const PARRY_SHAKE := 2.0
 ## Mashing at the end of a fight must not skip the end screen.
 const RESTART_DELAY := 70
+## The same as the dead zone of the actions.
+const STICK_MOVED := 0.4
 
 var run: StreetRun
 var _camera := Camera2D.new()
+var _backdrop := StreetBackdrop.new()
 var _hud: CombatHud
+var _move_list := MoveListScreen.new()
 var _sparks: HitSparks
 var _blood: Blood
+var _finisher_effects: FinisherEffects
 var _struggle: StrugglePrompt
+var _parry_meter: ParryMeter
 var _shake := 0.0
 var _ended_for := 0
 var _button_pressed := false
+var _restart := RestartButton.new()
 
 
 func _ready() -> void:
 	# Read each key the moment it changes instead of once per drawn frame.
 	Input.use_accumulated_input = false
-	add_child(StreetBackdrop.new())
+	add_child(_backdrop)
 	_camera.anchor_mode = Camera2D.ANCHOR_MODE_FIXED_TOP_LEFT
 	add_child(_camera)
-	_start_run(true)
+	add_child(_move_list)
+	add_child(_restart)
+	_restart.restarted.connect(_start_run)
+	_start_run()
 
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventKey:
+		KeyIcons.for_gamepad = false
+	elif event is InputEventJoypadButton or event is InputEventJoypadMotion and absf(event.axis_value) > STICK_MOVED:
+		KeyIcons.for_gamepad = true
 	if (event is InputEventKey or event is InputEventJoypadButton) and event.is_pressed() and not event.is_echo():
 		_button_pressed = true
 
 
 func _physics_process(_delta: float) -> void:
-	run.step(InputFrame.from_devices())
+	_restart.visible = not _move_list.visible
+	# The fight waits while the player reads.
+	if _move_list.visible:
+		_restart.wait_for_release()
+		_tick_move_list()
+		return
+	if Input.is_action_just_pressed("toggle_help") and _ended_for == 0:
+		_move_list.open()
+		return
+	_restart.tick(Input.is_action_pressed("restart"))
+	var frame := InputFrame.from_devices()
+	run.step(frame)
+	_hud.show_input(frame)
 	_sparks.tick()
 	_drip_blood()
 	_blood.tick()
+	_finisher_effects.tick()
 	_struggle.tick()
+	_parry_meter.tick()
 	_hud.tick(run.arena.combo_hits > 0)
 	_camera.position.x = lerpf(_camera.position.x, run.view_left(), CAMERA_SPEED)
+	_backdrop.tick(_camera.position.x)
 	_shake *= SHAKE_FADE
 	_camera.offset = Vector2(randf_range(-_shake, _shake), randf_range(-_shake, _shake))
-	if Input.is_action_just_pressed("toggle_help"):
-		_hud.toggle_help()
 	if run.state in [StreetRun.State.WON, StreetRun.State.LOST]:
 		_ended_for += 1
 		if _ended_for > RESTART_DELAY and _button_pressed:
-			_start_run(false)
+			_start_run()
 	_button_pressed = false
 
 
-func _start_run(show_help: bool) -> void:
+func _tick_move_list() -> void:
+	_button_pressed = false
+	_move_list.turn_page(int(Input.is_action_just_pressed("move_right")) - int(Input.is_action_just_pressed("move_left")))
+	_move_list.tick()
+	if Input.is_action_just_pressed("toggle_help") or Input.is_action_just_pressed("jump"):
+		_move_list.visible = false
+
+
+func _start_run() -> void:
+	_restart.wait_for_release()
 	if run:
 		run.arena.queue_free()
 		_hud.queue_free()
 	_ended_for = 0
 	run = StreetRun.new()
-	_hud = CombatHud.new(show_help)
+	_hud = CombatHud.new()
 	add_child(_hud)
 	var arena := run.arena
 	arena.position.y = GROUND_Y
@@ -66,14 +103,24 @@ func _start_run(show_help: bool) -> void:
 	_blood = Blood.new()
 	_blood.z_index = 1
 	arena.add_child(_blood)
+	_finisher_effects = FinisherEffects.new(arena)
+	arena.add_child(_finisher_effects)
 	_sparks = HitSparks.new()
 	arena.add_child(_sparks)
 	_struggle = StrugglePrompt.new(arena.hero)
 	arena.add_child(_struggle)
+	_parry_meter = ParryMeter.new(arena.hero)
+	arena.add_child(_parry_meter)
 	arena.hit_landed.connect(_on_hit_landed)
 	arena.hero_hurt.connect(_on_hero_hurt)
+	arena.hit_shrugged_off.connect(_on_hit_shrugged_off)
+	arena.hero.parried.connect(_on_parried)
+	arena.zombie_cut.connect(_on_zombie_cut)
 	arena.axe_stuck.connect(func(at: Vector2) -> void: _blood.spray(at, arena.hero.facing, 26, 2.6))
 	arena.hero.axe_kicked_free.connect(func() -> void: _blood.spray(_wound(), arena.hero.facing, 34, 3.2))
+	arena.hero.axe_worn.connect(_hud.show_axe)
+	arena.hero.axe_broke.connect(_on_axe_broke)
+	arena.hero.axe_thrown.connect(_hud.show_axe.bind(0))
 	arena.combo_changed.connect(_hud.show_combo)
 	arena.hero.move_started.connect(_hud.show_move)
 	arena.hero.health_changed.connect(_hud.show_health)
@@ -81,6 +128,8 @@ func _start_run(show_help: bool) -> void:
 	run.wave_cleared.connect(_on_wave_cleared)
 	run.ended.connect(_on_ended)
 	_camera.position.x = run.view_left()
+	_camera.reset_physics_interpolation()
+	_backdrop.jump_to(_camera.position.x)
 
 
 ## Where the axe head is in the zombie it is stuck in.
@@ -100,7 +149,6 @@ func _drip_blood() -> void:
 
 
 func _on_wave_started(number: int) -> void:
-	_hud.hide_help()
 	_hud.show_banner("WAVE %d OF %d" % [number, run.waves.size()], false)
 
 
@@ -120,6 +168,28 @@ func _on_ended(won: bool) -> void:
 func _on_hit_landed(at: Vector2, hit: Hit) -> void:
 	_shake = maxf(_shake, hit.shake)
 	_sparks.burst(at, hit.shake > 0.0)
+
+
+func _on_zombie_cut(at: Vector2) -> void:
+	for side: int in [-1, 1]:
+		_blood.spray(at, side, 40, 3.4)
+
+
+func _on_hit_shrugged_off(at: Vector2) -> void:
+	_sparks.burst(at, false)
+	_hud.show_shrugged_off(run.arena.hero.is_too_loose())
+
+
+func _on_parried(at: Vector2) -> void:
+	_sparks.ring(at)
+	_shake = maxf(_shake, PARRY_SHAKE)
+	_hud.show_big("PARRY!")
+
+
+func _on_axe_broke() -> void:
+	var hero := run.arena.hero
+	_sparks.shatter(hero.position + Vector2(14 * hero.facing, -20))
+	_hud.show_axe_broke()
 
 
 func _on_hero_hurt(at: Vector2) -> void:
