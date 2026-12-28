@@ -20,6 +20,16 @@
 - Done: Dante's look, the sword on his back, and combos that change its form: S S S sword, D D D scythe, S D S whip, with three finishers (Greatsword slam, Spinning scythe, Devil's leash). `tools/draw_dante.py` and `tools/draw_sparda.py` draw it all.
 - Decided by Alvaro: the whip as third form, strong but heavy, one combo per form, and that it may be a bit too strong because it is rare.
 - Evidence: tests for each combo, finisher and rule, both ways. Each hit of a combo freezes longer and shakes more than the one before, and a sword hit stops everyone for that moment. In 12 simulated runs up to the end of the Chief, with the sword from the start, random pressing and S S S won none, mixed combos won 10 to 12, and S S D without the sword won 6.
+### 2026-12-28: The Chief redrawn, with a third phase
+- Done: new limbs and movement for the Chief, with his axe blade facing forward. With 28% of his health left he tears a fire hose off a hydrant near the end of the street, which puts out his fire, and fights with it: a low lash, a high lash, and a throw that pulls the hero into a punch. His health went from 440 to 500.
+- Decided by Alvaro: the look of the first Chief, the hose from the background, and lashes plus a grab. Approved on video.
+- Evidence: tests for each hose attack, how to answer it and breaking free, both ways. In 12 simulated fights each, players who never parried won none, 60% parries won 9, and perfect parries won 12 within a minute.
+- Merge danger: two-way door, only the game.
+
+### 2026-12-28: Another try starts at wave 10
+- Done: after losing to the Chief, any button brings the hero back to wave 10 with full health and the gear he had there. Losing on the way back to the Chief starts at wave 10 too. Holding restart still goes back to the start of the street.
+- Decided by Alvaro: wave 10, instead of right at the Chief or the start of the street.
+- Evidence: tests for weapons, bullets, armor, supplies and the closed street over two tries, and a run on the real screen.
 - Merge danger: two-way door, only the game.
 
 ### 2026-12-28: The Chief, a boss after wave 12
@@ -27,7 +37,6 @@
 - Decided by Alvaro: the Chief himself, one-hit kills only hurt him while he is stunned, and a special kill made for him.
 - Evidence: tests for every attack, dodge, parry and the ending, both ways. In 12 simulated fights each, random pressing, S S D and kicks alone won none, combos with finishers won 12 with little health left, and perfect parries won 12 within a minute.
 - Merge danger: two-way door, only the game.
-- Notes: losing to him still starts the whole street over. Alvaro is asked where to start again.
 
 ### 2026-12-27: Drop kicks always kill
 - Done: the drop kick and the flying kick kill the nearest zombie, the Rocket kick kills everyone in front, and zombies never shrug them off. He still falls after each.

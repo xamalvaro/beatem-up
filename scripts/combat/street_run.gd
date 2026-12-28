@@ -26,6 +26,11 @@ const JACKET := 870.0
 ## street. He walks in from behind.
 const CHIEF_AT := LENGTH - 60.0
 const CHIEF_MARGIN := 30.0
+const HYDRANT_AT := LENGTH - 170.0
+## After losing to the Chief he tries again from this wave, the first of the
+## last block.
+const RETRY_WAVE := 10
+const RETRY_BLOCK := BLOCK * (BLOCKS - 1)
 const DOOR_TICKS := 12
 const DOOR_REACH := 11.0
 const BULLETS: Array[float] = [660.0, 1000.0]
@@ -49,6 +54,10 @@ var waves: Array[Wave] = [
 	Wave.create(WAVE_CENTERS[2], [12, -30, 90, -240, 360, -540, 660], [2, 5]),
 ]
 var chief: Chief
+## What the hero had on the way to RETRY_WAVE.
+var retry_gear: Gear
+## Stays true on later tries, also when he loses before he is back at him.
+var has_met_chief := false
 var rooms: Array[Room] = []
 ## The room he is in, or null on the street.
 var visit: RoomVisit
@@ -57,6 +66,8 @@ var _door_ticks := 0
 var _let_go_of_up := true
 var _secret := SecretCode.new()
 var _secret_is_out := false
+## Nothing further left can be reached.
+var _street_start := 0.0
 var _screen_locked := false
 var _locked_center := 0.0
 var _waves_are_done := false
@@ -110,6 +121,8 @@ func step(frame: InputFrame) -> void:
 	if arena.hero.state == Hero.State.KNOCKED_OUT:
 		_end(State.LOST)
 	elif state == State.WALKING:
+		if not retry_gear and wave_index == RETRY_WAVE - 1 and arena.hero.position.x >= RETRY_BLOCK:
+			retry_gear = Gear.of(arena.hero)
 		if _waves_are_done:
 			if arena.hero.position.x >= CHIEF_AT:
 				_meet_chief()
@@ -199,7 +212,7 @@ func view_left() -> float:
 	if _screen_locked:
 		return _locked_center - VIEW / 2.0
 	var hero := arena.hero
-	return clampf(hero.position.x + hero.facing * 20.0 - VIEW / 2.0, 0.0, LENGTH - VIEW)
+	return clampf(hero.position.x + hero.facing * 20.0 - VIEW / 2.0, _street_start, LENGTH - VIEW)
 
 
 ## Goes straight to the pizza trader, with something to trade.
@@ -217,6 +230,24 @@ func skip_to_chief() -> void:
 	_put_hero(CHIEF_AT - VIEW / 2.0)
 
 
+func can_retry() -> bool:
+	return state == State.LOST and has_met_chief and retry_gear != null
+
+
+## Goes on from a run that he lost: at RETRY_WAVE, with the gear he had there.
+## The street behind him is closed, or he could collect all of it again.
+func retry(lost: StreetRun) -> void:
+	retry_gear = lost.retry_gear
+	has_met_chief = true
+	ticks = lost.ticks
+	best_combo = lost.best_combo
+	wave_index = RETRY_WAVE - 1
+	_street_start = RETRY_BLOCK
+	_open_street()
+	retry_gear.give_to(arena.hero)
+	_put_hero(RETRY_BLOCK + START_X)
+
+
 func _start_wave() -> void:
 	_wave_tick = 0
 	_arrived = 0
@@ -225,8 +256,10 @@ func _start_wave() -> void:
 
 
 func _meet_chief() -> void:
+	has_met_chief = true
 	_lock_in(LENGTH - VIEW / 2.0)
 	chief = arena.add_chief(view_left() - CHIEF_MARGIN)
+	chief.hydrant_x = HYDRANT_AT
 	chief_arrived.emit(chief)
 
 
@@ -271,7 +304,7 @@ func _clear_wave() -> void:
 
 func _open_street() -> void:
 	_screen_locked = false
-	arena.left_wall = Arena.EDGE
+	arena.left_wall = _street_start + Arena.EDGE
 	arena.right_wall = LENGTH - Arena.EDGE
 
 

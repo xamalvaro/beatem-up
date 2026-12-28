@@ -11,6 +11,7 @@ enum State {
 	SPIT_WINDUP, SPIT,
 	SPECIAL_KILL,
 	CHOP, SWING, CHARGE_WINDUP, CHARGE, SKID, IGNITING, KNEELING,
+	FETCHING_HOSE, TAKING_HOSE, HIGH_LASH, LOW_LASH, LASSO, HAULING, PUNCH,
 }
 
 const SHEET: Texture2D = preload("res://assets/Don's sprite animation/zombie1_1.png")
@@ -244,6 +245,11 @@ func strike_box() -> Rect2:
 
 func strike_damage() -> int:
 	return LUNGE_DAMAGE
+
+
+## Returns false when the hero can't be hit now.
+func strike(hero: Hero, freeze: int) -> bool:
+	return hero.take_hit(strike_damage(), facing, freeze)
 
 
 func on_strike_landed(freeze: int) -> void:
