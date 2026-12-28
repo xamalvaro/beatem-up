@@ -32,7 +32,7 @@
 - **Special kill**: E next to a glowing zombie. One of five animations, during which nothing can hurt him. It earns a bandage.
 - **Bandage**: earned with a special kill, and kept in the bag. Using it from the bag takes a second and heals 35. A hit interrupts it, and the bandage isn't lost.
 - **Drop kick**: the attack from a jump. It flies far forward, kills the nearest zombie in one hit, then leaves the hero down, hit or miss.
-- **Flying kick**: the special with down, down-forward, forward + D. A short hop that bounces off a zombie, then leaves the hero down, hit or miss. As a finisher it is the Rocket kick, which goes through everyone in front and also leaves him down.
+- **Flying kick**: the special with down, down-forward, forward + D. A short hop that kills the nearest zombie, bounces off it, then leaves the hero down, hit or miss. As a finisher it is the Rocket kick, which kills everyone in front and also leaves him down. Zombies never shrug off a drop kick, a flying kick or a Rocket kick.
 - **Down**: the hero is on the ground after a drop kick, a flying kick or a Rocket kick, can't act, and can be hurt or grabbed.
 - **Stuck axe**: after three axe hits in a row, the fourth stays in the zombie until the hero kicks it off. Any other hit resets the count.
 - **Slam**: the heavy axe attack from pressing both attack buttons together.
