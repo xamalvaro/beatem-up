@@ -9,6 +9,7 @@ const PARRY_SHAKE := 2.0
 const GUN_SHAKE := 1.0
 const RIFLE_SHAKE := 3.0
 const BLAST_SHAKE := 9.0
+const KILL_SHAKE := 4.0
 ## Mashing at the end of a fight must not skip the end screen.
 const RESTART_DELAY := 70
 ## The same as the dead zone of the actions.
@@ -22,6 +23,7 @@ var _move_list := MoveListScreen.new()
 var _bag := BagScreen.new()
 var _weapon_bar: WeaponBar
 var _bandage_meter: BandageMeter
+var _kill_prompt: KillPrompt
 var _sparks: HitSparks
 var _blood: Blood
 var _finisher_effects: FinisherEffects
@@ -87,6 +89,7 @@ func _physics_process(_delta: float) -> void:
 	_gun_effects.tick()
 	_weapon_bar.tick()
 	_bandage_meter.tick()
+	_kill_prompt.tick()
 	_hud.show_spare_bullets(run.arena.hero.bag_bullets)
 	_hud.tick(run.arena.combo_hits > 0)
 	_camera.position.x = lerpf(_camera.position.x, run.view_left(), CAMERA_SPEED)
@@ -152,6 +155,11 @@ func _start_run() -> void:
 	_hud.add_child(_weapon_bar)
 	_bandage_meter = BandageMeter.new(arena.hero)
 	arena.add_child(_bandage_meter)
+	_kill_prompt = KillPrompt.new(arena)
+	arena.add_child(_kill_prompt)
+	arena.next_kill = randi() % SpecialKill.ALL.size()
+	arena.special_kill_landed.connect(_on_special_kill_landed)
+	arena.hero.bandage_earned.connect(_hud.show_big.bind("+1 BANDAGE"))
 	arena.bullet_flew.connect(_gun_effects.shot)
 	arena.exploded.connect(_on_exploded)
 	arena.hero.shot_fired.connect(func(gun: Gun, _from: Vector2, _way: Vector2) -> void: _shake = maxf(_shake, RIFLE_SHAKE if gun.pierces or gun.is_bazooka else GUN_SHAKE))
@@ -225,6 +233,12 @@ func _on_zombie_cut(at: Vector2) -> void:
 func _on_hit_shrugged_off(at: Vector2) -> void:
 	_sparks.burst(at, false)
 	_hud.show_shrugged_off(run.arena.hero.is_too_loose())
+
+
+func _on_special_kill_landed(at: Vector2) -> void:
+	_shake = maxf(_shake, KILL_SHAKE)
+	_sparks.burst(at, true)
+	_blood.spray(at, run.arena.hero.facing, 30, 2.8)
 
 
 func _on_parried(at: Vector2) -> void:

@@ -20,6 +20,7 @@ const LOOKS: Dictionary[Texture2D, Texture2D] = {
 	SHEET: preload("res://assets/spitter/spitter1_1.png"),
 	NEW_SHEET: preload("res://assets/spitter/spitter_moves.png"),
 	CUT_SHEET: preload("res://assets/spitter/spitter_cut.png"),
+	KILLS: preload("res://assets/spitter/spitter_special_kills.png"),
 }
 
 static var _spit_windup: Array[Cel] = [_attack(0, 10), _attack(1, 10), _attack(2, 12), _attack(3, 16)]
@@ -29,6 +30,7 @@ static var _spit: Array[Cel] = [_attack(4, 5), _attack(5, 8), _attack(6, 14)]
 func _init() -> void:
 	super()
 	health = SPIT_HEALTH
+	full_health = SPIT_HEALTH
 
 
 func is_attacking() -> bool:

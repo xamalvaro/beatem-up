@@ -166,7 +166,7 @@ func _draw_place(place: Place, chosen: bool) -> void:
 		if _hero.held_weapon() and place.weapon not in _hero.stowed:
 			_write("IN USE", place.box.position + Vector2(8, 20), 14, GOLD)
 	elif place.supply == "bandages" and _hero.bandages > 0:
-		_draw_picture(BandagePickup.SHEET, Rect2(6, 2, 22, 22), middle - Vector2(33, 36), 3.0)
+		_draw_picture(WeaponPictures.BANDAGE, Rect2(6, 2, 22, 22), middle - Vector2(33, 36), 3.0)
 		_write_right(str(_hero.bandages), corner)
 	elif place.supply == "bullets" and _hero.bag_bullets > 0:
 		_draw_picture(BulletPickup.SHEET, Rect2(0, 0, 9, 16), middle - Vector2(16, 34), 4.0)

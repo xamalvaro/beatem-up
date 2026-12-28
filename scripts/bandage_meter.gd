@@ -20,6 +20,6 @@ func tick() -> void:
 
 
 func _draw() -> void:
-	draw_texture_rect_region(BandagePickup.SHEET, Rect2(2, -17, 16, 16), Rect2(8, 4, 20, 20))
+	draw_texture_rect_region(WeaponPictures.BANDAGE, Rect2(2, -17, 16, 16), Rect2(8, 4, 20, 20))
 	draw_rect(Rect2(Vector2.ZERO, SIZE).grow(1.0), BACK)
 	draw_rect(Rect2(Vector2.ZERO, Vector2(SIZE.x * _hero.bandaged_share(), SIZE.y)), FILL)

@@ -12,7 +12,6 @@ const SPAWN_MARGIN := 20.0
 ## More zombies than this wait off screen until there is room.
 const MAX_ALIVE := 4
 const AXES: Array[float] = [300.0, 800.0]
-const BANDAGES: Array[float] = [600.0, 960.0]
 const HANDGUNS: Array[float] = [520.0, 1040.0]
 const RIFLE := 920.0
 const PANTS := 700.0
@@ -46,8 +45,6 @@ func _init() -> void:
 	arena.combo_changed.connect(func(hits: int, _damage: int) -> void: best_combo = maxi(best_combo, hits))
 	for x in AXES:
 		arena.add_axe(x)
-	for x in BANDAGES:
-		arena.add_bandage(x)
 	for x in HANDGUNS:
 		arena.add_gun(Gun.handgun(), x)
 	arena.add_armor(Hero.PANTS, PANTS)

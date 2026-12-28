@@ -67,6 +67,11 @@ func _init() -> void:
 		_the_move_list_is_right(side)
 		_the_gun_page_is_right(side)
 		_he_cycles_through_his_weapons(side)
+		_combos_make_zombies_glow(side)
+		_special_kills_earn_bandages(side)
+		_special_kills_need_a_glow(side)
+		_glow_rules(side)
+		_special_kills_fit_between_the_walls(side)
 		_reloading_takes_time(side)
 		_a_swap_ends_the_combo(side)
 		_a_club_hit_leads_to_a_kick(side)
@@ -1036,9 +1041,8 @@ func _supplies_go_in_the_bag() -> void:
 	var hero := arena.hero
 	for i in 3:
 		arena.add_bullets(300.0)
-		arena.add_bandage(300.0)
 	_play(arena, "5*2", 1)
-	_check(hero.bag_bullets == 12 and hero.bandages == 3 and arena.bullet_boxes.is_empty(), "he can carry any number of supplies")
+	_check(hero.bag_bullets == 12 and arena.bullet_boxes.is_empty(), "he can carry any number of supplies")
 	arena.add_gun(Gun.handgun(), 300.0)
 	_play(arena, "5 5e 5", 1)
 	_check(hero.gun.bullets == 8 and hero.bag_bullets == 8, "the gun loads from the bag")
@@ -1114,6 +1118,145 @@ func _a_swap_ends_the_combo(side: int) -> void:
 	arena.hero.stowed = [CarriedWeapon.of_gun(Gun.handgun())]
 	_play(arena, "5a 5*6 5a 5*20 5w 5*%d 5b 5*20" % Hero.SWAP_TICKS, side)
 	_check(_started == ["jab", "cross", HeroMoves.NORMALS["b"]], "a chain doesn't go on after a swap (side %d), %s" % [side, _started])
+
+
+## A weak, glowing zombie right in front of the hero.
+func _glowing_arena(side: int, spitter := false) -> Arena:
+	var arena := _arena(side, 18.0)
+	if spitter:
+		arena.zombies.pop_back().queue_free()
+		arena.add_spitter(arena.hero.position.x + 18.0 * side)
+	var zombie := arena.zombies[0]
+	zombie.fights_back = true
+	zombie.in_view = true
+	zombie.on_street = true
+	zombie.health = roundi(zombie.full_health * 0.6)
+	zombie.attack_delay = 9999
+	zombie.start_glowing()
+	return arena
+
+
+func _combos_make_zombies_glow(side: int) -> void:
+	var loose := _arena(side, 18.0)
+	loose.zombies[0].fights_back = true
+	loose.zombies[0].attack_delay = 9999
+	loose.zombies[0].health = 30
+	_play(loose, "5a 5*30", side)
+	_check(loose.glowing_zombie() == null, "a loose hit makes nobody glow (side %d)" % side)
+	var arena := _arena(side, 18.0)
+	arena.zombies[0].fights_back = true
+	arena.zombies[0].attack_delay = 9999
+	_play(arena, "5a 5*6 5a 5*8 5b 5*24", side)
+	_check(arena.glowing_zombie() == arena.zombies[0], "S, S, D makes a zombie glow (side %d), health %d" % [side, arena.zombies[0].health])
+	_play(arena, "5*%d" % (Zombie.GLOW_TICKS + 60), side)
+	_check(arena.glowing_zombie() == null and arena.zombies[0].is_alive(), "the glow runs out (side %d)" % side)
+
+
+func _special_kills_earn_bandages(side: int) -> void:
+	for spitter: bool in [false, true]:
+		for i in SpecialKill.ALL.size():
+			var arena := _glowing_arena(side, spitter)
+			var hero := arena.hero
+			var name: String = SpecialKill.ALL[i]["id"]
+			arena.next_kill = i
+			var zombie := arena.zombies[0]
+			var other := arena.add_zombie(hero.position.x - 40.0 * side)
+			other.on_street = true
+			other.attack_delay = 0
+			_play(arena, "5e 5", side)
+			_check(arena.special_kill != null and arena.special_kill.id == name and not zombie.is_alive(), "E starts the %s (side %d)" % [name, side])
+			_check(not hero.can_be_attacked() and hero.bandages == 0, "nothing can hurt him during the %s (side %d)" % [name, side])
+			_play(arena, "5*%d" % (SpecialKill.length_of(SpecialKill.ALL[i]) + 2 * SpecialKill.FREEZE), side)
+			_check(hero.state == Hero.State.FREE and hero.bandages == 1 and hero.health == Hero.MAX_HEALTH, "the %s earns one bandage (side %d)" % [name, side])
+			_check(zombie.state == Zombie.State.DEAD and zombie.on_ground() and arena.special_kill == null, "the %s leaves it dead on the ground (side %d)" % [name, side])
+
+
+func _glow_rules(side: int) -> void:
+	var special := _arena(side, 18.0)
+	special.zombies[0].fights_back = true
+	special.zombies[0].attack_delay = 9999
+	special.zombies[0].health = 45
+	_play(special, "2 2 3 3 6a 5*30", side)
+	_check(special.glowing_zombie() != null, "a special makes a weak zombie glow (side %d)" % side)
+	var strong := _arena(side, 18.0)
+	strong.zombies[0].fights_back = true
+	strong.zombies[0].attack_delay = 9999
+	strong.zombies[0].health = 60
+	strong.zombies[0].full_health = 40
+	_play(strong, "2 2 3 3 6a 5*30", side)
+	_check(strong.zombies[0].health < 60 and strong.glowing_zombie() == null, "a strong one doesn't (side %d)" % side)
+	var two := _glowing_arena(side)
+	var second := two.add_zombie(two.hero.position.x - 14.0 * side)
+	second.fights_back = true
+	second.on_street = true
+	second.in_view = true
+	second.attack_delay = 9999
+	second.health = 30
+	two.zombies[0].health = 30
+	_play(two, "2 2 1 1 4b 5*20", side)
+	_check(second.health < 30 and two.zombies.filter(func(zombie: Zombie) -> bool: return zombie.is_glowing()).size() == 1, "only one zombie glows at a time (side %d)" % side)
+	var seen: Array[String] = []
+	var arena := _glowing_arena(side)
+	for i in SpecialKill.ALL.size():
+		if i > 0:
+			var next := arena.add_zombie(arena.hero.position.x + 18.0 * arena.hero.facing)
+			next.on_street = true
+			next.in_view = true
+			next.attack_delay = 9999
+			next.start_glowing()
+		_play(arena, "5e 5", side)
+		if arena.special_kill and arena.special_kill.id not in seen:
+			seen.append(arena.special_kill.id)
+		_play(arena, "5*80", side)
+	_check(seen.size() == SpecialKill.ALL.size(), "all five kills play before one repeats (side %d), %s" % [side, seen])
+	var aiming := _glowing_arena(side)
+	aiming.hero.gun = Gun.handgun()
+	_play(aiming, "5f*20 5fe 5f", side)
+	_check(aiming.special_kill != null, "E works while he aims (side %d)" % side)
+
+
+func _special_kills_fit_between_the_walls(side: int) -> void:
+	for i in SpecialKill.ALL.size():
+		for wall: int in [-1, 1]:
+			var arena := _glowing_arena(side)
+			arena.next_kill = i
+			arena.left_wall = minf(arena.hero.position.x, arena.zombies[0].position.x) if wall < 0 else -1000.0
+			arena.right_wall = maxf(arena.hero.position.x, arena.zombies[0].position.x) if wall > 0 else 3000.0
+			var zombie := arena.zombies[0]
+			_play(arena, "5e 5*66", side)
+			var steps: Array = SpecialKill.ALL[i]["steps"]
+			var gap := absf(zombie.position.x - arena.hero.position.x)
+			_check(is_equal_approx(gap, absf(steps[-1][4] - steps[-1][1])), "the %s fits at a wall (side %d, wall %d), gap %.1f" % [SpecialKill.ALL[i]["id"], side, wall, gap])
+
+
+func _special_kills_need_a_glow(side: int) -> void:
+	var plain := _arena(side, 18.0)
+	_play(plain, "5e 5*5", side)
+	_check(plain.special_kill == null and plain.hero.state == Hero.State.FREE, "E does nothing to a zombie that doesn't glow (side %d)" % side)
+	var busy := _glowing_arena(side)
+	busy.zombies[0].health = Zombie.MAX_HEALTH
+	_play(busy, "5a 5*3 5e", side)
+	var cut_short := false
+	while busy.special_kill == null and busy.hero.state == Hero.State.ATTACK:
+		_play(busy, "5", side)
+		cut_short = busy.special_kill != null and busy.hero.move_tick < HeroMoves.named("jab").total_ticks() - 1
+	_check(not cut_short, "E can't cut a punch short (side %d)" % side)
+	var far := _glowing_arena(side)
+	far.zombies[0].position.x += 40.0 * side
+	_play(far, "5e 5*2", side)
+	_check(far.special_kill == null, "he has to be close (side %d)" % side)
+	var behind := _glowing_arena(side)
+	behind.zombies[0].position.x = behind.hero.position.x - 18.0 * side
+	_play(behind, "5e 5*2", side)
+	_check(behind.special_kill != null and behind.hero.facing == -side, "he turns to a zombie behind him (side %d)" % side)
+	var again := _glowing_arena(side)
+	_play(again, "5e 5*80", side)
+	var next := again.add_zombie(again.hero.position.x + 18.0 * side)
+	next.on_street = true
+	next.in_view = true
+	next.attack_delay = 9999
+	_play(again, "5a 5*6 5a 5*8 5b 5*24", side)
+	_check(again.glowing_zombie() == null, "no zombie glows right after a special kill (side %d)" % side)
 
 
 func _the_jacket_softens_hits() -> void:
@@ -1336,6 +1479,9 @@ func _the_move_list_is_right(side: int) -> void:
 	var parrying := _arena(side, 18.0)
 	_play(parrying, _script_for(MoveList.PARRY.keys), side)
 	_check(parrying.hero.state == Hero.State.PARRY, "the move list's parry works (side %d)" % side)
+	var glowing := _glowing_arena(side)
+	_play(glowing, _script_for(MoveList.SPECIAL_KILL.keys), side)
+	_check(glowing.special_kill != null, "the move list's special kill works (side %d)" % side)
 
 
 func _the_gun_page_is_right(side: int) -> void:
@@ -1819,9 +1965,9 @@ func _pickups_are_reachable() -> void:
 	var run := _street()
 	for wave in run.waves:
 		var edge := StreetRun.VIEW / 2.0
-		for x: float in StreetRun.AXES + StreetRun.BANDAGES + StreetRun.HANDGUNS + [StreetRun.RIFLE, StreetRun.PANTS, StreetRun.JACKET] + StreetRun.BULLETS:
+		for x: float in StreetRun.AXES + StreetRun.HANDGUNS + [StreetRun.RIFLE, StreetRun.PANTS, StreetRun.JACKET] + StreetRun.BULLETS:
 			var off := absf(x - wave.center)
-			_check(off <= edge - Arena.EDGE + BandagePickup.REACH or off >= edge + 16.0, "pickup at %d is in reach or out of sight in the wave at %d" % [x, wave.center])
+			_check(off <= edge - Arena.EDGE + BulletPickup.REACH or off >= edge + 16.0, "pickup at %d is in reach or out of sight in the wave at %d" % [x, wave.center])
 
 
 func _a_zombie_at_the_edge_can_be_hit() -> void:

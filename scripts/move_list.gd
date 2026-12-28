@@ -3,8 +3,8 @@ extends RefCounted
 ## What the move list shows. The tests play every entry, so it can't be wrong.
 
 ## Keys: S punch, D kick, J jump, E pick up, T throw, A parry, F aim, Q next weapon,
-## I bag, and arrows for a
-## hero who faces right: r, dr, d, dl, l, u. "+" is at the same time, ">" is one after the other, "/" is either one.
+## I bag, and arrows for a hero who faces right: r, dr, d, dl, l, u.
+## "+" is at the same time, ">" is one after the other, "/" is either one.
 ## An entry with `chain` only works after two hits.
 const TWO_HITS: Array[String] = ["S", ">", "S"]
 const MOVES: Array[Dictionary] = [
@@ -18,10 +18,14 @@ const MOVES: Array[Dictionary] = [
 	{"move": "spin_sweep", "keys": ["d", "dl", "l", "+", "D"], "note": "hits both sides"},
 	{"move": "uppercut", "keys": ["r", "d", "dr", "+", "S"], "note": "launches, then jump"},
 ]
-const PARRY: Dictionary = {"title": "Parry", "keys": ["A"]}
-const PARRY_NOTES: Array[String] = [
-	"Tap just before a hit, from either side, on the ground or in the air. It stuns, and acid flies back.",
-	"Hit: parry again right away. Miss: he is open, and has to wait one second for the bar to fill."]
+const PARRY: Dictionary = {"title": "Parry", "keys": ["A"], "notes": [
+	"Tap just before a hit, from any side.",
+	"It stuns, and acid flies back.",
+	"Miss: he is open and waits a second."]}
+const SPECIAL_KILL: Dictionary = {"title": "Special kill", "keys": ["E"], "notes": [
+	"A combo makes a weak zombie glow.",
+	"Press it up close, between moves.",
+	"It earns a bandage for your bag."]}
 const FINISHERS: Array[Dictionary] = [
 	{"move": "battering_ram", "keys": ["d", "dr", "r", "+", "S"], "chain": true, "note": "one zombie flies through the line"},
 	{"move": "rocket_kick", "keys": ["d", "dr", "r", "+", "D"], "chain": true, "note": "tears through all, then he is down"},

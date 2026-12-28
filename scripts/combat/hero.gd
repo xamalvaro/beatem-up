@@ -2,7 +2,7 @@ class_name Hero
 extends Fighter
 ## The player's firefighter. Feed it one InputFrame per tick.
 
-enum State { FREE, PRE_JUMP, AIR, ATTACK, LAND, DOWN, STUCK, HURT, GRABBED, KNOCKED_OUT, PARRY, PARRIED, AIM, SWAP, BANDAGE }
+enum State { FREE, PRE_JUMP, AIR, ATTACK, LAND, DOWN, STUCK, HURT, GRABBED, KNOCKED_OUT, PARRY, PARRIED, AIM, SWAP, BANDAGE, SPECIAL_KILL }
 
 const WALK_SPEED := 1.75
 const JUMP_SPEED := -5.2
@@ -101,6 +101,7 @@ const FALL_SLIDE := 0.5
 ## After getting up from a hit or a grab, nothing can touch the hero this long.
 const SAFE_AFTER_HURT := 40
 const SAFE_AFTER_GRAB := 60
+const SAFE_AFTER_KILL := 30
 ## Breaking free: every press fills the meter, and it slowly drains.
 const STRUGGLE_PER_PRESS := 0.2
 const STRUGGLE_DRAIN := 0.0025
@@ -120,6 +121,8 @@ signal axe_stowed
 signal shot_fired(gun: Gun, from: Vector2, direction: Vector2)
 signal bullets_changed(gun: Gun)
 signal parried(at: Vector2)
+signal special_kill_started(zombie: Zombie)
+signal bandage_earned
 
 var state := State.FREE
 var health := MAX_HEALTH
@@ -131,6 +134,8 @@ var has_axe := false
 ## Set by the Arena while an axe lies close enough to grab.
 var axe_in_reach: AxePickup
 var gun: Gun
+## Set by the Arena while a glowing zombie is close enough for a special kill.
+var prey: Zombie
 ## Weapons he carries besides the one in use, the next one first.
 var stowed: Array[CarriedWeapon] = []
 var bandages := 0
@@ -278,7 +283,7 @@ func tick(frame: InputFrame) -> void:
 
 
 func can_be_attacked() -> bool:
-	return safe_ticks == 0 and state not in [State.HURT, State.GRABBED, State.KNOCKED_OUT, State.PARRIED]
+	return safe_ticks == 0 and state not in [State.HURT, State.GRABBED, State.KNOCKED_OUT, State.PARRIED, State.SPECIAL_KILL]
 
 
 ## Helpless for a while, which draws the zombies in.
@@ -320,7 +325,7 @@ func are_zombies_used_to_him() -> bool:
 ## This move is one loose hit too many. Kicking a stuck axe free isn't a choice,
 ## and air attacks already cost him a fall.
 func is_too_loose() -> bool:
-	return are_zombies_used_to_him() and not move.is_air and move.id != HeroMoves.AXE_KICK_FREE and not _is_real_combo()
+	return are_zombies_used_to_him() and not move.is_air and move.id != HeroMoves.AXE_KICK_FREE and not is_real_combo()
 
 
 ## The zombies got away, so the next chain starts from nothing.
@@ -397,6 +402,37 @@ func take_hit(damage: int, away: int, freeze: int) -> bool:
 	_enter(State.HURT)
 	lose_health(damage)
 	return true
+
+
+func can_special_kill() -> bool:
+	return prey != null and state in [State.FREE, State.AIM]
+
+
+func _start_special_kill() -> void:
+	velocity = Vector2.ZERO
+	safe_ticks = 0
+	if prey.position.x != position.x:
+		facing = 1 if prey.position.x > position.x else -1
+	_enter(State.SPECIAL_KILL)
+	special_kill_started.emit(prey)
+
+
+func show_special_kill(cel: Cel) -> void:
+	modulate.a = 1.0
+	_show_body(cel)
+
+
+func earn_bandage() -> void:
+	bandages += 1
+	bandage_earned.emit()
+
+
+func end_special_kill() -> void:
+	position.y = 0.0
+	safe_ticks = SAFE_AFTER_KILL
+	# Pressing E twice must not also pick something up.
+	history.forget_button("pickup")
+	_enter(State.FREE)
 
 
 func get_grabbed(zombie: Zombie) -> bool:
@@ -644,7 +680,7 @@ func _count_loose_hit() -> void:
 	if _command == HeroMoves.AXE_KICK_FREE or _is_stale:
 		return
 	_loose_ticks = 0
-	_loose_hits = 0 if _is_real_combo() else _loose_hits + 1
+	_loose_hits = 0 if is_real_combo() else _loose_hits + 1
 
 
 func _forget_loose_hits() -> void:
@@ -656,7 +692,7 @@ func _forget_loose_hits() -> void:
 		_loose_hits -= 1
 
 
-func _is_real_combo() -> bool:
+func is_real_combo() -> bool:
 	return _chain_step >= REAL_CHAIN - 1 or HeroMoves.is_motion(move)
 
 
@@ -702,7 +738,7 @@ func _tick_aim(frame: InputFrame) -> void:
 			history.consume(press)
 			_pull_trigger()
 			return
-		if press.button in ["jump", "parry", "switch"] and _act_on(press, frame, null):
+		if (press.button in ["jump", "parry", "switch"] or press.button == "pickup" and prey) and _act_on(press, frame, null):
 			history.consume(press)
 			return
 
@@ -888,6 +924,10 @@ func _act_on(press: InputHistory.Press, frame: InputFrame, from: Move) -> bool:
 		return true
 	if press.button == "parry":
 		return not cancelling and _start_parry(frame)
+	# Only between moves, or random pressing earns bandages.
+	if press.button == "pickup" and prey and not cancelling:
+		_start_special_kill()
+		return true
 	if press.button == "pickup":
 		if cancelling:
 			return false

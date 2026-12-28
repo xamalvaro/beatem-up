@@ -41,10 +41,37 @@ const ON_SPIN: Dictionary[Vector2i, Array] = {
 	Vector2i(0, 6): [HANGING, -2, 6], Vector2i(0, 7): [HANGING, -2, 6], Vector2i(0, 8): [HANGING, 0, 6],
 }
 const ON_PARRY: Dictionary[Vector2i, Array] = {Vector2i(0, 2): [HANGING, 0, -3], Vector2i(0, 6): [HANGING, 0, -3]}
+const ON_KILLS: Dictionary[Vector2i, Array] = {
+	Vector2i(0, 3): [HANGING, 0, -5],
+	Vector2i(0, 4): [HANGING, 0, -5],
+	Vector2i(0, 5): [HANGING, 0, -5],
+	Vector2i(0, 9): [HANGING, 2, 0],
+	Vector2i(1, 2): [HANGING, 2, 0],
+	Vector2i(1, 5): [HANGING, 4, 0],
+	Vector2i(1, 6): [HANGING, 4, 0],
+	Vector2i(1, 7): [HANGING, 2, 0],
+	Vector2i(2, 0): [HANGING, 1, 1],
+	Vector2i(2, 1): [HANGING, 0, 6],
+	Vector2i(2, 2): [HANGING, 5, 9],
+	Vector2i(2, 3): [HANGING, 5, 9],
+	Vector2i(2, 4): [HANGING, 1, 1],
+	Vector2i(2, 5): [HANGING, -2, -3],
+	Vector2i(2, 6): [HANGING, -2, -3],
+	Vector2i(2, 7): [HANGING, -1, -3],
+	Vector2i(2, 8): [HANGING, 2, 0],
+	Vector2i(3, 0): [HANGING, 1, 0],
+	Vector2i(3, 2): [HANGING, -1, -3],
+	Vector2i(3, 3): [HANGING, -1, -3],
+	Vector2i(3, 8): [HANGING, 2, 0],
+	Vector2i(4, 2): [HANGING, -1, -3],
+	Vector2i(4, 3): [HANGING, 4, -3],
+	Vector2i(4, 9): [HANGING, 2, 0],
+}
 ## Here the camera sees his back, or he lies face down, so the axe is in front.
 const IN_FRONT_ON_BODY: Array[Vector2i] = [
 	Vector2i(3, 2), Vector2i(3, 3), Vector2i(3, 8), Vector2i(5, 1), Vector2i(5, 2), Vector2i(5, 3)]
 const IN_FRONT_ON_SPIN: Array[Vector2i] = [Vector2i(0, 2), Vector2i(0, 3)]
+const IN_FRONT_ON_KILLS: Array[Vector2i] = [Vector2i(2, 2), Vector2i(2, 3)]
 
 static var _parts: Dictionary[int, Cel] = {
 	HANGING: _part(HANGING), FLAT_BLADE_LEFT: _part(FLAT_BLADE_LEFT), FLAT_BLADE_RIGHT: _part(FLAT_BLADE_RIGHT)}
@@ -70,6 +97,9 @@ static func for_drawing(hero: Cel) -> BackAxe:
 			in_front = at in IN_FRONT_ON_SPIN
 		HeroMoves.PARRY:
 			place = ON_PARRY.get(at, UPRIGHT)
+		HeroMoves.KILLS:
+			place = ON_KILLS.get(at, UPRIGHT)
+			in_front = at in IN_FRONT_ON_KILLS
 	var axe := BackAxe.new()
 	axe.cel = _parts[place[0]]
 	axe.offset = Vector2(place[1], place[2])

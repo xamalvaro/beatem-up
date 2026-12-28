@@ -17,6 +17,7 @@ const RIFLE_DRAW: Texture2D = preload("res://assets/guns/rifle_draw.png")
 const AIM: Texture2D = preload("res://assets/hero/aim.png")
 const PARRY: Texture2D = preload("res://assets/hero/parry.png")
 const BANDAGING: Texture2D = preload("res://assets/hero/bandaging.png")
+const KILLS: Texture2D = preload("res://assets/hero/special_kills.png")
 const BIG_SIZE := 64
 ## The same drawings with the strap he wears while he has a big weapon.
 const STRAPPED: Dictionary[Texture2D, Texture2D] = {
@@ -25,6 +26,7 @@ const STRAPPED: Dictionary[Texture2D, Texture2D] = {
 	SPIN: preload("res://assets/axe/spinning_sweep_strap.png"),
 	PARRY: preload("res://assets/axe/parry_strap.png"),
 	BANDAGING: preload("res://assets/axe/bandaging_strap.png"),
+	KILLS: preload("res://assets/axe/special_kills_strap.png"),
 }
 
 ## Checked in order, so 623 wins over 236 when both fit.

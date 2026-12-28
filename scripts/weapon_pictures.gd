@@ -2,6 +2,7 @@ class_name WeaponPictures
 extends RefCounted
 ## Pictures and names of what he carries, for the weapon bar and the bag.
 
+const BANDAGE: Texture2D = preload("res://assets/item animations/Bandage.png")
 const AXE_PART := Rect2(4, 2, 26, 26)
 
 

@@ -12,6 +12,7 @@ signal zombie_cut(at: Vector2)
 signal hit_shrugged_off(at: Vector2)
 signal bullet_flew(gun: Gun, from: Vector2, to: Vector2)
 signal exploded(at: Vector2)
+signal special_kill_landed(at: Vector2)
 
 ## Fighters stay this far inside the edges of the screen or street.
 const EDGE := 12.0
@@ -25,6 +26,11 @@ const MIN_BOWL_SPEED := 1.0
 ## Only this many zombies attack at once. The rest wait their turn.
 const MAX_ATTACKERS := 2
 const STRIKE_FREEZE := 7
+const SPECIAL_KILL_REACH := 34.0
+## After a special kill, no zombie glows for this long.
+const GLOW_WAIT := 600
+## The others leave him alone for this long after a special kill starts.
+const SPECIAL_KILL_MERCY := 90
 ## How far a bullet flies, and how finely its path is checked.
 const BULLET_RANGE := 300.0
 const BULLET_STEP := 3.0
@@ -41,7 +47,6 @@ const CROWD_PUSH := 0.4
 var hero := Hero.new()
 var zombies: Array[Zombie] = []
 var axes: Array[AxePickup] = []
-var bandages: Array[BandagePickup] = []
 var guns: Array[GunPickup] = []
 var bullet_boxes: Array[BulletPickup] = []
 var armor: Array[ArmorPickup] = []
@@ -56,6 +61,10 @@ var right_wall := 600.0
 var view_left := -INF
 var view_right := INF
 var _just_dropped: Node2D
+## Which special kill comes next. All five play before one comes back.
+var next_kill := 0
+var special_kill: SpecialKill
+var _glow_wait := 0
 
 
 func _init() -> void:
@@ -66,6 +75,7 @@ func _init() -> void:
 	hero.gun_picked_up.connect(_on_gun_picked_up)
 	hero.weapon_dropped.connect(_on_weapon_dropped)
 	hero.shot_fired.connect(_on_shot_fired)
+	hero.special_kill_started.connect(_on_special_kill_started)
 
 
 func add_zombie(x: float) -> Zombie:
@@ -122,19 +132,16 @@ func add_armor(id: String, x: float) -> ArmorPickup:
 	return pickup
 
 
-func add_bandage(x: float) -> BandagePickup:
-	var bandage := BandagePickup.new()
-	bandage.position.x = x
-	bandages.append(bandage)
-	add_child(bandage)
-	return bandage
-
-
 func step(frame: InputFrame) -> void:
+	_glow_wait = maxi(_glow_wait - 1, 0)
+	hero.prey = _find_prey()
 	_offer_weapon()
 	hero.tick(frame)
 	_tick_zombies()
 	_spread_out_crowd()
+	if special_kill and special_kill.tick():
+		special_kill = null
+		_glow_wait = GLOW_WAIT
 	_push_bodies_apart()
 	_land_hero_hits()
 	_land_bowling_hits()
@@ -148,6 +155,35 @@ func step(frame: InputFrame) -> void:
 		combo_hits = 0
 		combo_damage = 0
 		hero.end_combo()
+
+
+## Real combos make a weak zombie glow, one at a time.
+func _maybe_glow(zombie: Zombie) -> void:
+	if special_kill == null and _glow_wait == 0 and hero.is_real_combo() and zombie.fights_back and zombie.can_start_glowing() and glowing_zombie() == null:
+		zombie.start_glowing()
+
+
+func glowing_zombie() -> Zombie:
+	for zombie in zombies:
+		if zombie.is_glowing():
+			return zombie
+	return null
+
+
+func _find_prey() -> Zombie:
+	var zombie := glowing_zombie()
+	if zombie and hero.on_ground() and zombie.is_open_to_special_kill() and _distance(zombie) <= SPECIAL_KILL_REACH:
+		return zombie
+	return null
+
+
+func _on_special_kill_started(zombie: Zombie) -> void:
+	zombie.start_special_kill()
+	special_kill = SpecialKill.new(SpecialKill.ALL[next_kill], hero, zombie, left_wall, right_wall)
+	special_kill.landed.connect(special_kill_landed.emit)
+	next_kill = (next_kill + 2) % SpecialKill.ALL.size()
+	for other in zombies:
+		other.attack_delay = maxi(other.attack_delay, SPECIAL_KILL_MERCY)
 
 
 ## Only one weapon can be taken at a time: the nearest. The one he just put
@@ -194,18 +230,13 @@ func _on_weapon_dropped(weapon: CarriedWeapon) -> void:
 	_just_dropped = axe
 
 
-## Bandages, bullets and armor go straight into his bag, however many he has.
+## Bullets and armor go straight into his bag, however many he has.
 func _pick_up_supplies() -> void:
 	for i in range(bullet_boxes.size() - 1, -1, -1):
 		bullet_boxes[i].tick()
 		if bullet_boxes[i].is_touching(hero):
 			hero.bag_bullets += BulletPickup.BULLETS
 			bullet_boxes.pop_at(i).queue_free()
-	for i in range(bandages.size() - 1, -1, -1):
-		bandages[i].tick()
-		if bandages[i].is_touching(hero):
-			hero.bandages += 1
-			bandages.pop_at(i).queue_free()
 	for i in range(armor.size() - 1, -1, -1):
 		armor[i].tick()
 		if armor[i].is_touching(hero):
@@ -402,6 +433,7 @@ func _land_hero_hits() -> void:
 			_shrug_off(zombie, away)
 		else:
 			_apply(hit, zombie, away, hero.power)
+			_maybe_glow(zombie)
 			if hero.move.cuts and not zombie.is_alive():
 				zombie.cut_in_half()
 				zombie_cut.emit(zombie.position + Vector2(0, -22))
@@ -452,7 +484,7 @@ func _shrug_off(zombie: Zombie, away: int) -> void:
 func _push_bodies_apart() -> void:
 	var hero_push_left := PUSH_HERO
 	for zombie in zombies:
-		var solid := hero.on_ground() and zombie.is_standing() and zombie.on_street and hero.hitstop == 0 and hero.state != Hero.State.GRABBED
+		var solid := hero.on_ground() and zombie.is_standing() and zombie.on_street and hero.hitstop == 0 and hero.state not in [Hero.State.GRABBED, Hero.State.SPECIAL_KILL]
 		if solid:
 			var gap := zombie.position.x - hero.position.x
 			var side := signf(gap) if gap != 0.0 else float(hero.facing)

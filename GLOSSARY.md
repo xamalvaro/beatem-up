@@ -28,7 +28,9 @@
 - **Training partner**: a zombie with `fights_back` off, used by the tests.
 - **Street run**: one attempt at the street, from the start until the hero wins or is knocked out.
 - **Wave**: one group of zombies. The screen is locked until all of them are dead.
-- **Bandage**: goes into the bag on touch. Using it from the bag takes a second and heals 35. A hit interrupts it, and the bandage isn't lost.
+- **Glow**: a real combo that leaves a zombie weak gives it a gold outline for 4 seconds. One zombie at a time, and none for 10 seconds after a special kill.
+- **Special kill**: E next to a glowing zombie. One of five animations, during which nothing can hurt him. It earns a bandage.
+- **Bandage**: earned with a special kill, and kept in the bag. Using it from the bag takes a second and heals 35. A hit interrupts it, and the bandage isn't lost.
 - **Drop kick**: the attack from a jump. It flies far forward, kills the nearest zombie in one hit, then leaves the hero down, hit or miss.
 - **Flying kick**: the special with down, down-forward, forward + D. A short hop that bounces off a zombie, then leaves the hero down, hit or miss. As a finisher it is the Rocket kick, which goes through everyone in front and also leaves him down.
 - **Down**: the hero is on the ground after a drop kick, a flying kick or a Rocket kick, can't act, and can be hurt or grabbed.

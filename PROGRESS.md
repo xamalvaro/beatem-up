@@ -4,11 +4,17 @@
 - Runs in: Claude Projects
 - In progress: guns and the bag, waiting for Alvaro to try them and merge
 - Not picked yet from the QA sweep: no pause when the window loses focus, KICK! prompt without a button
-- Next up: stop random pressing from winning with the jacket and bandages, then puzzles
+- Next up: puzzles
 - Final polish: not yet
 - Scope: https://claude.ai/artifact/Q39274NZE4pncKSpULsE9Y
 
 ## Log (newest first)
+### 2026-12-27: Glowing zombies and special kills
+- Done: a real combo makes a weak zombie glow, and E up close plays one of five special kills that earn a bandage. Bandages no longer lie on the street.
+- Evidence: every kill is tested on both zombie types, both ways. In 24 simulated runs each, random pressing won 1 to 5 (about half before), S S D 23, combos with specials 23.
+- Merge danger: two-way door, only the game.
+- Notes: E only works between moves. When it could interrupt his attack, random pressing with a gun won 9 of 24.
+
 ### 2026-12-27: The bag and carried weapons
 - Done: one big and two small weapons, all visible on him, swapping with Q, the bag screen (I), jacket, pants, bandages and bullets kept in the bag, bandaging that takes a second.
 - Evidence: tests for carrying, swapping, supplies, armor and the bag screen. In 12 simulated runs each, random pressing won about 6, finishers mixed with shots won 12.

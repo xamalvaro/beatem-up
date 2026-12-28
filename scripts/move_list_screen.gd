@@ -52,7 +52,10 @@ func _draw_page() -> void:
 	match page:
 		0:
 			_draw_grid(MoveList.MOVES, Rect2(LEFT, TOP, WIDE, 111), 3)
-			_draw_parry(Rect2(LEFT, TOP + 3 * (111 + GAP), WIDE, 111))
+			var half := Rect2(LEFT, TOP + 3 * (111 + GAP), (WIDE - GAP) / 2.0, 111)
+			_draw_special_action(MoveList.PARRY, HeroMoves.parry + HeroMoves.parried, half)
+			half.position.x += half.size.x + GAP
+			_draw_special_action(MoveList.SPECIAL_KILL, SpecialKill.hero_cels(SpecialKill.ALL[0]), half)
 		1:
 			_draw_combos()
 		2:
@@ -93,14 +96,13 @@ func _draw_footer() -> void:
 	_write("open / close", Vector2(x, 676), 18, SOFT)
 
 
-func _draw_parry(card: Rect2) -> void:
+func _draw_special_action(entry: Dictionary, cels: Array[Cel], card: Rect2) -> void:
 	_box(card, false)
-	var works: Array[Cel] = HeroMoves.parry + HeroMoves.parried
-	_draw_cel(MoveLoop.play(works, _tick, HeroMoves.idle[0]), card.position + Vector2(65, 101), false, 2.5)
-	_write(MoveList.PARRY.title, card.position + Vector2(130, 44), 22, TEXT)
-	KeyIcons.draw_row(_canvas, MoveList.PARRY.keys, card.position + Vector2(130, 58), KEY)
-	for i in MoveList.PARRY_NOTES.size():
-		_write(MoveList.PARRY_NOTES[i], card.position + Vector2(260, 48 + i * 32), 18, SOFT, ThemeDB.fallback_font)
+	_draw_cel(MoveLoop.play(cels, _tick, HeroMoves.idle[0]), card.position + Vector2(65, 101), false, 2.5)
+	_write(entry.title, card.position + Vector2(130, 44), 22, TEXT)
+	KeyIcons.draw_row(_canvas, entry.keys, card.position + Vector2(130, 58), KEY)
+	for i in entry.notes.size():
+		_write(entry.notes[i], card.position + Vector2(275, 37 + i * 27), 17, SOFT, ThemeDB.fallback_font)
 
 
 func _draw_combos() -> void:
