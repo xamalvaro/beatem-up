@@ -12,6 +12,8 @@ enum State {
 
 const SHEET: Texture2D = preload("res://assets/Don's sprite animation/zombie1_1.png")
 const NEW_SHEET: Texture2D = preload("res://assets/zombie/zombie_moves.png")
+const CUT_SHEET: Texture2D = preload("res://assets/zombie/zombie_cut.png")
+const CUT_FALL_SPEED := 5.0
 const MAX_HEALTH := 60
 const HEIGHT := 28.0
 const SHRUG_FLASH := Color(5, 1.2, 0.6)
@@ -75,6 +77,7 @@ static var _collapse: Array[Cel] = [
 static var _collapsed: Array[Cel] = [_old(5, 1)]
 static var _fall_back: Array[Cel] = [_new(9, 0, 4), _new(9, 1, 5), _new(9, 2, 5), _new(9, 3, 5), _new(9, 4, 5)]
 static var _fallen_back: Array[Cel] = [_new(9, 5)]
+static var _cut: Array[Cel] = [_half(0, 5), _half(1, 6), _half(2, 6), _half(3, 5), _half(4, 6), _half(5)]
 
 ## Off for a training partner, which stands still, never dies, and heals.
 var fights_back := true
@@ -99,6 +102,9 @@ var _reaction := _hit_high
 var _falls_back := false
 ## Attacking because the player repeated a move.
 var _is_answering := false
+var is_cut := false
+## Ticks since a cut zombie reached the ground, where the halves come apart.
+var _cut_ticks := 0
 
 
 func set_order(index: int) -> void:
@@ -108,7 +114,7 @@ func set_order(index: int) -> void:
 
 
 func can_be_hit() -> bool:
-	if not in_view:
+	if not in_view or is_cut:
 		return false
 	match state:
 		State.AIRBORNE:
@@ -181,6 +187,17 @@ func come_loose() -> void:
 	if state == State.STUCK:
 		_stun_left = LOOSE_STUN
 		_enter(State.STUNNED)
+
+
+## The killing blow split it. In the air, that also drives it to the ground.
+func cut_in_half() -> void:
+	is_cut = true
+	if on_ground():
+		velocity = Vector2.ZERO
+		_enter(State.DEAD)
+	else:
+		velocity = Vector2(0, CUT_FALL_SPEED)
+		_enter(State.AIRBORNE)
 
 
 ## `away` is 1 or -1, the side the hit pushes toward.
@@ -293,7 +310,7 @@ func _hunt(hero: Hero, may_attack: bool, in_front: bool) -> void:
 		if state != State.WALK:
 			_enter(State.WALK)
 		return
-	if may_attack and (attack_delay == 0 or hero.state == Hero.State.DOWN):
+	if may_attack and (attack_delay == 0 or hero.is_recovering()):
 		if distance <= GRAB_RANGE and grab_delay == 0:
 			_begin_attack(State.GRAB_WINDUP)
 			return
@@ -355,6 +372,13 @@ func _enter(new_state: State) -> void:
 
 
 func _show() -> void:
+	if state == State.DEAD:
+		modulate.a = clampf(2.0 - 2.0 * _state_tick / DEAD_TICKS, 0.0, 1.0)
+	if is_cut:
+		show_cel(Cel.at(_cut, _cut_ticks))
+		if on_ground():
+			_cut_ticks += 1
+		return
 	match state:
 		State.IDLE:
 			show_cel(Cel.at(_idle, _state_tick, true))
@@ -384,7 +408,6 @@ func _show() -> void:
 			show_cel(Cel.at(_death(), _state_tick))
 		State.DEAD:
 			show_cel(Cel.at(_fallen_back if _falls_back else _collapsed, 0))
-			modulate.a = clampf(2.0 - 2.0 * _state_tick / DEAD_TICKS, 0.0, 1.0)
 
 
 func _death() -> Array[Cel]:
@@ -397,3 +420,10 @@ static func _old(row: int, column: int, ticks := 1) -> Cel:
 
 static func _new(row: int, column: int, ticks := 1) -> Cel:
 	return Cel.new(NEW_SHEET, row, column, ticks)
+
+
+static func _half(column: int, ticks := 1) -> Cel:
+	var cel := Cel.new(CUT_SHEET, 0, column, ticks)
+	cel.size = 64
+	cel.middle = 32
+	return cel

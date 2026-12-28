@@ -6,8 +6,7 @@ const SPEED := 5.5
 const RANGE := 320.0
 const FLIGHT_HEIGHT := 18.0
 const SPIN_TICKS := 3
-## The axe from the follow-through frame, so it stays the size it had in hand.
-const PICTURE := Rect2(91, 45, 12, 10)
+const PICTURE := Rect2(198, 8, 14, 12)
 
 var direction := 1
 var done := false
@@ -37,4 +36,4 @@ func hit_box() -> Rect2:
 func _draw() -> void:
 	# Quarter turns keep the pixels crisp.
 	draw_set_transform(Vector2.ZERO, _tick / SPIN_TICKS * PI / 2.0 * direction, Vector2(direction, 1))
-	draw_texture_rect_region(HeroMoves.SWINGS, Rect2(-PICTURE.size / 2.0, PICTURE.size), PICTURE)
+	draw_texture_rect_region(BackAxe.PARTS, Rect2(-PICTURE.size / 2.0, PICTURE.size), PICTURE)

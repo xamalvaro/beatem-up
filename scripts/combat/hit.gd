@@ -16,6 +16,9 @@ var kills := false
 ## Stops at the nearest target instead of going through a crowd.
 var one_target := false
 var both_sides := false
+## For a turning move: the active ticks (from, up to) when it points backward.
+## Zombies behind are only hit then, and zombies in front only outside it.
+var back_ticks := Vector2i.ZERO
 ## The target knocks over others it slides into.
 var bowls := false
 ## Hits the body or legs, so the target folds over instead of snapping back.

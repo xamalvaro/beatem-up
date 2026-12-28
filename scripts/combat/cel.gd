@@ -11,6 +11,8 @@ var ticks: int
 var mirrored: bool
 ## Width and height of the drawing on its sheet.
 var size := SIZE
+## The column of the drawing that stands on the fighter's position.
+var middle := 16
 ## A second drawing on top, such as the axe in the hero's hands.
 var overlay: Cel
 

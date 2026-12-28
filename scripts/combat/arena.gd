@@ -7,6 +7,7 @@ signal hit_landed(at: Vector2, hit: Hit)
 signal combo_changed(hits: int, damage: int)
 signal axe_stuck(at: Vector2)
 signal hero_hurt(at: Vector2)
+signal zombie_cut(at: Vector2)
 ## A zombie took no notice, because the player keeps repeating one attack.
 signal hit_shrugged_off(at: Vector2)
 
@@ -198,6 +199,9 @@ func _land_hero_hits() -> void:
 	for zombie: Zombie in reached:
 		if not hero.can_hit(zombie) or (hit.one_target and not zombie.is_alive()):
 			continue
+		var is_behind := (zombie.position.x - hero.position.x) * hero.facing < 0.0
+		if not hero.move.reaches(is_behind, hero.move_tick):
+			continue
 		var away := hero.facing
 		if hit.both_sides and zombie.position.x != hero.position.x:
 			away = 1 if zombie.position.x > hero.position.x else -1
@@ -206,6 +210,9 @@ func _land_hero_hits() -> void:
 			_shrug_off(zombie, away)
 		else:
 			_apply(hit, zombie, away, hero.power)
+			if hero.move.cuts and not zombie.is_alive():
+				zombie.cut_in_half()
+				zombie_cut.emit(zombie.position + Vector2(0, -22))
 		hero.on_hit_landed(zombie)
 		if sticks:
 			zombie.get_stuck()

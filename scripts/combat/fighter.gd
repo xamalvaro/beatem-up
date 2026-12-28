@@ -87,9 +87,14 @@ func _draw() -> void:
 		_draw_cel(_held, _held_offset)
 
 
-## Every sheet has the fighter's middle 16 pixels in and the feet at the bottom.
+## Every drawing has the feet at the bottom.
 func _draw_cel(cel: Cel, offset: Vector2) -> void:
 	var size := Vector2(cel.size, cel.size)
 	var source := Rect2(Vector2(cel.column, cel.row) * cel.size, size)
 	var tint := _flash_color if _flash > 0 else Color.WHITE
-	draw_texture_rect_region(cel.sheet, Rect2(Vector2(-16, -cel.size) + offset, size), source, tint)
+	draw_texture_rect_region(_sheet_for(cel), Rect2(Vector2(-cel.middle, -cel.size) + offset, size), source, tint)
+
+
+## Lets a fighter wear something without a second set of drawings.
+func _sheet_for(cel: Cel) -> Texture2D:
+	return cel.sheet

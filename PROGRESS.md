@@ -2,13 +2,18 @@
 
 ## Now
 - Runs in: Claude Projects
-- In progress: axe finishers (Alvaro sees a video before they go in the game)
-- Not picked yet from the QA sweep: no block, no pause, axe floating at the hip, KICK! prompt without a button
+- In progress: PR 17, waiting for Alvaro to try it and merge
+- Not picked yet from the QA sweep: no block, no pause, KICK! prompt without a button
 - Next up: the next feature (guns, inventory or puzzles)
 - Final polish: not yet
 - Scope: https://claude.ai/artifact/Q39274NZE4pncKSpULsE9Y
 
 ## Log (newest first)
+### 2026-12-27: Axe finishers and the axe on his back
+- Done: Rising axe, Axe whirlwind (he lets go of the axe at the end) and Falling chop (cuts a zombie in half). The axe has a black outline, hangs from a strap on his back, and is drawn and put away with animations. Both whirlwinds now hit behind him only once he has turned around. `tools/draw_axe_art.py` draws the axe sheets.
+- Decided by Alvaro: all of it, after three videos and two rounds of corrections.
+- Evidence: `tools/test.sh`. Drawing the axe adds no delay to a swing. In simulated runs, repeating any single attack never won, the falling chop included, also for a player who waits until zombies stop shrugging it off. A fresh review found 5 problems, all fixed.
+- Merge danger: two-way door.
 ### 2026-12-27: Finishers
 - Done: a special after a chain of two or more landed moves becomes a finisher: Battering ram, Rocket kick, Whirlwind or Sky breaker. It does 2x damage after two moves, 2.5x after three, 3x after four. Plain hits do about 20% less.
 - Decided by Alvaro: this reward, that one chain can end in different finishers, and these four, after seeing them in a video.

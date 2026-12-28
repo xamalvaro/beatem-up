@@ -79,6 +79,7 @@ func _start_run(show_help: bool) -> void:
 	arena.hit_landed.connect(_on_hit_landed)
 	arena.hero_hurt.connect(_on_hero_hurt)
 	arena.hit_shrugged_off.connect(_on_hit_shrugged_off)
+	arena.zombie_cut.connect(_on_zombie_cut)
 	arena.axe_stuck.connect(func(at: Vector2) -> void: _blood.spray(at, arena.hero.facing, 26, 2.6))
 	arena.hero.axe_kicked_free.connect(func() -> void: _blood.spray(_wound(), arena.hero.facing, 34, 3.2))
 	arena.combo_changed.connect(_hud.show_combo)
@@ -129,6 +130,11 @@ func _on_ended(won: bool) -> void:
 func _on_hit_landed(at: Vector2, hit: Hit) -> void:
 	_shake = maxf(_shake, hit.shake)
 	_sparks.burst(at, hit.shake > 0.0)
+
+
+func _on_zombie_cut(at: Vector2) -> void:
+	for side: int in [-1, 1]:
+		_blood.spray(at, side, 40, 3.4)
 
 
 func _on_hit_shrugged_off(at: Vector2) -> void:

@@ -18,6 +18,7 @@ Down, Down-Fwd, Fwd + S  shove    + D  flying kick
 Down, Down-Back, Back + D  spinning sweep
 Fwd, Down, Down-Fwd + S  uppercut, then Space, S
 E pick up axe   T throw it   S+D together: axe slam
+With the axe: jump, then Down+D  falling chop
 Jump, then S or D  drop kick: kills, but leaves you down
 Axe dripping? Its next hit sticks: kick (D) to free it
 Grabbed? Mash any button to break free
@@ -59,7 +60,7 @@ func _init(show_help := true) -> void:
 	panel.color = Color(0.03, 0.02, 0.07, 0.72)
 	panel.show_behind_parent = true
 	panel.position = Vector2(-5, -2)
-	panel.size = Vector2(182, 122)
+	panel.size = Vector2(182, 130)
 	_help.add_child(panel)
 	_finisher.add_theme_color_override("font_color", Color(1.0, 0.84, 0.35))
 	_dim.color = Color(0.02, 0.02, 0.06, 0.72)

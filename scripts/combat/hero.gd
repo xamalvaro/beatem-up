@@ -7,8 +7,15 @@ enum State { FREE, PRE_JUMP, AIR, ATTACK, LAND, DOWN, STUCK, HURT, GRABBED, KNOC
 const WALK_SPEED := 1.75
 const JUMP_SPEED := -5.2
 const PRE_JUMP_TICKS := 3
-const LAND_TICKS := 3
 const AIR_STEER := 0.12
+## After a swing he holds the axe this long, then puts it on his back:
+## he lifts it over the shoulder, lowers it, and lets go.
+const AXE_READY_TICKS := 40
+const AXE_LIFT_TICKS := 5
+const AXE_LOWER_TICKS := 5
+const AXE_LET_GO_TICKS := 6
+## Drawing the axe takes this much of the first swing's startup, never more time.
+const AXE_DRAW_TICKS := 6
 ## A press this many ticks early still counts once the hero is free.
 const BUFFER := 10
 ## During a move, a press waits longer because hits freeze time.
@@ -78,6 +85,13 @@ var _chain_from: Move
 var _chain_ticks := 0
 var _grabber: Zombie
 var _axe_hits := 0
+## Only for looks: whether the axe is in his hands or on his back.
+var _axe_in_hands := false
+var _axe_idle_ticks := 0
+var _axe_draw_ticks := 0
+## Pixels the axe still has to slide down into the strap.
+var _axe_slide := 0
+var _landing: Array[Cel] = HeroMoves.land
 ## What the player did for this move: a chain command, or the move's own id.
 var _command := ""
 ## The last few commands that hit, newest last.
@@ -120,7 +134,7 @@ func tick(frame: InputFrame) -> void:
 			_tick_attack(frame)
 		State.LAND:
 			velocity.x = 0.0
-			if _state_tick >= LAND_TICKS:
+			if _state_tick >= Cel.length_of(_landing):
 				_enter(State.FREE)
 				_tick_free(frame)
 		State.DOWN:
@@ -148,7 +162,12 @@ func can_be_attacked() -> bool:
 
 ## Helpless for a while, which draws the zombies in.
 func is_exposed() -> bool:
-	return state == State.DOWN or state == State.STUCK
+	return is_recovering() or state == State.STUCK
+
+
+## Paying for a one-hit kill: getting up from a drop kick or a falling chop.
+func is_recovering() -> bool:
+	return state == State.DOWN or state == State.LAND and _landing != HeroMoves.land
 
 
 ## The axe is so bloody that its next hit gets stuck. Any other hit wipes it.
@@ -301,16 +320,24 @@ func _tick_pre_jump(frame: InputFrame) -> void:
 
 
 func _tick_air(frame: InputFrame) -> void:
-	var drop_kick := HeroMoves.named("drop_kick")
 	for press in history.waiting_presses(BUFFER):
-		# Too close to the ground to kick, the press waits and becomes a normal.
-		if press.button.begins_with("attack_") and _airtime_left() > drop_kick.startup_ticks():
+		if not press.button.begins_with("attack_"):
+			continue
+		var chops := has_axe and press.button == "attack_b" and history.held_down_at(press.tick)
+		var attack := HeroMoves.named(HeroMoves.FALLING_CHOP if chops else "drop_kick")
+		# Too close to the ground to attack, the press waits and becomes a normal.
+		if _airtime_left() > attack.startup_ticks():
 			history.consume(press)
-			_start(drop_kick, _aim(frame))
+			_start(attack, _aim(frame))
 			return
 	velocity.x = clampf(velocity.x + frame.direction.x * AIR_STEER, -WALK_SPEED, WALK_SPEED)
 	if move_body():
-		_enter(State.LAND)
+		_land(HeroMoves.land)
+
+
+func _land(cels: Array[Cel]) -> void:
+	_landing = cels
+	_enter(State.LAND)
 
 
 func _airtime_left() -> int:
@@ -352,13 +379,16 @@ func _tick_attack(frame: InputFrame) -> void:
 	move_tick += 1
 	if move_tick == move.startup_ticks():
 		velocity = Vector2(move.leap.x * facing, move.leap.y)
-		if move.throws_axe:
-			has_axe = false
-			axe_thrown.emit()
+	if move_tick == move.throw_tick:
+		has_axe = false
+		axe_thrown.emit()
 	var landed := move_body(0.25)
 	if move.is_air:
 		if landed:
-			_enter(State.DOWN if move.falls_down else State.LAND)
+			if move.falls_down:
+				_enter(State.DOWN)
+			else:
+				_land(HeroMoves.land if move.landing.is_empty() else move.landing)
 	elif move_tick >= move.total_ticks() and on_ground():
 		_chain_from = move
 		_chain_ticks = CHAIN_GRACE if _contact else 0
@@ -389,6 +419,8 @@ func _act_on(press: InputHistory.Press, frame: InputFrame, from: Move) -> bool:
 		if cancelling or not axe_in_reach or has_axe:
 			return false
 		has_axe = true
+		_axe_in_hands = true
+		_axe_idle_ticks = 0
 		_axe_hits = 0
 		axe_picked_up.emit()
 		return true
@@ -399,7 +431,8 @@ func _act_on(press: InputHistory.Press, frame: InputFrame, from: Move) -> bool:
 		return true
 	if not (cancelling and move.is_special) and _start_special(press):
 		return true
-	if _start_axe_heavy(press):
+	# A finisher plays out, so the axe whirlwind can't be cut short to keep the axe.
+	if not (cancelling and move.finishes != "") and _start_axe_heavy(press):
 		return true
 	var command := press.button.trim_prefix("attack_")
 	if history.held_down_at(press.tick):
@@ -463,7 +496,8 @@ func _start_special(press: InputHistory.Press) -> bool:
 func _start(new_move: Move, new_facing: int) -> void:
 	power = 1.0
 	if new_move.finisher != "" and _chain_hits >= FINISHER_CHAIN:
-		new_move = HeroMoves.named(new_move.finisher)
+		var with_axe := has_axe and new_move.axe_finisher != ""
+		new_move = HeroMoves.named(new_move.axe_finisher if with_axe else new_move.finisher)
 		power += FINISHER_POWER * mini(_chain_hits, FINISHER_MAX_CHAIN)
 	_enter(State.ATTACK)
 	move = new_move
@@ -473,11 +507,24 @@ func _start(new_move: Move, new_facing: int) -> void:
 	facing = new_facing
 	_contact = false
 	_hit_targets.clear()
-	if new_move.is_special or new_move.throws_axe:
+	if new_move.is_special or new_move.throws_axe():
 		_last_press = null
 	if not new_move.is_air:
 		velocity = Vector2.ZERO
+	_draw_axe_for(new_move)
 	move_started.emit(new_move)
+
+
+## The axe comes off his back during the startup, so the swing isn't any later.
+func _draw_axe_for(new_move: Move) -> void:
+	_axe_draw_ticks = 0
+	_axe_idle_ticks = 0
+	if not HeroMoves.has_axe_drawn(new_move.startup[0]):
+		return
+	# In the air the wind-up drawing already has the axe over his head.
+	if not _axe_in_hands and not new_move.is_air:
+		_axe_draw_ticks = mini(AXE_DRAW_TICKS, new_move.startup_ticks() - 1)
+	_axe_in_hands = true
 
 
 func _enter(new_state: State) -> void:
@@ -494,45 +541,78 @@ func _show() -> void:
 	match state:
 		State.FREE:
 			if history.held_down_at(history.now):
-				_show_with_axe(Cel.at(HeroMoves.crouch, _state_tick), Vector2(0, 5))
+				_show_body(Cel.at(HeroMoves.crouch, _state_tick))
 			elif velocity.x != 0.0:
-				_show_axe_on_back(Cel.at(HeroMoves.run, _state_tick, true))
+				_show_body(Cel.at(HeroMoves.run, _state_tick, true))
+			elif has_axe and _axe_in_hands:
+				_show_putting_axe_away()
 			else:
-				_show_with_axe(Cel.at(HeroMoves.idle, _state_tick, true))
+				_show_body(Cel.at(HeroMoves.idle, _state_tick, true))
 		State.PRE_JUMP:
-			_show_with_axe(Cel.at(HeroMoves.pre_jump, 0), Vector2(0, 3))
+			_show_body(Cel.at(HeroMoves.pre_jump, 0))
 		State.AIR:
-			_show_axe_on_back(Cel.at(HeroMoves.rise if velocity.y < 0 else HeroMoves.fall, _state_tick))
+			_show_body(Cel.at(HeroMoves.rise if velocity.y < 0 else HeroMoves.fall, _state_tick))
 		State.LAND:
-			_show_with_axe(Cel.at(HeroMoves.land, 0), Vector2(0, 3))
+			_show_body(Cel.at(_landing, _state_tick))
 		State.ATTACK:
-			var cel := move.cel_at(move_tick)
-			if _contact and not move.after_hit.is_empty():
-				cel = Cel.at(move.after_hit, move_tick - _contact_tick)
-			if cel.overlay or move.throws_axe:
-				show_cel(cel)
-			elif move.is_air:
-				_show_with_axe(cel, Vector2(0, 5), true)
-			elif move.axe_on_back:
-				_show_axe_on_back(cel, move.axe_offset)
-			else:
-				_show_with_axe(cel, move.axe_offset)
+			_show_attack()
 		State.DOWN:
-			_show_with_axe(Cel.at(HeroMoves.get_up, _state_tick), Vector2(0, 4))
+			_show_body(Cel.at(HeroMoves.get_up, _state_tick))
 		State.STUCK:
 			_jitter = 1.0 if _state_tick / 3 % 4 == 0 else 0.0
 			show_cel(HeroMoves.axe_stuck[0])
 		State.HURT:
-			_show_with_axe(Cel.at(HeroMoves.hurt, _state_tick))
+			_show_body(Cel.at(HeroMoves.hurt, _state_tick))
 		State.GRABBED:
-			_show_with_axe(Cel.at(HeroMoves.struggle, _state_tick, true))
+			_show_body(Cel.at(HeroMoves.struggle, _state_tick, true))
 		State.KNOCKED_OUT:
-			show_cel(Cel.at(HeroMoves.knocked_out, _state_tick))
+			_show_body(Cel.at(HeroMoves.knocked_out, _state_tick))
 
 
-func _show_with_axe(cel: Cel, offset := Vector2.ZERO, behind := false) -> void:
-	show_cel(cel, HeroMoves.carried_axe if has_axe else null, offset, behind)
+func _show_attack() -> void:
+	if move_tick < _axe_draw_ticks / 2:
+		_show_on_back(HeroMoves.axe_reach, 0)
+	elif move_tick < _axe_draw_ticks:
+		show_cel(HeroMoves.axe_lift)
+	elif _contact and not move.after_hit.is_empty():
+		_show_body(Cel.at(move.after_hit, move_tick - _contact_tick))
+	else:
+		_show_body(move.cel_at(move_tick))
 
 
-func _show_axe_on_back(cel: Cel, offset := Vector2(5, 1)) -> void:
-	show_cel(cel, HeroMoves.axe_on_back if has_axe else null, offset, true)
+## Stands ready for a moment, then lifts the axe over his shoulder.
+func _show_putting_axe_away() -> void:
+	_axe_idle_ticks += 1
+	var lifting := _axe_idle_ticks - AXE_READY_TICKS
+	if lifting < 0:
+		show_cel(HeroMoves.axe_ready)
+	elif lifting < AXE_LIFT_TICKS:
+		show_cel(HeroMoves.axe_lift)
+	elif lifting < AXE_LIFT_TICKS + AXE_LOWER_TICKS:
+		_show_on_back(HeroMoves.axe_reach, 4)
+	else:
+		_show_on_back(HeroMoves.axe_reach, 0)
+		if lifting >= AXE_LIFT_TICKS + AXE_LOWER_TICKS + AXE_LET_GO_TICKS:
+			_axe_in_hands = false
+
+
+## Any drawing. Unless he holds the axe in it, the axe is on his back.
+func _show_body(cel: Cel) -> void:
+	if not has_axe or HeroMoves.has_axe_drawn(cel):
+		show_cel(cel)
+		return
+	if _axe_in_hands:
+		# On the move there is no time to put it away calmly.
+		_axe_in_hands = false
+		_axe_slide = 6
+	_axe_slide = maxi(_axe_slide - 1, 0)
+	_show_on_back(cel, _axe_slide)
+
+
+func _show_on_back(cel: Cel, raised: int) -> void:
+	var axe := BackAxe.for_drawing(cel)
+	show_cel(cel, axe.cel, axe.offset + Vector2(0, -raised), axe.is_behind)
+
+
+func _sheet_for(cel: Cel) -> Texture2D:
+	return HeroMoves.STRAPPED.get(cel.sheet, cel.sheet) if has_axe else cel.sheet

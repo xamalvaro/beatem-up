@@ -1,7 +1,7 @@
 # Glossary
 
 - **Tick**: one step of the fight. There are 60 per second. All combat timing is counted in ticks.
-- **Cel**: one 32x32 drawing from a sprite sheet, shown for some ticks.
+- **Cel**: one drawing from a sprite sheet (32x32, or larger when the axe is drawn in), shown for some ticks.
 - **Move**: one attack. It has startup (winding up), active (can hit) and recovery (can't act).
 - **Normal**: a move from one button, such as the jab.
 - **Special**: a move from a motion plus a button, such as the breach shove.
@@ -13,6 +13,8 @@
 - **Stun**: how long a zombie can't act after a hit.
 - **Launch**: a hit that sends a zombie into the air.
 - **Finisher**: the stronger version of a special, used right after a chain of two or more landed moves.
+- **Axe finisher**: the finisher he does while holding the axe: Rising axe instead of Sky breaker, and Axe whirlwind instead of Whirlwind. It never sticks and leaves the axe clean.
+- **Falling chop**: down + D in a jump with the axe. It cuts one zombie in half, then he has to recover. No chain is needed.
 - **Shrug off**: a zombie taking no damage from a hit, and grabbing back, because the player repeated one command too often.
 - **Bowl**: a shoved zombie knocking over the ones behind it.
 - **Combo**: hits that land before the zombie recovers.
@@ -27,3 +29,5 @@
 - **Down**: the hero is on the ground after a drop kick, can't act, and can be hurt or grabbed.
 - **Stuck axe**: after three axe hits in a row, the fourth stays in the zombie until the hero kicks it off. Any other hit resets the count.
 - **Slam**: the heavy axe attack from pressing both attack buttons together.
+- **Strap**: the belt across his chest while he has the axe. It holds the axe on his back.
+- **Draw / put away**: taking the axe off his back during the startup of a swing, and hanging it back up afterward.
