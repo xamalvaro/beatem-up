@@ -24,6 +24,8 @@ var leap := Vector2.ZERO
 var is_air := false
 ## A swing of the axe, which counts toward getting it stuck.
 var swings_axe := false
+## A hit with it brings the axe closer to breaking.
+var wears_axe := false
 ## Lets go of the axe on this tick. -1 keeps it.
 var throw_tick := -1
 ## Cuts a zombie it kills in half.

@@ -12,7 +12,8 @@
 ### 2026-12-27: Zombies get used to loose hits, and the axe breaks
 - Done: after 6 loose hits (neither a special nor the third move of a chain) zombies shrug off everything but those two, and they forget one every 2.5 seconds. An axe breaks after 10 swings that hit, and marks under the health bar show what is left.
 - Decided by Alvaro: both rules, each picked from three options.
-- Evidence: `tools/test.sh`. In 12 simulated runs each, pressing buttons at random won 0 without the axe and 2 with it, where it used to win all 12. A slow, simple player won 10 and a strong one 12. With a limit of 5 and no forgetting, random pressing won 0, but the simple player only 5.
+- Evidence: `tools/test.sh`. In 12 simulated runs each, pressing buttons at random won 0 without the axe and 3 with it, where it used to win all 12. A slow, simple player won 10 and a strong one 12. With a limit of 5 and no forgetting, random pressing won 0, but the simple player only 5.
+- A fresh review found 5 problems, all fixed. Zombies now also remember a repeated move for 7 seconds instead of 5, which ends the last known way to win with one kick.
 - Merge danger: two-way door.
 ### 2026-12-27: Drop kick and flying kick swap how they move
 - Done: the drop kick (from a jump) flies far forward, and the flying kick is a short hop that bounces off the zombie. Both leave the hero down, hit or miss, and so does the Rocket kick, which still goes through everyone in front.

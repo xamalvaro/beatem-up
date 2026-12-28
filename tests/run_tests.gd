@@ -70,6 +70,9 @@ func _init() -> void:
 	_finishers_need_a_landed_chain()
 	_longer_chains_hit_harder()
 	_finisher_chains_start_over()
+	_ten_real_hits_break_the_axe()
+	_pressing_early_does_not_break_the_axe_mid_swing()
+	_loose_rule_corner_cases()
 	_finishers_get_stale_with_their_special()
 	_a_stuck_axe_is_not_variety()
 	_mixing_keeps_hits_fresh()
@@ -699,6 +702,52 @@ func _the_axe_breaks_after_its_last_hit(side: int) -> void:
 	arena.add_axe(hero.position.x)
 	_play(arena, "5*2 5e 5*5", side)
 	_check(hero.has_axe and hero._axe_wear == 0, "a new axe is whole (side %d)" % side)
+
+
+func _ten_real_hits_break_the_axe() -> void:
+	var arena := _arena(1, 18.0)
+	var hero := arena.hero
+	hero.has_axe = true
+	var swings := [0]
+	hero.axe_worn.connect(func(_left: int) -> void: swings[0] += 1)
+	for script in ["5b 5*60", "2 2 3 3 6a 5*90", "5a 5*4 5a 5*60", "5j 5*8 2*3 2b 5*120", "2 2 3 3 6a 5*90", "5b 5*60",
+			"5a 5*4 5a 5*60", "2 2 3 3 6a 5*90", "5b 5*60", "5a 5*60", "2 2 3 3 6a 5*90", "5b 5*60", "5b 5*60"]:
+		arena.zombies[0].position.x = hero.position.x + 18.0
+		_play(arena, script, 1)
+	_check(swings[0] == Hero.AXE_LIFE and not hero.has_axe, "ten real hits break the axe, got %d" % swings[0])
+
+
+func _pressing_early_does_not_break_the_axe_mid_swing() -> void:
+	var arena := _arena(1, 18.0)
+	arena.hero.has_axe = true
+	arena.hero._axe_wear = Hero.AXE_LIFE - 1
+	_play(arena, "5b 5*12", 1)
+	_check(arena.hero._contact and arena.hero.state == Hero.State.ATTACK, "the last swing has hit and is still going")
+	_play(arena, "5b 5b", 1)
+	_check(arena.hero.has_axe, "a press he can't use yet doesn't break the axe")
+
+
+func _loose_rule_corner_cases() -> void:
+	var arena := _arena(1, 18.0)
+	arena.hero.has_axe = true
+	arena.hero._loose_hits = Hero.LOOSE_LIMIT
+	arena.hero._axe_hits = Hero.CLEAN_AXE_HITS
+	arena.hero._loose_ticks = -200
+	_play(arena, "5b 5*30", 1)
+	_check(arena.hero.state != Hero.State.STUCK and arena.combo_hits == 0, "a loose hit too many can't get stuck either")
+	var slam := _arena(1, 18.0)
+	slam.hero.has_axe = true
+	slam.hero._loose_hits = Hero.LOOSE_LIMIT - 1
+	_play(slam, "5a 5*10 5a 5*10 5ab 5*30", 1)
+	_check(_started.back() == "axe_heavy" and slam.hero._loose_hits == 0, "a slam can be the third move of a chain, %s left %d" % [_started, slam.hero._loose_hits])
+	var kick := _arena(1, 18.0)
+	kick.hero.has_axe = true
+	kick.hero._axe_hits = Hero.CLEAN_AXE_HITS
+	kick.hero._loose_hits = Hero.LOOSE_LIMIT - 1
+	var shrugged := [0]
+	kick.hit_shrugged_off.connect(func(_at: Vector2) -> void: shrugged[0] += 1)
+	_play(kick, "5b 5*30 5b 5*30", 1)
+	_check(HeroMoves.AXE_KICK_FREE in _started and shrugged[0] == 0, "kicking the axe free always works")
 
 
 func _every_chain_has_four_endings(side: int) -> void:

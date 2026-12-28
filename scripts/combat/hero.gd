@@ -51,7 +51,7 @@ const REAL_CHAIN := 3
 ## They forget one loose hit after this long, so a careful pace never gets there.
 const LOOSE_MEMORY := 150
 ## Zombies forget what they were hit with after this long without a hit.
-const REPEAT_MEMORY := 300
+const REPEAT_MEMORY := 420
 ## A special after this many landed moves in one combo becomes a finisher.
 const FINISHER_CHAIN := 2
 ## Each move in the chain adds this much to the finisher, up to four moves.
@@ -198,7 +198,7 @@ func axe_is_bloody() -> bool:
 
 
 func will_stick() -> bool:
-	return axe_is_bloody() and move.swings_axe and not _contact
+	return axe_is_bloody() and move.swings_axe and not _contact and not is_too_loose()
 
 
 ## Zombies shrug this move off: the same command too many times in a row, or
@@ -206,7 +206,7 @@ func will_stick() -> bool:
 func is_stale() -> bool:
 	if _contact:
 		return _is_stale
-	if are_zombies_used_to_him() and not move.is_air and not _is_real_combo():
+	if is_too_loose():
 		return true
 	if HeroMoves.NORMALS.has(_command):
 		return _recent.size() >= FRESH_NORMALS and _recent.slice(-FRESH_NORMALS).count(_command) == FRESH_NORMALS
@@ -216,6 +216,12 @@ func is_stale() -> bool:
 ## Too many loose hits lately. Only a special or a real chain gets through.
 func are_zombies_used_to_him() -> bool:
 	return _loose_hits >= LOOSE_LIMIT
+
+
+## This move is one loose hit too many. Kicking a stuck axe free isn't a choice,
+## and air attacks already cost him a fall.
+func is_too_loose() -> bool:
+	return are_zombies_used_to_him() and not move.is_air and move.id != HeroMoves.AXE_KICK_FREE and not _is_real_combo()
 
 
 ## The zombies got away, so the next chain starts from nothing.
@@ -309,6 +315,7 @@ func can_hit(target: Fighter) -> bool:
 func on_hit_landed(target: Fighter) -> void:
 	_hit_targets.append(target)
 	if not _contact:
+		var sticks := will_stick()
 		_is_stale = is_stale()
 		# Kicking the stuck axe free isn't a choice, so it doesn't count as variety.
 		if _command != HeroMoves.AXE_KICK_FREE:
@@ -317,7 +324,7 @@ func on_hit_landed(target: Fighter) -> void:
 			_recent.pop_front()
 		_repeat_ticks = REPEAT_MEMORY
 		_count_loose_hit()
-		if has_axe and move.swings_axe and not _is_stale:
+		if has_axe and move.wears_axe and (sticks or not _is_stale):
 			_axe_wear += 1
 			axe_worn.emit(AXE_LIFE - _axe_wear)
 		if not move.swings_axe:
@@ -335,8 +342,12 @@ func on_hit_landed(target: Fighter) -> void:
 		velocity = Vector2(-move.rebound.x * facing, move.rebound.y)
 
 
+func _can_swing() -> bool:
+	return has_axe and _axe_wear < AXE_LIFE
+
+
 func _break_worn_axe() -> void:
-	if has_axe and _axe_wear >= AXE_LIFE:
+	if has_axe and not _can_swing():
 		has_axe = false
 		axe_broke.emit()
 
@@ -487,11 +498,8 @@ func _act_on(press: InputHistory.Press, frame: InputFrame, from: Move) -> bool:
 		axe_picked_up.emit()
 		axe_worn.emit(AXE_LIFE)
 		return true
-	# The last swing shows its axe until the next move.
-	if _contact or not cancelling:
-		_break_worn_axe()
 	if press.button == "throw":
-		if not has_axe or (cancelling and move.is_special):
+		if not _can_swing() or (cancelling and move.is_special):
 			return false
 		_start(HeroMoves.named(HeroMoves.AXE_THROW), _aim(frame))
 		return true
@@ -510,7 +518,7 @@ func _act_on(press: InputHistory.Press, frame: InputFrame, from: Move) -> bool:
 		next = HeroMoves.NORMALS[command]
 	if next == "":
 		return false
-	if has_axe:
+	if _can_swing():
 		next = HeroMoves.WITH_AXE.get(next, next)
 	_last_press = press
 	var step := _chain_step + 1 if from and from.chains.has(command) else 0
@@ -534,7 +542,7 @@ func _upgrade_to_special() -> bool:
 ## Both attack buttons rarely land on the same tick. When the second comes a
 ## little later, the swing the first one started turns into the heavy one.
 func _start_axe_heavy(press: InputHistory.Press) -> bool:
-	if not has_axe or history.held_down_at(press.tick):
+	if not _can_swing() or history.held_down_at(press.tick):
 		return false
 	var other := "attack_b" if press.button == "attack_a" else "attack_a"
 	var partner := history.pressed_together(press, other, TOGETHER_TICKS)
@@ -542,7 +550,13 @@ func _start_axe_heavy(press: InputHistory.Press) -> bool:
 		return false
 	history.consume(partner)
 	_last_press = null
+	var step := 0
+	if state == State.ATTACK and not _contact:
+		step = _chain_step
+	elif (state == State.ATTACK or _chain_ticks > 0) and not move.chains.is_empty():
+		step = _chain_step + 1
 	_start(HeroMoves.named(HeroMoves.AXE_HEAVY), facing)
+	_chain_step = step
 	return true
 
 
@@ -562,9 +576,11 @@ func _start_special(press: InputHistory.Press) -> bool:
 
 
 func _start(new_move: Move, new_facing: int) -> void:
+	# The last swing shows its axe until the next move.
+	_break_worn_axe()
 	power = 1.0
 	if new_move.finisher != "" and _chain_hits >= FINISHER_CHAIN:
-		var with_axe := has_axe and new_move.axe_finisher != ""
+		var with_axe := _can_swing() and new_move.axe_finisher != ""
 		new_move = HeroMoves.named(new_move.axe_finisher if with_axe else new_move.finisher)
 		power += FINISHER_POWER * mini(_chain_hits, FINISHER_MAX_CHAIN)
 	_enter(State.ATTACK)

@@ -164,7 +164,7 @@ func _on_zombie_cut(at: Vector2) -> void:
 
 func _on_hit_shrugged_off(at: Vector2) -> void:
 	_sparks.burst(at, false)
-	_hud.show_shrugged_off(run.arena.hero.are_zombies_used_to_him())
+	_hud.show_shrugged_off(run.arena.hero.is_too_loose())
 
 
 func _on_axe_broke() -> void:

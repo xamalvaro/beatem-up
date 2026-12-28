@@ -232,6 +232,7 @@ static func _add_axe_finishers(moves: Dictionary[String, Move]) -> void:
 	rising.active = [high]
 	rising.recovery = [_swing(5, 12), _swing(3, 8)]
 	rising.jump_cancel = true
+	rising.wears_axe = true
 	rising.leap = Vector2(3.4, 0)
 	rising.hit = _hit(Rect2(-2, -44, 32, 44), 18, 18, 0, 0.0)
 	rising.hit.launch = Vector2(0.9, -6.0)
@@ -254,6 +255,7 @@ static func _add_axe_finishers(moves: Dictionary[String, Move]) -> void:
 	var chop := _move(moves, FALLING_CHOP, "Falling chop", true)
 	chop.finishes = "drop_kick"
 	chop.is_air = true
+	chop.wears_axe = true
 	chop.startup = [_big(CHOP, 0, 7)]
 	chop.active = [_big(CHOP, 1, 3), _big(CHOP, 2, 60)]
 	chop.landing = [_big(CHOP, 3, 6), _big(CHOP, 4, 40), _big(CHOP, 5, 28)]
@@ -291,6 +293,7 @@ static func _add_axe_moves(moves: Dictionary[String, Move]) -> void:
 	chop.active = [_swing(6, 3)]
 	chop.recovery = [_swing(7, 6), _swing(2, 4)]
 	chop.swings_axe = true
+	chop.wears_axe = true
 	chop.leap = Vector2(1.2, 0)
 	chop.hit = _hit(Rect2(0, -34, 26, 28), 11, 7, 22, 1.0)
 	chop.chains = {"a": "axe_rise", "b": "axe_swing", "down_a": "sweep", "down_b": "low_kick"}
@@ -300,6 +303,7 @@ static func _add_axe_moves(moves: Dictionary[String, Move]) -> void:
 	rise.active = [_swing(8, 3)]
 	rise.recovery = [_swing(7, 6), _swing(3, 4)]
 	rise.swings_axe = true
+	rise.wears_axe = true
 	rise.leap = Vector2(1.6, 0)
 	rise.hit = _hit(Rect2(0, -28, 26, 26), 11, 7, 24, 1.0)
 	rise.chains = {"b": "axe_swing", "down_a": "sweep", "down_b": "low_kick"}
@@ -309,6 +313,7 @@ static func _add_axe_moves(moves: Dictionary[String, Move]) -> void:
 	swing.active = [_swing(6, 2), _swing(8, 3)]
 	swing.recovery = [_swing(9, 9), _swing(2, 5)]
 	swing.swings_axe = true
+	swing.wears_axe = true
 	swing.leap = Vector2(2.0, 0)
 	swing.hit = _hit(Rect2(0, -36, 28, 34), 19, 11, 28, 2.6)
 	swing.hit.shake = 3.0
@@ -318,6 +323,7 @@ static func _add_axe_moves(moves: Dictionary[String, Move]) -> void:
 	heavy.active = [_swing(6, 2), _swing(8, 4)]
 	heavy.recovery = [_swing(9, 14), _swing(2, 6)]
 	heavy.swings_axe = true
+	heavy.wears_axe = true
 	heavy.leap = Vector2(3.0, 0)
 	heavy.hit = _hit(Rect2(-2, -38, 32, 38), 32, 14, 0, 0.0)
 	heavy.hit.launch = Vector2(2.0, -3.6)
