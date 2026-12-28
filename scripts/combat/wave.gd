@@ -12,9 +12,13 @@ class Arrival:
 		from_right = p_from_right
 		spits = p_spits
 
+const CROWD_PACE := 80
+
 ## The screen locks with this spot in the middle once the hero reaches it.
 var center := 0.0
 var arrivals: Array[Arrival] = []
+## More zombies than this wait off screen until there is room.
+var max_alive := 4
 
 
 ## `plan` has one entry per zombie: the tick it arrives, negative from the left.
@@ -24,4 +28,19 @@ static func create(p_center: float, plan: Array[int], spitters: Array[int] = [])
 	wave.center = p_center
 	for i in plan.size():
 		wave.arrivals.append(Arrival.new(absi(plan[i]), plan[i] > 0, i in spitters))
+	return wave
+
+
+## Later waves: `count` zombies from both sides, with the Spitters spread out
+## between them.
+static func crowd(p_center: float, count: int, spitter_count: int, p_max_alive: int) -> Wave:
+	var plan: Array[int] = []
+	var spitters: Array[int] = []
+	for i in count:
+		var tick := 12 + i * CROWD_PACE
+		plan.append(tick if i % 3 != 1 else -tick)
+	for i in spitter_count:
+		spitters.append((i + 1) * count / (spitter_count + 1))
+	var wave := create(p_center, plan, spitters)
+	wave.max_alive = p_max_alive
 	return wave

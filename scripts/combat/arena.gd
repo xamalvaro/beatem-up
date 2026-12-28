@@ -10,6 +10,9 @@ signal hero_hurt(at: Vector2)
 signal zombie_cut(at: Vector2)
 ## A zombie took no notice, because the player keeps repeating one attack.
 signal hit_shrugged_off(at: Vector2)
+signal bullet_flew(gun: Gun, from: Vector2, to: Vector2)
+signal exploded(at: Vector2)
+signal special_kill_landed(at: Vector2)
 
 ## Fighters stay this far inside the edges of the screen or street.
 const EDGE := 12.0
@@ -23,25 +26,45 @@ const MIN_BOWL_SPEED := 1.0
 ## Only this many zombies attack at once. The rest wait their turn.
 const MAX_ATTACKERS := 2
 const STRIKE_FREEZE := 7
-## Standing zombies keep this far apart, moving at most this much per tick.
+const SPECIAL_KILL_REACH := 34.0
+## After a special kill, no zombie glows for this long.
+const GLOW_WAIT := 600
+## The others leave him alone for this long after a special kill starts.
+const SPECIAL_KILL_MERCY := 90
+## How far a bullet flies, and how finely its path is checked.
+const BULLET_RANGE := 300.0
+const BULLET_STEP := 3.0
+const BULLET_BACK := 12.0
 ## No zombie starts an attack this soon after the axe sticks, so a quick kick
 ## always gets the hero out in time.
 const STUCK_MERCY := 45
 ## Where the axe head sits in a zombie, from the hero's feet, facing right.
 const STUCK_AT := Vector2(12, -22)
+## Standing zombies keep this far apart, moving at most this much per tick.
 const CROWD_SPACING := 14.0
 const CROWD_PUSH := 0.4
 
 var hero := Hero.new()
 var zombies: Array[Zombie] = []
 var axes: Array[AxePickup] = []
-var bandages: Array[BandagePickup] = []
+var guns: Array[GunPickup] = []
+var bullet_boxes: Array[BulletPickup] = []
+var armor: Array[ArmorPickup] = []
 var thrown_axes: Array[ThrownAxe] = []
 var acids: Array[Acid] = []
+var rockets: Array[Rocket] = []
 var combo_hits := 0
 var combo_damage := 0
 var left_wall := EDGE
 var right_wall := 600.0
+## Edges of what the camera shows. Rockets blow up there.
+var view_left := -INF
+var view_right := INF
+var _just_dropped: Node2D
+## Which special kill comes next. All five play before one comes back.
+var next_kill := 0
+var special_kill: SpecialKill
+var _glow_wait := 0
 
 
 func _init() -> void:
@@ -49,6 +72,10 @@ func _init() -> void:
 	hero.z_index = 1
 	hero.axe_thrown.connect(_on_axe_thrown)
 	hero.axe_picked_up.connect(_on_axe_picked_up)
+	hero.gun_picked_up.connect(_on_gun_picked_up)
+	hero.weapon_dropped.connect(_on_weapon_dropped)
+	hero.shot_fired.connect(_on_shot_fired)
+	hero.special_kill_started.connect(_on_special_kill_started)
 
 
 func add_zombie(x: float) -> Zombie:
@@ -81,26 +108,46 @@ func add_axe(x: float) -> AxePickup:
 	return axe
 
 
-func add_bandage(x: float) -> BandagePickup:
-	var bandage := BandagePickup.new()
-	bandage.position.x = x
-	bandages.append(bandage)
-	add_child(bandage)
-	return bandage
+func add_gun(gun: Gun, x: float) -> GunPickup:
+	var pickup := GunPickup.new(gun)
+	pickup.position.x = x
+	guns.append(pickup)
+	add_child(pickup)
+	return pickup
+
+
+func add_bullets(x: float) -> BulletPickup:
+	var pickup := BulletPickup.new()
+	pickup.position.x = x
+	bullet_boxes.append(pickup)
+	add_child(pickup)
+	return pickup
+
+
+func add_armor(id: String, x: float) -> ArmorPickup:
+	var pickup := ArmorPickup.new(id)
+	pickup.position.x = x
+	armor.append(pickup)
+	add_child(pickup)
+	return pickup
 
 
 func step(frame: InputFrame) -> void:
-	for axe in axes:
-		axe.tick(hero)
-	hero.axe_in_reach = axes.any(func(axe: AxePickup) -> bool: return axe.in_reach)
+	_glow_wait = maxi(_glow_wait - 1, 0)
+	hero.prey = _find_prey()
+	_offer_weapon()
 	hero.tick(frame)
 	_tick_zombies()
 	_spread_out_crowd()
+	if special_kill and special_kill.tick():
+		special_kill = null
+		_glow_wait = GLOW_WAIT
 	_push_bodies_apart()
 	_land_hero_hits()
 	_land_bowling_hits()
 	_fly_axes()
-	_use_bandages()
+	_fly_rockets()
+	_pick_up_supplies()
 	_land_zombie_strikes()
 	_fly_acid()
 	_clear_the_dead()
@@ -108,6 +155,149 @@ func step(frame: InputFrame) -> void:
 		combo_hits = 0
 		combo_damage = 0
 		hero.end_combo()
+
+
+## Real combos make a weak zombie glow, one at a time.
+func _maybe_glow(zombie: Zombie) -> void:
+	if special_kill == null and _glow_wait == 0 and hero.is_real_combo() and zombie.fights_back and zombie.can_start_glowing() and glowing_zombie() == null:
+		zombie.start_glowing()
+
+
+## True when nothing is moving but him.
+func is_quiet() -> bool:
+	return zombies.is_empty() and thrown_axes.is_empty() and acids.is_empty() and rockets.is_empty()
+
+
+func glowing_zombie() -> Zombie:
+	for zombie in zombies:
+		if zombie.is_glowing():
+			return zombie
+	return null
+
+
+func _find_prey() -> Zombie:
+	var zombie := glowing_zombie()
+	if zombie and hero.on_ground() and zombie.is_open_to_special_kill() and _distance(zombie) <= SPECIAL_KILL_REACH:
+		return zombie
+	return null
+
+
+func _on_special_kill_started(zombie: Zombie) -> void:
+	zombie.start_special_kill()
+	special_kill = SpecialKill.new(SpecialKill.ALL[next_kill], hero, zombie, left_wall, right_wall)
+	special_kill.landed.connect(special_kill_landed.emit)
+	next_kill = (next_kill + 2) % SpecialKill.ALL.size()
+	for other in zombies:
+		other.attack_delay = maxi(other.attack_delay, SPECIAL_KILL_MERCY)
+
+
+## Only one weapon can be taken at a time: the nearest. The one he just put
+## down comes last, so pressing pick up again goes through all of them.
+func _offer_weapon() -> void:
+	var near: Array[Node2D] = []
+	for axe in axes:
+		axe.tick(hero)
+		if axe.in_reach:
+			near.append(axe)
+	for pickup in guns:
+		pickup.tick(hero)
+		if pickup.in_reach:
+			near.append(pickup)
+	var best: Node2D = null
+	for pickup in near:
+		if best == null or best == _just_dropped or (pickup != _just_dropped and _gap_to(pickup) < _gap_to(best)):
+			best = pickup
+	for pickup in near:
+		pickup.set("in_reach", pickup == best)
+	hero.axe_in_reach = best as AxePickup
+	hero.gun_in_reach = (best as GunPickup).gun if best is GunPickup else null
+
+
+func _gap_to(pickup: Node2D) -> float:
+	return absf(pickup.position.x - hero.position.x)
+
+
+func _on_gun_picked_up() -> void:
+	for pickup in guns:
+		if pickup.gun == hero.gun:
+			guns.erase(pickup)
+			pickup.queue_free()
+			return
+
+
+func _on_weapon_dropped(weapon: CarriedWeapon) -> void:
+	if weapon.gun:
+		_just_dropped = add_gun(weapon.gun, hero.position.x)
+		return
+	var axe := add_axe(hero.position.x)
+	axe.wear = weapon.axe_wear
+	axe.blood = weapon.axe_blood
+	_just_dropped = axe
+
+
+## Bullets and armor go straight into his bag, however many he has.
+func _pick_up_supplies() -> void:
+	for i in range(bullet_boxes.size() - 1, -1, -1):
+		bullet_boxes[i].tick()
+		if bullet_boxes[i].is_touching(hero):
+			hero.bag_bullets += BulletPickup.BULLETS
+			bullet_boxes.pop_at(i).queue_free()
+	for i in range(armor.size() - 1, -1, -1):
+		armor[i].tick()
+		if armor[i].is_touching(hero):
+			hero.wear(armor[i].id)
+			armor.pop_at(i).queue_free()
+
+
+## The bullet arrives at once. It stops at the first zombie unless it pierces,
+## and at the ground.
+func _on_shot_fired(gun: Gun, from: Vector2, direction: Vector2) -> void:
+	var struck: Array[Zombie] = []
+	if gun.is_bazooka:
+		_launch_rocket(gun, from)
+		return
+	# From well behind the muzzle, so a zombie right against him is hit too.
+	var at := from - direction * BULLET_BACK
+	var flown := 0.0
+	while flown < BULLET_RANGE and at.y < 0.0:
+		for zombie in zombies:
+			if zombie not in struck and zombie.is_alive() and zombie.can_be_hit() and zombie.body_box().has_point(at):
+				struck.append(zombie)
+		if struck and not gun.pierces:
+			break
+		at += direction * BULLET_STEP
+		flown += BULLET_STEP
+	for zombie in struck:
+		_apply(gun.hit, zombie, hero.facing)
+	if struck:
+		hero.on_shot_landed()
+	bullet_flew.emit(gun, from, at)
+
+
+func _launch_rocket(gun: Gun, from: Vector2) -> void:
+	var rocket := Rocket.new(from, hero.facing, gun.hit)
+	rockets.append(rocket)
+	add_child(rocket)
+
+
+func _fly_rockets() -> void:
+	for i in range(rockets.size() - 1, -1, -1):
+		var rocket := rockets[i]
+		rocket.tick()
+		var box := rocket.hit_box()
+		var struck := zombies.any(func(zombie: Zombie) -> bool: return zombie.is_alive() and zombie.can_be_hit() and box.intersects(zombie.body_box()))
+		if struck or rocket.position.x < maxf(left_wall, view_left) or rocket.position.x > minf(right_wall, view_right):
+			_explode(rocket)
+			rockets.remove_at(i)
+			rocket.queue_free()
+
+
+func _explode(rocket: Rocket) -> void:
+	for zombie in zombies:
+		var gap := zombie.position.x - rocket.position.x
+		if zombie.is_alive() and zombie.can_be_hit() and absf(gap) <= Rocket.BLAST_RADIUS:
+			_apply(rocket.hit, zombie, 1 if gap >= 0.0 else -1)
+	exploded.emit(rocket.position)
 
 
 func _tick_zombies() -> void:
@@ -141,15 +331,6 @@ func _fly_axes() -> void:
 		if axe.done:
 			thrown_axes.remove_at(i)
 			axe.queue_free()
-
-
-func _use_bandages() -> void:
-	for i in range(bandages.size() - 1, -1, -1):
-		var bandage := bandages[i]
-		bandage.tick()
-		if bandage.is_touching(hero) and hero.heal(BandagePickup.HEAL):
-			bandages.remove_at(i)
-			bandage.queue_free()
 
 
 func _on_axe_thrown() -> void:
@@ -205,7 +386,7 @@ func _hit_with_acid(acid: Acid) -> void:
 			_apply(HeroMoves.acid_kill if zombie is Spitter else HeroMoves.acid_hit, zombie, acid.direction)
 			acid.splash()
 			return
-	if acid.position.x < left_wall - 40.0 or acid.position.x > right_wall + 40.0:
+	if acid.position.x < maxf(left_wall, view_left) - 40.0 or acid.position.x > minf(right_wall, view_right) + 40.0:
 		acid.splash()
 
 
@@ -257,6 +438,7 @@ func _land_hero_hits() -> void:
 			_shrug_off(zombie, away)
 		else:
 			_apply(hit, zombie, away, hero.power)
+			_maybe_glow(zombie)
 			if hero.move.cuts and not zombie.is_alive():
 				zombie.cut_in_half()
 				zombie_cut.emit(zombie.position + Vector2(0, -22))
@@ -307,7 +489,7 @@ func _shrug_off(zombie: Zombie, away: int) -> void:
 func _push_bodies_apart() -> void:
 	var hero_push_left := PUSH_HERO
 	for zombie in zombies:
-		var solid := hero.on_ground() and zombie.is_standing() and zombie.on_street and hero.hitstop == 0 and hero.state != Hero.State.GRABBED
+		var solid := hero.on_ground() and zombie.is_standing() and zombie.on_street and hero.hitstop == 0 and hero.state not in [Hero.State.GRABBED, Hero.State.SPECIAL_KILL]
 		if solid:
 			var gap := zombie.position.x - hero.position.x
 			var side := signf(gap) if gap != 0.0 else float(hero.facing)

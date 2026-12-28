@@ -1,0 +1,82 @@
+class_name Room
+extends RefCounted
+## A room behind an open door: three pieces of furniture to search, and
+## sometimes an ambush. tools/draw_rooms.py paints the pictures.
+
+enum Loot { NOTHING, BULLETS, AXE, HANDGUN }
+
+## A cupboard, box or machine he can look into.
+class Piece:
+	## Where its picture changes when it is opened, from the left of the room.
+	var place: Rect2
+	var loot := Loot.NOTHING
+	var is_searched := false
+
+	func _init(p_place: Rect2) -> void:
+		place = p_place
+
+	func center() -> float:
+		return place.get_center().x
+
+## Rooms lie far beyond the end of the street, side by side.
+const FIRST_LEFT := 10000.0
+const SPACING := 480.0
+## The way out, from the left of the room.
+const EXIT := 24.0
+## How many of a hundred pieces hold something, and how many rooms are a trap.
+const LOOT_CHANCE := 25
+const AMBUSH_CHANCE := 33
+const BULLETS_SHARE := 60
+const AXE_SHARE := 20
+## For each room: its door on the street, the top of its open sign, and the
+## furniture. In each block, one door per group is open.
+const GROUPS: Array = [
+	{
+		"pizza": [206.0, 69.0, [Rect2(42, 93, 21, 14), Rect2(85, 109, 27, 16), Rect2(278, 85, 26, 42)]],
+		"hotel": [338.0, 48.0, [Rect2(44, 103, 23, 18), Rect2(136, 112, 20, 14), Rect2(203, 73, 36, 52)]],
+	},
+	{
+		"laundry": [486.0, 69.0, [Rect2(41, 109, 34, 19), Rect2(127, 103, 21, 22), Rect2(278, 111, 20, 12)]],
+		"drugstore": [582.0, 65.0, [Rect2(42, 86, 23, 41), Rect2(161, 112, 20, 14), Rect2(284, 113, 29, 7)]],
+	},
+	{
+		"cinema": [733.0, 50.0, [Rect2(47, 105, 32, 23), Rect2(149, 113, 20, 14), Rect2(276, 86, 24, 41)]],
+		"bar": [858.0, 69.0, [Rect2(47, 107, 20, 8), Rect2(122, 106, 30, 25), Rect2(261, 107, 26, 18)]],
+		"grocery": [1014.0, 69.0, [Rect2(68, 113, 29, 7), Rect2(219, 83, 24, 41), Rect2(290, 105, 18, 7)]],
+	},
+]
+
+var id := ""
+var door := 0.0
+var sign_top := 0.0
+var left := 0.0
+var pieces: Array[Piece] = []
+var has_ambush := false
+
+
+static func pick_three(luck: RandomNumberGenerator, block: int) -> Array[Room]:
+	var rooms: Array[Room] = []
+	for group: Dictionary in GROUPS:
+		var ids := group.keys()
+		var room := Room.new()
+		room.id = ids[luck.randi_range(0, ids.size() - 1)]
+		var plan: Array = group[room.id]
+		room.door = block * StreetRun.BLOCK + plan[0]
+		room.sign_top = plan[1]
+		room.left = FIRST_LEFT + SPACING * (block * GROUPS.size() + rooms.size())
+		for place: Rect2 in plan[2]:
+			var piece := Piece.new(place)
+			piece.loot = _roll_loot(luck)
+			room.pieces.append(piece)
+		room.has_ambush = luck.randi_range(1, 100) <= AMBUSH_CHANCE
+		rooms.append(room)
+	return rooms
+
+
+static func _roll_loot(luck: RandomNumberGenerator) -> Loot:
+	if luck.randi_range(1, 100) > LOOT_CHANCE:
+		return Loot.NOTHING
+	var kind := luck.randi_range(1, 100)
+	if kind <= BULLETS_SHARE:
+		return Loot.BULLETS
+	return Loot.AXE if kind <= BULLETS_SHARE + AXE_SHARE else Loot.HANDGUN

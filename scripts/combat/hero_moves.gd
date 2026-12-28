@@ -10,14 +10,23 @@ const NEW: Texture2D = preload("res://assets/hero/hero_moves.png")
 ## Hero and axe in one drawing.
 const WHIRLWIND: Texture2D = preload("res://assets/axe/axe_whirlwind.png")
 const CHOP: Texture2D = preload("res://assets/axe/falling_chop.png")
+const HANDGUN_HIT: Texture2D = preload("res://assets/guns/handgun_hit.png")
+const RIFLE_HIT: Texture2D = preload("res://assets/guns/rifle_hit.png")
+const HANDGUN_DRAW: Texture2D = preload("res://assets/guns/handgun_draw.png")
+const RIFLE_DRAW: Texture2D = preload("res://assets/guns/rifle_draw.png")
+const AIM: Texture2D = preload("res://assets/hero/aim.png")
 const PARRY: Texture2D = preload("res://assets/hero/parry.png")
+const BANDAGING: Texture2D = preload("res://assets/hero/bandaging.png")
+const KILLS: Texture2D = preload("res://assets/hero/special_kills.png")
 const BIG_SIZE := 64
-## The same drawings with the strap he wears while he owns an axe.
+## The same drawings with the strap he wears while he has a big weapon.
 const STRAPPED: Dictionary[Texture2D, Texture2D] = {
 	BODY: preload("res://assets/axe/hero_strap.png"),
 	NEW: preload("res://assets/axe/hero_moves_strap.png"),
 	SPIN: preload("res://assets/axe/spinning_sweep_strap.png"),
 	PARRY: preload("res://assets/axe/parry_strap.png"),
+	BANDAGING: preload("res://assets/axe/bandaging_strap.png"),
+	KILLS: preload("res://assets/axe/special_kills_strap.png"),
 }
 
 ## Checked in order, so 623 wins over 236 when both fit.
@@ -71,6 +80,8 @@ static var struggle: Array[Cel] = [_body(0, 4, 5), _body(0, 5, 5), _body(0, 6, 5
 ## Drawing the axe: a hand on it over the shoulder, then lifted clear of the back.
 ## Putting it away plays the same two the other way round.
 static var axe_reach := _new(4, 0)
+## He takes a roll from his hip, wraps his arm and pulls it tight.
+static var bandaging := _row(BANDAGING, [6, 6, 5, 5, 5, 5, 5, 5, 8, 10])
 static var axe_lift := _swing(4, 1)
 ## Holding the axe, ready for the next swing.
 static var axe_ready := _swing(7, 1)
@@ -200,9 +211,30 @@ static func _build() -> Dictionary[String, Move]:
 	spin.hit.shake = 3.0
 
 	_add_axe_moves(moves)
+	_add_gun_moves(moves)
 	_add_finishers(moves)
 	_add_axe_finishers(moves)
 	return moves
+
+
+## Hitting with an empty gun.
+static func _add_gun_moves(moves: Dictionary[String, Move]) -> void:
+	var whip := _move(moves, "gun_whip", "Gun whip")
+	whip.startup = [_big(HANDGUN_HIT, 0, 5), _big(HANDGUN_HIT, 1, 2)]
+	whip.active = [_big(HANDGUN_HIT, 2, 3)]
+	whip.recovery = [_big(HANDGUN_HIT, 2, 5), _big(HANDGUN_HIT, 3, 7)]
+	whip.leap = Vector2(1.6, 0)
+	whip.hit = _hit(Rect2(0, -30, 23, 16), 10, 8, 24, 1.6)
+	whip.chains = {"b": "front_kick"}
+
+	var butt := _move(moves, "rifle_butt", "Rifle butt")
+	butt.startup = [_big(RIFLE_HIT, 0, 6), _big(RIFLE_HIT, 1, 2)]
+	butt.active = [_big(RIFLE_HIT, 2, 4)]
+	butt.recovery = [_big(RIFLE_HIT, 2, 7), _big(RIFLE_HIT, 3, 9)]
+	butt.leap = Vector2(1.8, 0)
+	butt.hit = _hit(Rect2(0, -30, 26, 18), 15, 10, 28, 3.0)
+	butt.hit.shake = 2.0
+	butt.chains = {"b": "front_kick"}
 
 
 ## Stronger versions of the specials, for ending a chain.
@@ -395,6 +427,10 @@ static func _acid_hit(kills: bool) -> Hit:
 	return hit
 
 
+static func aim(step: int) -> Cel:
+	return Cel.new(AIM, 0, step - Gun.LOWEST)
+
+
 static func _parry(column: int, ticks := 1) -> Cel:
 	return Cel.new(PARRY, 0, column, ticks)
 
@@ -443,6 +479,33 @@ static func _big(sheet: Texture2D, column: int, ticks: int) -> Cel:
 	return cel
 
 
+## Four drawings of taking a weapon from where it hangs. Backward, it goes back.
+static func drawing_steps(weapon: CarriedWeapon) -> Array[Cel]:
+	if weapon == null:
+		return []
+	if weapon.gun == null:
+		return [axe_reach, axe_reach, axe_lift, axe_ready]
+	if weapon.gun.is_bazooka:
+		var shouldered := aim(0)
+		shouldered.overlay = weapon.gun.drawing(0)
+		return [axe_reach, axe_reach, shouldered, shouldered]
+	var sheet := RIFLE_DRAW if weapon.is_big() else HANDGUN_DRAW
+	var bodies: Array[Cel] = [_new(1, 1), _new(1, 1), Cel.new(AIM, 0, 2), Cel.new(BODY, 7, 1)]
+	if weapon.is_big():
+		bodies = [axe_reach, axe_reach, Cel.new(AIM, 0, 6), Cel.new(BODY, 7, 1)]
+	for step in range(1, 4):
+		var body := bodies[step]
+		bodies[step] = Cel.new(body.sheet, body.row, body.column)
+		bodies[step].overlay = Cel.new(sheet, 0, step)
+		bodies[step].overlay.size = 64
+		bodies[step].overlay.middle = 32
+	return bodies
+
+
+static func has_weapon_drawn(cel: Cel) -> bool:
+	return has_axe_drawn(cel) or cel.sheet in [HANDGUN_HIT, RIFLE_HIT]
+
+
 ## The axe is part of this drawing, so it isn't on his back.
 static func has_axe_drawn(cel: Cel) -> bool:
 	return cel.overlay != null or cel.sheet in [WHIRLWIND, CHOP]
@@ -452,6 +515,13 @@ static func _axe_only(frame: int) -> Cel:
 	var cel := Cel.new(SWINGS, frame / 5, frame % 5)
 	cel.size = SWING_SIZE
 	return cel
+
+
+static func _row(sheet: Texture2D, ticks: Array[int]) -> Array[Cel]:
+	var cels: Array[Cel] = []
+	for column in ticks.size():
+		cels.append(Cel.new(sheet, 0, column, ticks[column]))
+	return cels
 
 
 static func _new(row: int, column: int, ticks := 1) -> Cel:

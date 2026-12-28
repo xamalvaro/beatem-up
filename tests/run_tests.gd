@@ -53,6 +53,9 @@ func _init() -> void:
 		_a_timed_parry_stops_every_attack(side)
 		_a_late_or_early_parry_fails(side)
 		_a_parry_gives_a_free_combo(side)
+		_shots(side)
+		_a_shot_carries_the_combo(side)
+		_an_empty_gun_is_a_club(side)
 		_a_good_parry_covers_every_side(side)
 		_a_good_parry_has_no_cooldown(side)
 		_he_can_parry_in_the_air(side)
@@ -62,6 +65,18 @@ func _init() -> void:
 		_the_axe_breaks_after_its_last_hit(side)
 		_every_chain_has_four_endings(side)
 		_the_move_list_is_right(side)
+		_the_gun_page_is_right(side)
+		_he_cycles_through_his_weapons(side)
+		_combos_make_zombies_glow(side)
+		_special_kills_earn_bandages(side)
+		_special_kills_need_a_glow(side)
+		_glow_rules(side)
+		_special_kills_fit_between_the_walls(side)
+		_reloading_takes_time(side)
+		_a_swap_ends_the_combo(side)
+		_a_club_hit_leads_to_a_kick(side)
+		_a_shot_cannot_revive_an_old_chain(side)
+		_an_axe_after_a_shot_works(side)
 		_the_rising_axe_keeps_the_combo_going(side)
 		_the_falling_chop_cuts_one_zombie(side)
 		_whirlwinds_reach_behind_later(side)
@@ -80,6 +95,10 @@ func _init() -> void:
 	_finisher_chains_start_over()
 	_acid_details()
 	_the_restart_button_needs_a_hold()
+	_he_carries_one_big_weapon()
+	_the_secret_bazooka()
+	_a_worn_out_axe_is_not_dropped()
+	_a_rocket_blows_up_in_view()
 	_ten_real_hits_break_the_axe()
 	_pressing_early_does_not_break_the_axe_mid_swing()
 	_loose_rule_corner_cases()
@@ -88,8 +107,15 @@ func _init() -> void:
 	_mixing_keeps_hits_fresh()
 	_only_one_zombie_answers_a_shrug()
 	_mashing_one_command_loses_the_street()
+	_rooms_open_and_close()
+	_ambushes()
 	_patient_chops_lose_the_street()
-	_bandages_heal_once()
+	_he_carries_two_small_weapons()
+	_supplies_go_in_the_bag()
+	_bandaging_takes_a_moment()
+	_the_jacket_softens_hits()
+	_the_bag_screen_works()
+	_bag_choices_can_go_stale()
 	_the_street_locks_and_opens()
 	_the_locked_screen_holds()
 	_pickups_are_reachable()
@@ -857,6 +883,464 @@ func _he_can_parry_in_the_air(side: int) -> void:
 	_check(missed.hero.state == Hero.State.FREE and missed.hero.on_ground(), "he gets back to normal after it (side %d)" % side)
 
 
+func _gun_arena(side: int, distance: float, gun: Gun) -> Arena:
+	var arena := _arena(side, distance)
+	arena.hero.gun = gun
+	return arena
+
+
+func _shots(side: int) -> void:
+	var arena := _gun_arena(side, 120.0, Gun.handgun())
+	_add_partner(arena, 300.0 + 150.0 * side)
+	_play(arena, "5f*8 5fa 5f*3", side)
+	_check(arena.zombies[0].health < Zombie.MAX_HEALTH and arena.zombies[1].health == Zombie.MAX_HEALTH, "a handgun bullet stops at the first zombie (side %d)" % side)
+	_check(arena.hero.gun.bullets == 3, "a shot uses one bullet (side %d)" % side)
+	arena = _gun_arena(side, 120.0, Gun.rifle())
+	_add_partner(arena, 300.0 + 150.0 * side)
+	_add_partner(arena, 300.0 - 60.0 * side)
+	_play(arena, "5f*8 5fa 5f*3", side)
+	_check(arena.zombies[0].health < Zombie.MAX_HEALTH and arena.zombies[1].health < Zombie.MAX_HEALTH, "a rifle bullet goes through the line (side %d)" % side)
+	_check(arena.zombies[2].health == Zombie.MAX_HEALTH, "nothing behind him is hit (side %d)" % side)
+	arena = _gun_arena(side, 120.0, Gun.handgun())
+	_play(arena, "8f*20 5fa 5f*3", side)
+	_check(arena.hero.aim_step == Gun.HIGHEST, "up raises the gun (side %d)" % side)
+	_check(arena.zombies[0].health == Zombie.MAX_HEALTH, "a shot into the sky hits nobody on the ground (side %d)" % side)
+	arena = _gun_arena(side, 12.0, Gun.handgun())
+	_play(arena, "5f*8 5fa 5f*3", side)
+	_check(arena.zombies[0].health < Zombie.MAX_HEALTH, "a zombie right against him is hit (side %d)" % side)
+	_play(arena, "5*20", side)
+	_check(arena.hero.state == Hero.State.FREE, "letting go lowers the gun (side %d)" % side)
+
+
+func _a_shot_carries_the_combo(side: int) -> void:
+	var arena := _gun_arena(side, 18.0, Gun.handgun())
+	_play(arena, "5a 5*6 5a 5*8 5f*12 5fa 5f*4 5*13 2 2 3 3 6a 5*30", side)
+	_check(_started == ["jab", "cross", "battering_ram"] and arena.combo_hits == 4, "jab, cross, shot, finisher is one combo (side %d), %d hits of %s" % [side, arena.combo_hits, _started])
+
+
+func _an_empty_gun_is_a_club(side: int) -> void:
+	for gun: Gun in [Gun.handgun(), Gun.rifle()]:
+		gun.bullets = 0
+		var arena := _gun_arena(side, 18.0, gun)
+		_play(arena, "5f*8 5fa 5f*16", side)
+		_check(_started == [gun.empty_move] and arena.zombies[0].health < Zombie.MAX_HEALTH, "an empty %s hits like a club (side %d)" % [gun.id, side])
+
+
+func _a_club_hit_leads_to_a_kick(side: int) -> void:
+	for gun: Gun in [Gun.handgun(), Gun.rifle()]:
+		gun.bullets = 0
+		var arena := _gun_arena(side, 18.0, gun)
+		_play(arena, "5f*8 5fa 5*12 5b 5*20", side)
+		_check(_started == [gun.empty_move, "front_kick"], "%s leads to a front kick (side %d), %s" % [gun.empty_move, side, _started])
+
+
+func _a_shot_cannot_revive_an_old_chain(side: int) -> void:
+	var arena := _gun_arena(side, 18.0, Gun.handgun())
+	_play(arena, "5a 5*6 5a 5*200", side)
+	arena.hero._loose_hits = Hero.LOOSE_LIMIT
+	arena.hero._loose_ticks = 0
+	_play(arena, "5f*8 5fa 5f*4 5*14 5a 5*20", side)
+	_check(_started[-1] == "jab" and arena.hero._loose_hits >= Hero.LOOSE_LIMIT - 1, "a lone shot doesn't revive an old chain (side %d), %s" % [side, _started])
+
+
+func _an_axe_after_a_shot_works(side: int) -> void:
+	var arena := _gun_arena(side, 18.0, Gun.handgun())
+	arena.add_axe(arena.hero.position.x)
+	_play(arena, "5f*8 5fa 5f*4 5*11 5e 5ab 5*20", side)
+	_check(arena.hero.has_axe and _started == [HeroMoves.AXE_HEAVY], "a heavy swing right after a shot (side %d), %s" % [side, _started])
+
+
+func _a_worn_out_axe_is_not_dropped() -> void:
+	var arena := _arena(1, 400.0)
+	arena.hero.has_axe = true
+	arena.hero._axe_wear = Hero.AXE_LIFE
+	arena.add_gun(Gun.handgun(), arena.hero.position.x)
+	arena.hero._take(CarriedWeapon.of_gun(Gun.rifle()))
+	_check(arena.axes.is_empty() and not arena.hero.has_axe, "a worn-out axe breaks instead of landing on the street")
+
+
+func _a_rocket_blows_up_in_view() -> void:
+	var run := StreetRun.new()
+	root.add_child(run.arena)
+	run.arena.hero.gun = Gun.bazooka()
+	var blast := [0.0]
+	run.arena.exploded.connect(func(at: Vector2) -> void: blast[0] = at.x)
+	for i in 120:
+		var pressed: Array[String] = ["shoot"]
+		if i == 10:
+			pressed.append("attack_a")
+		run.step(InputFrame.create(Vector2i.ZERO, pressed))
+	_check(blast[0] > StreetRun.START_X and blast[0] < run.view_left() + StreetRun.VIEW + 20.0, "a rocket blows up at the edge of the screen, at %d" % blast[0])
+	run.arena.free()
+
+
+func _he_carries_one_big_weapon() -> void:
+	var arena := _arena(1, 400.0)
+	var hero := arena.hero
+	arena.add_axe(305.0).wear = 3
+	arena.axes[0].blood = 2
+	arena.add_gun(Gun.rifle(), 300.0)
+	_play(arena, "5 5e 5", 1)
+	_check(hero.gun != null and hero.weapons().size() == 1, "he picks up the rifle")
+	_play(arena, "5e 5", 1)
+	_check(hero.gun == null and hero.has_axe and hero._axe_wear == 3 and hero._axe_hits == 2 and arena.guns.size() == 1 and hero.stowed.is_empty(), "the axe replaces the rifle, as worn and bloody as it was")
+	_play(arena, "5e 5", 1)
+	_check(hero.gun != null and not hero.carries_axe() and arena.axes.size() == 1 and arena.axes[0].wear == 3 and arena.axes[0].blood == 2, "the rifle replaces the axe, which stays as it was")
+
+
+func _he_carries_two_small_weapons() -> void:
+	var arena := _arena(1, 400.0)
+	var hero := arena.hero
+	hero.has_axe = true
+	for i in 2:
+		arena.add_gun(Gun.handgun(), 300.0)
+		_play(arena, "5 5e 5", 1)
+	_check(hero.weapons().size() == 3 and arena.guns.is_empty() and arena.axes.is_empty(), "an axe and two handguns fit")
+	arena.add_gun(Gun.handgun(), 300.0)
+	var held := hero.gun
+	_play(arena, "5 5e 5", 1)
+	_check(hero.weapons().size() == 3 and arena.guns.size() == 1 and arena.guns[0].gun == held, "for a third handgun he drops the one in his hand")
+	hero.wear(Hero.PANTS)
+	_play(arena, "5 5e 5", 1)
+	_check(hero.weapons().size() == 4 and arena.guns.is_empty(), "the pants have room for it")
+
+
+func _he_cycles_through_his_weapons(side: int) -> void:
+	var arena := _arena(side, 400.0)
+	var hero := arena.hero
+	hero.has_axe = true
+	hero._axe_wear = 4
+	hero._axe_hits = 2
+	var handgun := Gun.handgun()
+	hero.stowed.append(CarriedWeapon.of_gun(handgun))
+	_play(arena, "5w 5*%d" % (Hero.SWAP_TICKS + 1), side)
+	_check(hero.gun == handgun and not hero.has_axe and hero.carries_axe() and hero.state == Hero.State.FREE, "the button swaps the axe for the handgun (side %d)" % side)
+	_play(arena, "5w 5*%d" % (Hero.SWAP_TICKS + 1), side)
+	_check(hero.gun == null and hero.has_axe and hero._axe_wear == 4 and hero._axe_hits == 2, "and back, as worn and bloody as before (side %d)" % side)
+	hero.stowed.clear()
+	_play(arena, "5w 5*30 5a 5*30", side)
+	_check(not hero.has_axe and _started == ["jab"], "with only an axe, the button frees his hands (side %d)" % side)
+	_play(arena, "5w 5*30 5a 5*30", side)
+	_check(hero.has_axe and _started == ["jab", HeroMoves.WITH_AXE["jab"]], "and takes the axe back (side %d), %s" % [side, _started])
+	var none := _arena(side, 400.0)
+	_play(none, "5w 5*3", side)
+	_check(none.hero.state == Hero.State.FREE, "without weapons the button does nothing (side %d)" % side)
+	var fight := _arena(side, 18.0)
+	fight.hero.gun = Gun.handgun()
+	fight.hero.stowed.append(CarriedWeapon.of_axe(0, 0))
+	_play(fight, "5a 5*5 5w 5", side)
+	_check(fight.hero.state == Hero.State.ATTACK, "he can't swap in the middle of a move (side %d)" % side)
+	var hurt := _arena(side, 400.0)
+	hurt.hero.has_axe = true
+	_play(hurt, "5w 5*4", side)
+	hurt.hero.take_hit(1, side, 0)
+	_play(hurt, "5*30", side)
+	_check(hurt.hero.has_axe, "a hit stops the swap (side %d)" % side)
+
+
+func _supplies_go_in_the_bag() -> void:
+	var arena := _arena(1, 400.0)
+	var hero := arena.hero
+	for i in 3:
+		arena.add_bullets(300.0)
+	_play(arena, "5*2", 1)
+	_check(hero.bag_bullets == 12 and arena.bullet_boxes.is_empty(), "he can carry any number of supplies")
+	arena.add_gun(Gun.handgun(), 300.0)
+	_play(arena, "5 5e 5", 1)
+	_check(hero.gun.bullets == 8 and hero.bag_bullets == 8, "the gun loads from the bag")
+	hero.gun.bullets = 0
+	_play(arena, "5f*%d" % (Hero.RELOAD_TICKS + 8), 1)
+	hero.gun.bullets = 0
+	hero.bag_bullets = 5
+	_play(arena, "5fa 5f*3", 1)
+	_check(hero.gun.bullets == 5 and hero.bag_bullets == 0 and _started.is_empty(), "the trigger of an empty gun loads it")
+	_play(arena, "5*30", 1)
+	hero.gun = null
+	hero.stowed = [CarriedWeapon.of_gun(Gun.rifle())]
+	hero.bag_bullets = 5
+	_play(arena, "5w 5*30", 1)
+	_check(hero.gun.bullets == 4 and hero.bag_bullets == 1, "a rifle shot takes two bullets")
+
+
+func _bandaging_takes_a_moment() -> void:
+	var arena := _arena(1, 400.0)
+	var hero := arena.hero
+	hero.bandages = 2
+	hero.wish(hero.use_bandage)
+	_play(arena, "5*3", 1)
+	_check(hero.state == Hero.State.FREE, "no bandaging at full health")
+	hero.health = 40
+	hero.wish(hero.use_bandage)
+	_play(arena, "5*20", 1)
+	hero.take_hit(5, 1, 0)
+	_play(arena, "5*100", 1)
+	_check(hero.health == 35 and hero.bandages == 2, "a hit interrupts it, but the bandage isn't lost")
+	hero.wish(hero.use_bandage)
+	_play(arena, "5*%d" % (Hero.BANDAGE_TICKS + 2), 1)
+	_check(hero.health == 35 + Hero.HEAL and hero.bandages == 1, "a second later he is healed")
+
+
+func _bag_choices_can_go_stale() -> void:
+	var arena := _arena(1, 400.0)
+	var hero := arena.hero
+	hero.bandages = 1
+	hero.health = 40
+	_play(arena, "5j 5*10", 1)
+	hero.wish(hero.use_bandage)
+	hero.take_hit(1, 1, 0)
+	_play(arena, "5*60", 1)
+	_check(hero.state == Hero.State.FREE and hero.bandages == 1, "a hit cancels what he chose in the bag")
+	hero.gun = Gun.handgun()
+	var second := CarriedWeapon.of_gun(Gun.handgun())
+	hero.stowed = [second, CarriedWeapon.of_gun(Gun.handgun())]
+	_play(arena, "5f*10", 1)
+	hero.wish(hero.swap_to.bind(second))
+	_play(arena, "5fw 5f*60 5*30", 1)
+	var guns := hero.weapons().map(func(weapon: CarriedWeapon) -> Gun: return weapon.gun)
+	_check(guns.size() == 3 and guns[0] != guns[1] and guns[1] != guns[2] and guns[0] != guns[2], "a swap and a bag choice together don't copy a gun")
+	hero.wish(hero.use_bandage)
+	_play(arena, "5f*80", 1)
+	_check(hero.bandages == 0, "a bag choice lowers the gun")
+
+
+func _reloading_takes_time(side: int) -> void:
+	var arena := _gun_arena(side, 120.0, Gun.handgun())
+	arena.hero.gun.bullets = 0
+	_play(arena, "5f*8", side)
+	arena.hero.bag_bullets = 8
+	_play(arena, "5 5f*8 5fa 5f*3", side)
+	_check(arena.hero.gun.bullets == 8, "letting go of F doesn't skip the reload (side %d)" % side)
+	_play(arena, "5f*%d 5fa 5f*3" % Hero.RELOAD_TICKS, side)
+	_check(arena.hero.gun.bullets == 7, "then he can shoot (side %d)" % side)
+
+
+func _a_swap_ends_the_combo(side: int) -> void:
+	var arena := _arena(side, 18.0)
+	arena.hero.gun = Gun.handgun()
+	arena.hero.stowed = [CarriedWeapon.of_gun(Gun.handgun())]
+	_play(arena, "5a 5*6 5a 5*20 5w 5*%d 5b 5*20" % Hero.SWAP_TICKS, side)
+	_check(_started == ["jab", "cross", HeroMoves.NORMALS["b"]], "a chain doesn't go on after a swap (side %d), %s" % [side, _started])
+
+
+## A weak, glowing zombie right in front of the hero.
+func _glowing_arena(side: int, spitter := false) -> Arena:
+	var arena := _arena(side, 18.0)
+	if spitter:
+		arena.zombies.pop_back().queue_free()
+		arena.add_spitter(arena.hero.position.x + 18.0 * side)
+	var zombie := arena.zombies[0]
+	zombie.fights_back = true
+	zombie.in_view = true
+	zombie.on_street = true
+	zombie.health = roundi(zombie.full_health * 0.6)
+	zombie.attack_delay = 9999
+	zombie.start_glowing()
+	return arena
+
+
+func _combos_make_zombies_glow(side: int) -> void:
+	var loose := _arena(side, 18.0)
+	loose.zombies[0].fights_back = true
+	loose.zombies[0].attack_delay = 9999
+	loose.zombies[0].health = 30
+	_play(loose, "5a 5*30", side)
+	_check(loose.glowing_zombie() == null, "a loose hit makes nobody glow (side %d)" % side)
+	var arena := _arena(side, 18.0)
+	arena.zombies[0].fights_back = true
+	arena.zombies[0].attack_delay = 9999
+	_play(arena, "5a 5*6 5a 5*8 5b 5*24", side)
+	_check(arena.glowing_zombie() == arena.zombies[0], "S, S, D makes a zombie glow (side %d), health %d" % [side, arena.zombies[0].health])
+	_play(arena, "5*%d" % (Zombie.GLOW_TICKS + 60), side)
+	_check(arena.glowing_zombie() == null and arena.zombies[0].is_alive(), "the glow runs out (side %d)" % side)
+
+
+func _special_kills_earn_bandages(side: int) -> void:
+	for spitter: bool in [false, true]:
+		for i in SpecialKill.ALL.size():
+			var arena := _glowing_arena(side, spitter)
+			var hero := arena.hero
+			var name: String = SpecialKill.ALL[i]["id"]
+			arena.next_kill = i
+			var zombie := arena.zombies[0]
+			var other := arena.add_zombie(hero.position.x - 40.0 * side)
+			other.on_street = true
+			other.attack_delay = 0
+			_play(arena, "5e 5", side)
+			_check(arena.special_kill != null and arena.special_kill.id == name and not zombie.is_alive(), "E starts the %s (side %d)" % [name, side])
+			_check(not hero.can_be_attacked() and hero.bandages == 0, "nothing can hurt him during the %s (side %d)" % [name, side])
+			_play(arena, "5*%d" % (SpecialKill.length_of(SpecialKill.ALL[i]) + 2 * SpecialKill.FREEZE), side)
+			_check(hero.state == Hero.State.FREE and hero.bandages == 1 and hero.health == Hero.MAX_HEALTH, "the %s earns one bandage (side %d)" % [name, side])
+			_check(zombie.state == Zombie.State.DEAD and zombie.on_ground() and arena.special_kill == null, "the %s leaves it dead on the ground (side %d)" % [name, side])
+
+
+func _glow_rules(side: int) -> void:
+	var special := _arena(side, 18.0)
+	special.zombies[0].fights_back = true
+	special.zombies[0].attack_delay = 9999
+	special.zombies[0].health = 45
+	_play(special, "2 2 3 3 6a 5*30", side)
+	_check(special.glowing_zombie() != null, "a special makes a weak zombie glow (side %d)" % side)
+	var strong := _arena(side, 18.0)
+	strong.zombies[0].fights_back = true
+	strong.zombies[0].attack_delay = 9999
+	strong.zombies[0].health = 60
+	strong.zombies[0].full_health = 40
+	_play(strong, "2 2 3 3 6a 5*30", side)
+	_check(strong.zombies[0].health < 60 and strong.glowing_zombie() == null, "a strong one doesn't (side %d)" % side)
+	var two := _glowing_arena(side)
+	var second := two.add_zombie(two.hero.position.x - 14.0 * side)
+	second.fights_back = true
+	second.on_street = true
+	second.in_view = true
+	second.attack_delay = 9999
+	second.health = 30
+	two.zombies[0].health = 30
+	_play(two, "2 2 1 1 4b 5*20", side)
+	_check(second.health < 30 and two.zombies.filter(func(zombie: Zombie) -> bool: return zombie.is_glowing()).size() == 1, "only one zombie glows at a time (side %d)" % side)
+	var seen: Array[String] = []
+	var arena := _glowing_arena(side)
+	for i in SpecialKill.ALL.size():
+		if i > 0:
+			var next := arena.add_zombie(arena.hero.position.x + 18.0 * arena.hero.facing)
+			next.on_street = true
+			next.in_view = true
+			next.attack_delay = 9999
+			next.start_glowing()
+		_play(arena, "5e 5", side)
+		if arena.special_kill and arena.special_kill.id not in seen:
+			seen.append(arena.special_kill.id)
+		_play(arena, "5*80", side)
+	_check(seen.size() == SpecialKill.ALL.size(), "all five kills play before one repeats (side %d), %s" % [side, seen])
+	var aiming := _glowing_arena(side)
+	aiming.hero.gun = Gun.handgun()
+	_play(aiming, "5f*20 5fe 5f", side)
+	_check(aiming.special_kill != null, "E works while he aims (side %d)" % side)
+
+
+func _special_kills_fit_between_the_walls(side: int) -> void:
+	for i in SpecialKill.ALL.size():
+		for wall: int in [-1, 1]:
+			var arena := _glowing_arena(side)
+			arena.next_kill = i
+			arena.left_wall = minf(arena.hero.position.x, arena.zombies[0].position.x) if wall < 0 else -1000.0
+			arena.right_wall = maxf(arena.hero.position.x, arena.zombies[0].position.x) if wall > 0 else 3000.0
+			var zombie := arena.zombies[0]
+			_play(arena, "5e 5*66", side)
+			var steps: Array = SpecialKill.ALL[i]["steps"]
+			var gap := absf(zombie.position.x - arena.hero.position.x)
+			_check(is_equal_approx(gap, absf(steps[-1][4] - steps[-1][1])), "the %s fits at a wall (side %d, wall %d), gap %.1f" % [SpecialKill.ALL[i]["id"], side, wall, gap])
+
+
+func _special_kills_need_a_glow(side: int) -> void:
+	var plain := _arena(side, 18.0)
+	_play(plain, "5e 5*5", side)
+	_check(plain.special_kill == null and plain.hero.state == Hero.State.FREE, "E does nothing to a zombie that doesn't glow (side %d)" % side)
+	var busy := _glowing_arena(side)
+	busy.zombies[0].health = Zombie.MAX_HEALTH
+	_play(busy, "5a 5*3 5e", side)
+	var cut_short := false
+	while busy.special_kill == null and busy.hero.state == Hero.State.ATTACK:
+		_play(busy, "5", side)
+		cut_short = busy.special_kill != null and busy.hero.move_tick < HeroMoves.named("jab").total_ticks() - 1
+	_check(not cut_short, "E can't cut a punch short (side %d)" % side)
+	var far := _glowing_arena(side)
+	far.zombies[0].position.x += 40.0 * side
+	_play(far, "5e 5*2", side)
+	_check(far.special_kill == null, "he has to be close (side %d)" % side)
+	var behind := _glowing_arena(side)
+	behind.zombies[0].position.x = behind.hero.position.x - 18.0 * side
+	_play(behind, "5e 5*2", side)
+	_check(behind.special_kill != null and behind.hero.facing == -side, "he turns to a zombie behind him (side %d)" % side)
+	var again := _glowing_arena(side)
+	_play(again, "5e 5*80", side)
+	var next := again.add_zombie(again.hero.position.x + 18.0 * side)
+	next.on_street = true
+	next.in_view = true
+	next.attack_delay = 9999
+	_play(again, "5a 5*6 5a 5*8 5b 5*24", side)
+	_check(again.glowing_zombie() == null, "no zombie glows right after a special kill (side %d)" % side)
+
+
+func _the_jacket_softens_hits() -> void:
+	var arena := _arena(1, 400.0)
+	arena.add_armor(Hero.JACKET, 300.0)
+	_play(arena, "5*2", 1)
+	_check(Hero.JACKET in arena.hero.armor and arena.armor.is_empty(), "he puts the jacket on by touching it")
+	for i in 10:
+		arena.hero.lose_health(2)
+	_check(arena.hero.health == 85, "every hit hurts a quarter less, small ones too")
+
+
+func _the_bag_screen_works() -> void:
+	var arena := _arena(1, 400.0)
+	var hero := arena.hero
+	hero.has_axe = true
+	hero.stowed = [CarriedWeapon.of_gun(Gun.handgun())]
+	hero.health = 40
+	hero.bandages = 1
+	var bag := BagScreen.new()
+	root.add_child(bag)
+	bag.open(hero)
+	_check(not bag.use(), "the weapon in use can't be taken again")
+	bag.move_choice(Vector2i.DOWN)
+	_check(bag.use() and not bag.visible, "choosing the handgun closes the bag")
+	_play(arena, "5*30", 1)
+	_check(hero.gun != null and hero.stowed.size() == 1, "he takes the handgun out")
+	bag.open(hero)
+	bag.move_choice(Vector2i.DOWN)
+	bag.move_choice(Vector2i.DOWN)
+	_check(bag.use(), "a bandage can be used from the bag")
+	_play(arena, "5*70", 1)
+	_check(hero.health == 75 and hero.bandages == 0, "he bandages himself")
+	bag.open(hero)
+	bag.drop()
+	_check(not hero.carries_axe() and arena.axes.size() == 1, "a weapon can be dropped from the bag")
+	bag.free()
+
+
+func _the_secret_bazooka() -> void:
+	var run := StreetRun.new()
+	root.add_child(run.arena)
+	var code := "8*3 5*3 8*3 5*3 2*3 5*3 2*3 5*3 4*3 5*3 6*3 5*3 4*3 5*3 6*3 5*3 "
+	_play_run(run, code.replace("8*3 5*3 8*3", "8*3") + "5b 5*4 5a 5")
+	_check(run.arena.guns.all(func(pickup: GunPickup) -> bool: return not pickup.gun.is_bazooka), "a wrong code does nothing")
+	for i in 2:
+		_play_run(run, "5*70 " + code + "5b 5*4 5a 5*90")
+	var bazookas := run.arena.guns.filter(func(pickup: GunPickup) -> bool: return pickup.gun.is_bazooka)
+	_check(bazookas.size() == 1 and bazookas[0].position.y == 0.0, "the code drops one bazooka per run")
+	run.arena.free()
+	run = StreetRun.new()
+	root.add_child(run.arena)
+	_play_run(run, code + "5e 5*4 5j 5")
+	_check(run.arena.guns.any(func(pickup: GunPickup) -> bool: return pickup.gun.is_bazooka), "B and A on a gamepad work too")
+	run.arena.free()
+	for side: int in [1, -1]:
+		var arena := _gun_arena(side, 120.0, Gun.bazooka())
+		var near: Array[Zombie] = [arena.zombies[0], _add_partner(arena, 300.0 + 170.0 * side)]
+		var far := _add_partner(arena, 300.0 + 300.0 * side)
+		_play(arena, "5f*8 5fa 5f*40", side)
+		_check(near.all(func(zombie: Zombie) -> bool: return zombie.health == 1), "the rocket kills everyone around (side %d)" % side)
+		_check(far.health == Zombie.MAX_HEALTH, "it spares the ones far away (side %d)" % side)
+		var hurt := _gun_arena(side, 120.0, Gun.bazooka())
+		_play(hurt, "5f*8 5fa 5f*4", side)
+		hurt.hero.take_hit(1, 1, 0)
+		_play(hurt, "5*3", side)
+		_check(hurt.hero.gun == null, "a hit doesn't leave him with an empty bazooka (side %d)" % side)
+		_play(arena, "5f*30", side)
+		_check(arena.hero.gun == null and arena.hero.state == Hero.State.FREE, "the empty bazooka is gone (side %d)" % side)
+
+
+func _play_run(run: StreetRun, script: String) -> void:
+	for token in script.split(" ", false):
+		var parts := token.split("*")
+		var digit := int(parts[0].left(1)) - 1
+		var pressed: Array[String] = []
+		for letter in parts[0].substr(1):
+			pressed.append({"a": "attack_a", "b": "attack_b", "e": "pickup", "j": "jump"}[letter])
+		for i in (int(parts[1]) if parts.size() > 1 else 1):
+			run.step(InputFrame.create(Vector2i(digit % 3 - 1, 1 - floori(digit / 3.0)), pressed))
+
+
 func _the_restart_button_needs_a_hold() -> void:
 	var button := RestartButton.new()
 	var restarts := [0]
@@ -997,12 +1481,52 @@ func _the_move_list_is_right(side: int) -> void:
 	var parrying := _arena(side, 18.0)
 	_play(parrying, _script_for(MoveList.PARRY.keys), side)
 	_check(parrying.hero.state == Hero.State.PARRY, "the move list's parry works (side %d)" % side)
+	var glowing := _glowing_arena(side)
+	_play(glowing, _script_for(MoveList.SPECIAL_KILL.keys), side)
+	_check(glowing.special_kill != null, "the move list's special kill works (side %d)" % side)
+
+
+func _the_gun_page_is_right(side: int) -> void:
+	for card in MoveList.GUN_CARDS:
+		var gun := Gun.handgun()
+		var arena := _gun_arena(side, 18.0, gun)
+		var hero := arena.hero
+		match card.shows:
+			"pickup":
+				hero.gun = null
+				arena.add_gun(gun, hero.position.x)
+			"club":
+				gun.bullets = 0
+			"swap":
+				hero.gun = null
+				hero.stowed = [CarriedWeapon.of_gun(gun)]
+		var keys: Array = card.keys
+		_play(arena, "5 " + _script_for(keys.slice(0, keys.find("/")) if "/" in keys else keys), side)
+		_play(arena, "5f*3" if "F" in keys else "5*3", side)
+		var works := false
+		match card.shows:
+			"pickup":
+				works = hero.gun == gun
+			"aim":
+				works = hero.state == Hero.State.AIM
+			"shoot":
+				works = gun.bullets == 3
+			"turn":
+				works = hero.aim_step > 0
+			"club":
+				works = _started == [gun.empty_move]
+			"swap":
+				works = hero.gun == gun
+		_check(works, "the gun page's \"%s\" works (side %d)" % [card.title, side])
+	var combo := _gun_arena(side, 18.0, Gun.handgun())
+	_play(combo, _script_for(MoveList.GUN_NOTES[0][2]) + " 5f*4 5*13 2 2 3 3 6a 5*30", side)
+	_check(_started == ["jab", "cross", "battering_ram"] and combo.hero.gun.bullets == 3, "the gun page's combo works (side %d), %s" % [side, _started])
 
 
 ## Turns keys from the move list into the notation of _play.
 func _script_for(keys: Array) -> String:
-	var digits: Dictionary[String, String] = {"r": "6", "dr": "3", "d": "2", "dl": "1", "l": "4"}
-	var buttons: Dictionary[String, String] = {"S": "a", "D": "b", "J": "j", "E": "e", "T": "t", "A": "p"}
+	var digits: Dictionary[String, String] = {"r": "6", "dr": "3", "d": "2", "dl": "1", "l": "4", "u": "8"}
+	var buttons: Dictionary[String, String] = {"S": "a", "D": "b", "J": "j", "E": "e", "T": "t", "A": "p", "Q": "w"}
 	var script := ""
 	var token := ""
 	for key: String in keys:
@@ -1011,7 +1535,10 @@ func _script_for(keys: Array) -> String:
 			token = ""
 		elif digits.has(key):
 			script += (token + "*2 ") if token else ""
-			token = digits[key]
+			token = digits[key] + ("f" if token.ends_with("f") else "")
+		elif key == "F":
+			script += "5f*8 "
+			token = "5f"
 		elif buttons.has(key):
 			token = (token if token else "5") + buttons[key]
 	return script + token
@@ -1394,20 +1921,6 @@ func _gap_to_nearest(arena: Arena) -> float:
 	return gap
 
 
-func _bandages_heal_once() -> void:
-	var arena := _arena(1, 1500.0)
-	arena.add_bandage(330.0)
-	_play(arena, "6*30", 1)
-	_check(arena.bandages.size() == 1, "a bandage is not wasted at full health")
-	arena.hero.health = 40
-	_play(arena, "4*30", 1)
-	_check(arena.hero.health == 40 + BandagePickup.HEAL and arena.bandages.is_empty(), "a bandage heals on touch, once")
-	arena.add_bandage(arena.hero.position.x)
-	arena.hero.health = 90
-	_play(arena, "5", 1)
-	_check(arena.hero.health == Hero.MAX_HEALTH, "healing stops at full health")
-
-
 func _the_street_locks_and_opens() -> void:
 	var run := _street()
 	var right := InputFrame.create(Vector2i(1, 0))
@@ -1454,9 +1967,9 @@ func _pickups_are_reachable() -> void:
 	var run := _street()
 	for wave in run.waves:
 		var edge := StreetRun.VIEW / 2.0
-		for x: float in StreetRun.AXES + StreetRun.BANDAGES:
+		for x: float in StreetRun.AXES + StreetRun.HANDGUNS + [StreetRun.RIFLE, StreetRun.PANTS, StreetRun.JACKET] + StreetRun.BULLETS:
 			var off := absf(x - wave.center)
-			_check(off <= edge - Arena.EDGE + BandagePickup.REACH or off >= edge + 16.0, "pickup at %d is in reach or out of sight in the wave at %d" % [x, wave.center])
+			_check(off <= edge - Arena.EDGE + BulletPickup.REACH or off >= edge + 16.0, "pickup at %d is in reach or out of sight in the wave at %d" % [x, wave.center])
 
 
 func _a_zombie_at_the_edge_can_be_hit() -> void:
@@ -1472,16 +1985,23 @@ func _a_zombie_at_the_edge_can_be_hit() -> void:
 
 func _the_street_can_be_won() -> void:
 	var run := _street()
-	var seen_alive := 0
-	for i in 60 * 60 * 5:
+	var too_many := 0
+	var most_spitters := 0
+	for i in 60 * 60 * 25:
 		if run.state == StreetRun.State.WON:
 			break
 		run.arena.hero.health = Hero.MAX_HEALTH
 		run.step(_simple_player(run.arena, i))
-		seen_alive = maxi(seen_alive, run.arena.zombies.filter(func(z: Zombie) -> bool: return z.is_alive()).size())
+		var alive := run.arena.zombies.filter(func(z: Zombie) -> bool: return z.is_alive())
+		too_many += int(alive.size() > run.waves[run.wave_index].max_alive)
+		most_spitters = maxi(most_spitters, alive.filter(func(z: Zombie) -> bool: return z is Spitter).size())
 	_check(run.state == StreetRun.State.WON, "a simple player reaches the end, got to wave %d" % (run.wave_index + 1))
 	_check(run.view_left() == run.waves[-1].center - StreetRun.VIEW / 2.0, "the camera stays put after winning")
-	_check(seen_alive <= StreetRun.MAX_ALIVE, "never more than %d zombies at once, saw %d" % [StreetRun.MAX_ALIVE, seen_alive])
+	_check(run.waves.size() == 12, "the street has 12 waves")
+	for i in range(1, run.waves.size()):
+		_check(run.waves[i].arrivals.size() > run.waves[i - 1].arrivals.size(), "wave %d has more zombies than the one before" % (i + 1))
+	_check(too_many == 0, "never more zombies at once than the wave allows")
+	_check(most_spitters == 3, "up to 3 Spitters at once, saw %d" % most_spitters)
 
 
 func _the_street_can_be_lost() -> void:
@@ -1492,6 +2012,199 @@ func _the_street_can_be_lost() -> void:
 		run.step(InputFrame.create(Vector2i(1 if run.state == StreetRun.State.WALKING else 0, 0)))
 	_check(run.state == StreetRun.State.LOST, "standing still loses")
 	_check(ends[0] == 1, "the end is announced once, got %d" % ends[0])
+
+
+func _rooms_open_and_close() -> void:
+	var seen := {}
+	var loot := 0
+	var traps := 0
+	for luck in 400:
+		var run := StreetRun.new(luck)
+		if luck == 0:
+			_check(run.rooms.size() == 3 * StreetRun.BLOCKS, "three doors are open in every block")
+		for room in run.rooms:
+			seen[room.id] = true
+			traps += int(room.has_ambush)
+			for piece in room.pieces:
+				loot += int(piece.loot != Room.Loot.NOTHING)
+		run.arena.free()
+	_check(seen.size() == 7, "every room comes up sooner or later, saw %d" % seen.size())
+	_check(absi(loot - 900 * StreetRun.BLOCKS) < 300, "about a quarter of the furniture holds something, %d of 14400" % loot)
+	_check(absi(traps - 396 * StreetRun.BLOCKS) < 150, "about a third of the rooms are a trap, %d of 4800" % traps)
+	for group: Dictionary in Room.GROUPS:
+		for id: String in group:
+			_visit_room(id)
+
+
+## Goes in, searches everything and leaves again.
+func _visit_room(id: String) -> void:
+	var run := _street_with(id)
+	var room := run.rooms.filter(func(open: Room) -> bool: return open.id == id)[0] as Room
+	for piece in room.pieces:
+		piece.loot = Room.Loot.NOTHING
+		_check(piece.center() > StreetRun.VIEW * 0.1 and piece.center() < StreetRun.VIEW - Arena.EDGE - 2.0, "%s: he can stand at every piece" % id)
+	room.has_ambush = false
+	room.pieces[0].loot = Room.Loot.BULLETS
+	room.pieces[1].loot = Room.Loot.HANDGUN
+	var hero := run.arena.hero
+	hero.position.x = room.door + 4.0
+	run.wave_index = run.waves.size() - 1
+	for i in StreetRun.DOOR_TICKS - 1:
+		run.step(InputFrame.create(Vector2i.UP))
+	_check(run.visit == null, "%s: a tap up isn't enough to go in" % id)
+	run.step(InputFrame.create(Vector2i.UP))
+	_check(run.state == StreetRun.State.INSIDE and run.visit.room == room, "%s: holding up goes in" % id)
+	_check(run.view_left() == room.left and hero.position.x > room.left, "%s: the camera shows the room" % id)
+	for i in 60:
+		run.step(InputFrame.create(Vector2i.UP))
+	_check(run.visit != null, "%s: keeping up held doesn't take him back out" % id)
+	run.step(InputFrame.new())
+	var bullets := hero.bag_bullets
+	for i in 3:
+		_walk_to(run, room.left + room.pieces[i].center())
+		for t in RoomVisit.SEARCH_TICKS - 1:
+			run.step(InputFrame.create(Vector2i.ZERO, [], ["pickup"]))
+		_check(not room.pieces[i].is_searched, "%s: searching takes a second" % id)
+		run.step(InputFrame.create(Vector2i.ZERO, [], ["pickup"]))
+		_check(room.pieces[i].is_searched, "%s: piece %d opens" % [id, i])
+		run.step(InputFrame.new())
+		if i == 0:
+			_check(hero.bag_bullets > bullets, "%s: he gets the bullets he finds" % id)
+		if i == 1:
+			_check(hero.gun_in_reach != null, "%s: the gun he finds lies in front of him" % id)
+			run.step(InputFrame.create(Vector2i.ZERO, ["pickup"]))
+			for t in 60:
+				run.step(InputFrame.new())
+			_check(hero.gun != null or not hero.stowed.is_empty(), "%s: he can take the gun" % id)
+	_check(run.arena.zombies.is_empty(), "%s: a safe room stays empty" % id)
+	_walk_to(run, room.left + Room.EXIT)
+	for i in StreetRun.DOOR_TICKS:
+		run.step(InputFrame.create(Vector2i.UP))
+	_check(run.visit == null and run.state == StreetRun.State.WALKING and hero.position.x == room.door, "%s: he comes out at the same door" % id)
+	_check(run.arena.right_wall > StreetRun.VIEW, "%s: the street is open again" % id)
+	run.step(InputFrame.new())
+	for i in StreetRun.DOOR_TICKS + 1:
+		run.step(InputFrame.create(Vector2i.UP))
+	_check(run.visit != null and room.pieces.all(func(piece: Room.Piece) -> bool: return piece.is_searched), "%s: what he searched stays open" % id)
+	run.arena.free()
+
+
+func _ambushes() -> void:
+	var run := _street_with("hotel")
+	var room := run.rooms[0]
+	room.has_ambush = true
+	run.arena.hero.position.x = room.door
+	for i in StreetRun.DOOR_TICKS + 60:
+		run.step(InputFrame.create(Vector2i.UP if i < StreetRun.DOOR_TICKS else Vector2i.ZERO))
+	_check(run.arena.zombies.is_empty(), "the ambush waits until he goes deeper")
+	var alarms := [0]
+	run.visit.ambushed.connect(func() -> void: alarms[0] += 1)
+	while run.arena.hero.position.x < room.left + RoomVisit.TRAP_AT:
+		run.step(InputFrame.create(Vector2i.RIGHT))
+	run.step(InputFrame.new())
+	_check(not run.visit.is_calm(), "he can't search or leave once the trap springs")
+	for i in 90:
+		run.step(InputFrame.new())
+	_check(run.arena.zombies.size() == 2, "two zombies ambush him")
+	run.arena.hero.position.x = room.left + room.pieces[0].center()
+	run.arena.hero.safe_ticks = 999
+	for zombie in run.arena.zombies:
+		zombie.position.x = room.left + 290.0
+		zombie.attack_delay = 999
+	for i in RoomVisit.SEARCH_TICKS + 5:
+		run.step(InputFrame.create(Vector2i.ZERO, [], ["pickup"]))
+	_check(not room.pieces[0].is_searched, "he can't search during an ambush")
+	run.arena.hero.position.x = room.left + Room.EXIT
+	_check(not run.door_in_reach(), "the way out is shut during an ambush")
+	for zombie in run.arena.zombies.duplicate():
+		run.arena.zombies.erase(zombie)
+		zombie.free()
+	run.step(InputFrame.new())
+	_check(run.door_in_reach(), "the way out opens after the ambush")
+	run.step(InputFrame.new())
+	_check(run.arena.zombies.is_empty() and alarms[0] == 1, "an ambush comes only once, and is announced")
+	run.arena.free()
+
+	run = _street_with("hotel")
+	run.arena.hero.position.x = run.rooms[0].door
+	run.state = StreetRun.State.FIGHTING
+	_check(not run.door_in_reach(), "doors stay shut during a fight")
+	run.state = StreetRun.State.WALKING
+	_check(run.door_in_reach(), "the door works between fights")
+	run.step(InputFrame.create(Vector2i.ZERO, ["attack_b"]))
+	run.step(InputFrame.new())
+	_check(not run.door_in_reach(), "he can't go in during a move")
+	for i in 60:
+		run.step(InputFrame.new())
+	run.arena.add_zombie(run.arena.hero.position.x + 500.0)
+	_check(not run.door_in_reach(), "he can't go in with a zombie about")
+	run.arena.zombies.pop_back().free()
+	run.arena.hero.gun = Gun.handgun()
+	for i in 40:
+		run.step(InputFrame.create(Vector2i.UP, [], ["shoot"]))
+	_check(run.visit == null, "aiming up doesn't open the door")
+	run.arena.free()
+
+	run = _street_with("hotel")
+	room = run.rooms[0]
+	room.has_ambush = false
+	run.arena.hero.position.x = room.door
+	for i in StreetRun.DOOR_TICKS:
+		run.step(InputFrame.create(Vector2i.UP))
+	run.arena.hero.has_axe = true
+	run.arena.add_axe(room.left + room.pieces[0].center())
+	_walk_to(run, room.left + room.pieces[0].center())
+	for i in RoomVisit.SEARCH_TICKS:
+		run.step(InputFrame.create(Vector2i.ZERO, [], ["pickup"]))
+	_check(room.pieces[0].is_searched, "a weapon on the floor doesn't stop a search")
+	run.step(InputFrame.create(Vector2i(1, 0), ["attack_b"]))
+	run.step(InputFrame.new())
+	_check(run.arena.hero.move == null or not run.arena.hero.move.is_special, "kneeling to search is not half of a special")
+	run.arena.free()
+
+	var same := StreetRun.new(7)
+	var again := StreetRun.new(7)
+	var other := StreetRun.new(8)
+	_check(_doors_of(same) == _doors_of(again) and _doors_of(same) != _doors_of(other), "the seed decides the doors, the loot and the traps")
+	for one: StreetRun in [same, again, other]:
+		one.arena.free()
+
+	# Acid he sent back flies off as soon as it is out of sight.
+	var arena := _arena(1, 400.0)
+	arena.right_wall = 5000.0
+	arena.view_left = 100.0
+	arena.view_right = 420.0
+	var acid := Acid.new(Vector2(300, -20), 1)
+	acid.is_returned = true
+	arena.acids.append(acid)
+	arena.add_child(acid)
+	_play(arena, "5*150", 1)
+	_check(arena.acids.is_empty(), "returned acid doesn't keep the doors shut")
+
+
+func _doors_of(run: StreetRun) -> String:
+	var text := ""
+	for room in run.rooms:
+		text += "%s %s %s;" % [room.id, room.has_ambush, room.pieces.map(func(piece: Room.Piece) -> int: return piece.loot)]
+	return text
+
+
+func _walk_to(run: StreetRun, x: float) -> void:
+	for i in 400:
+		var gap := x - run.arena.hero.position.x
+		if absf(gap) < 2.0:
+			break
+		run.step(InputFrame.create(Vector2i(int(signf(gap)), 0)))
+	run.step(InputFrame.new())
+
+
+func _street_with(id: String) -> StreetRun:
+	for luck in 200:
+		var run := StreetRun.new(luck)
+		if run.rooms.slice(0, 3).any(func(room: Room) -> bool: return room.id == id):
+			return run
+		run.arena.free()
+	return null
 
 
 func _street() -> StreetRun:
@@ -1680,7 +2393,7 @@ func _play(arena: Arena, script: String, side: int) -> void:
 		var direction := Vector2i((digit % 3 - 1) * side, 1 - floori(digit / 3.0))
 		var pressed: Array[String] = []
 		for letter in parts[0].substr(1):
-			pressed.append({"a": "attack_a", "b": "attack_b", "j": "jump", "e": "pickup", "t": "throw", "p": "parry"}[letter])
+			pressed.append({"a": "attack_a", "b": "attack_b", "j": "jump", "e": "pickup", "t": "throw", "p": "parry", "f": "shoot", "w": "switch"}[letter])
 		for i in (int(parts[1]) if parts.size() > 1 else 1):
 			arena.step(InputFrame.create(direction, pressed))
 

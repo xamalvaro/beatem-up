@@ -1,6 +1,6 @@
 class_name StreetBackdrop
 extends Node2D
-## The night street behind the fight. tools/draw_street.py paints the pictures;
+## The night street behind the fight, block after block. tools/draw_street.py paints the pictures;
 ## this scrolls them and moves the fire, smoke, steam and signs.
 
 const STREET: Texture2D = preload("res://assets/street/street.png")
@@ -16,15 +16,16 @@ const FLAME_SIZE := Vector2(16, 24)
 const FLAME_FRAMES := 8
 const FLAME_TICKS := 5
 const FIRES: Array[Rect2] = [
-	Rect2(943, -6, 14, 17), Rect2(1015, -6, 14, 17), Rect2(1051, -6, 14, 17),
-	Rect2(979, 28, 14, 17), Rect2(1051, 28, 14, 17), Rect2(1036, 72, 11, 24), Rect2(1047, 72, 11, 24),
-	Rect2(992, 84, 11, 32), Rect2(1003, 84, 11, 32), Rect2(895, 90, 11, 15)]
+	Rect2(1039, -6, 14, 17), Rect2(1111, -6, 14, 17), Rect2(1147, -6, 14, 17),
+	Rect2(1075, 28, 14, 17), Rect2(1147, 28, 14, 17), Rect2(1132, 72, 11, 24), Rect2(1143, 72, 11, 24),
+	Rect2(1088, 84, 11, 32), Rect2(1099, 84, 11, 32), Rect2(895, 90, 11, 15)]
 const VENTS: Array[int] = [260, 620, 910]
 ## Signs with a loose wire. They go dark for a moment now and then.
 const FAULTY_SIGNS: Array[Rect2] = [Rect2(155, 41, 44, 16), Rect2(819, 31, 41, 21)]
 const BEACON := Rect2(76, 52, 6, 4)
 
 var _tick := 0
+var _view_left := 0.0
 var _skyline := Node2D.new()
 
 
@@ -37,6 +38,7 @@ func _init() -> void:
 ## Call every tick with the left edge of what the camera shows.
 func tick(view_left: float) -> void:
 	_tick += 1
+	_view_left = view_left
 	_skyline.position.x = view_left * SKYLINE_FOLLOW - MARGIN
 	queue_redraw()
 
@@ -48,13 +50,21 @@ func jump_to(view_left: float) -> void:
 
 
 func _draw_skyline() -> void:
-	for i in 2:
+	for i in 3:
 		_skyline.draw_texture(SKYLINE, Vector2(i * SKYLINE_WIDTH, -MARGIN))
 
 
 func _draw() -> void:
+	# Only the blocks he can see.
+	var first := clampi(floori((_view_left - MARGIN) / StreetRun.BLOCK), 0, StreetRun.BLOCKS - 1)
+	for block in range(first, mini(first + 2, StreetRun.BLOCKS)):
+		draw_set_transform(Vector2(block * StreetRun.BLOCK, 0))
+		_draw_block()
+
+
+func _draw_block() -> void:
 	for i in 9:
-		_draw_puff(Vector2(1000 + i % 3 * 26, 0), i * 37, 330, 60.0, 5.0, Color(0.13, 0.09, 0.14, 0.5))
+		_draw_puff(Vector2(1096 + i % 3 * 26, 0), i * 37, 330, 60.0, 5.0, Color(0.13, 0.09, 0.14, 0.5))
 	draw_texture(STREET, Vector2(-MARGIN, -MARGIN))
 	for i in FIRES.size():
 		var frame := (_tick / FLAME_TICKS + i * 3) % FLAME_FRAMES
@@ -82,5 +92,5 @@ func _draw_puff(from: Vector2, delay: int, life: int, rise: float, size: float, 
 
 func _draw_ember(index: int) -> void:
 	var age := float((_tick + index * 41) % 190) / 190.0
-	var at := Vector2(950 + index * 53 % 120, 96) + Vector2(sin(age * 9.0 + index) * 6.0 + age * 14.0, -age * 110.0)
+	var at := Vector2(1046 + index * 53 % 120, 96) + Vector2(sin(age * 9.0 + index) * 6.0 + age * 14.0, -age * 110.0)
 	draw_rect(Rect2(at.round(), Vector2.ONE), Color(1.0, 0.65, 0.25, 1.0 - age))

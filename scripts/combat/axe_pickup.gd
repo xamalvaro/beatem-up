@@ -7,12 +7,16 @@ const REACH := 20.0
 const BOB_TICKS := 24
 
 var in_reach := false
+## Swings that have already hit with it.
+var wear := 0
+## Clean hits since it last got stuck. A bloody axe stays bloody.
+var blood := 0
 var _tick := 0
 
 
 func tick(hero: Hero) -> void:
 	_tick += 1
-	in_reach = hero.on_ground() and not hero.has_axe and absf(hero.position.x - position.x) <= REACH
+	in_reach = hero.on_ground() and not hero.carries_axe() and absf(hero.position.x - position.x) <= REACH
 	queue_redraw()
 
 

@@ -28,13 +28,28 @@
 - **Training partner**: a zombie with `fights_back` off, used by the tests.
 - **Street run**: one attempt at the street, from the start until the hero wins or is knocked out.
 - **Wave**: one group of zombies. The screen is locked until all of them are dead.
-- **Bandage**: heals the hero on touch. It stays on the street while they are at full health.
+- **Glow**: a real combo that leaves a zombie weak gives it a gold outline for 4 seconds. One zombie at a time, and none for 10 seconds after a special kill.
+- **Special kill**: E next to a glowing zombie. One of five animations, during which nothing can hurt him. It earns a bandage.
+- **Bandage**: earned with a special kill, and kept in the bag. Using it from the bag takes a second and heals 35. A hit interrupts it, and the bandage isn't lost.
 - **Drop kick**: the attack from a jump. It flies far forward, kills the nearest zombie in one hit, then leaves the hero down, hit or miss.
 - **Flying kick**: the special with down, down-forward, forward + D. A short hop that bounces off a zombie, then leaves the hero down, hit or miss. As a finisher it is the Rocket kick, which goes through everyone in front and also leaves him down.
 - **Down**: the hero is on the ground after a drop kick, a flying kick or a Rocket kick, can't act, and can be hurt or grabbed.
 - **Stuck axe**: after three axe hits in a row, the fourth stays in the zombie until the hero kicks it off. Any other hit resets the count.
 - **Slam**: the heavy axe attack from pressing both attack buttons together.
-- **Strap**: the belt across his chest while he has the axe. It holds the axe on his back.
+- **Strap**: the belt across his chest while he has a big weapon. It holds the weapon on his back.
 - **Draw / put away**: taking the axe off his back during the startup of a swing, and hanging it back up afterward.
-- **Move list**: the three screens that show each move with its keys. The fight waits while it is open.
+- **Gun**: the handgun, the rifle or the bazooka. An empty handgun or rifle is swung like a club.
+- **Aim**: holding F. He stands still, up and down turn the gun, and S fires. A hit can flow into it. A shot counts as a hit of the combo, and zombies never get used to bullets.
+- **Bullet box**: 4 bullets for the bag. They load any gun but the bazooka by themselves. A rifle shot takes two.
+- **Big weapon / small weapon**: the axe, rifle and bazooka are big and hang on his back; he carries one. Handguns are small and hang on his hips; he carries two, or four with the pants.
+- **Weapon in use / stowed**: the one his moves use, and the others he carries.
+- **Swap**: Q. Puts the weapon in use away and draws the next, between moves only.
+- **Bag**: I. A screen with his armor, weapons and supplies (bandages and bullets, with no limit). The fight waits while it is open.
+- **Armor**: the jacket (every hit hurts 25% less) and the pants (room for two more small weapons).
+- **Secret code**: up, up, down, down, left, right, left, right, D, S. Drops the bazooka, once per street run.
+- **Move list**: the four screens that show each move with its keys. The fight waits while it is open.
 - **Input display**: the row at the top of the screen with the player's last inputs and how many ticks each was held.
+- **Block**: one length of the street, with the same buildings each time. The street has four.
+- **Room**: the inside of a building. Three are open in each block, and which ones changes every run.
+- **Piece**: a cupboard, box or machine in a room that he can search. It is empty more often than not.
+- **Ambush**: two zombies that come from both sides of a room. He can't search or leave until they are dead.

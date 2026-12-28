@@ -9,11 +9,14 @@ enum State {
 	GRAB_WINDUP, GRABBING, STUCK, RECOVER,
 	STUNNED, AIRBORNE, DOWN, RISING, DYING, DEAD,
 	SPIT_WINDUP, SPIT,
+	SPECIAL_KILL,
 }
 
 const SHEET: Texture2D = preload("res://assets/Don's sprite animation/zombie1_1.png")
 const NEW_SHEET: Texture2D = preload("res://assets/zombie/zombie_moves.png")
 const CUT_SHEET: Texture2D = preload("res://assets/zombie/zombie_cut.png")
+const KILLS: Texture2D = preload("res://assets/zombie/special_kills.png")
+const HEADS: Texture2D = preload("res://assets/zombie/heads.png")
 const CUT_FALL_SPEED := 5.0
 const MAX_HEALTH := 60
 const HEIGHT := 28.0
@@ -55,7 +58,15 @@ const ATTACK_DELAY := 80
 ## Each zombie waits a little longer than the last, so they don't move as one.
 const DELAY_SPREAD := 19
 const DEAD_TICKS := 70
+## A combo that leaves it at this much of its health or less makes it glow.
+const GLOW_SHARE := 0.67
+const GLOW_TICKS := 240
+const GLOW_FADES := 60
+const GLOW_COLOR := Color("ffc23d")
+const GLOW_EDGES: Array[Vector2] = [
+	Vector2(-2, 0), Vector2(2, 0), Vector2(0, -2), Vector2(0, 2), Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]
 
+static var _glow_look := _make_glow_look()
 static var _idle: Array[Cel] = [_new(0, 0, 13), _new(0, 1, 11), _new(0, 2, 13), _new(0, 3, 11)]
 static var _walk: Array[Cel] = [
 	_old(0, 0, 9), _old(0, 1, 9), _old(0, 2, 9), _old(0, 3, 9), _old(0, 4, 9), _old(0, 5, 9)]
@@ -86,6 +97,7 @@ static var _cut: Array[Cel] = [_half(0, 5), _half(1, 6), _half(2, 6), _half(3, 5
 var fights_back := true
 var state := State.IDLE
 var health := MAX_HEALTH
+var full_health := MAX_HEALTH
 ## True while it slides from a shove and knocks others over.
 var is_bowling := false
 var bowled_over: Array[Zombie] = []
@@ -108,6 +120,20 @@ var _is_answering := false
 var is_cut := false
 ## Ticks since a cut zombie reached the ground, where the halves come apart.
 var _cut_ticks := 0
+var _glow_left := 0
+var _glow := Node2D.new()
+## What is left of it after a special kill.
+var _corpse: Cel
+var _head: Array[HeldCel] = []
+
+
+func _init() -> void:
+	super()
+	_glow.material = _glow_look
+	_glow.show_behind_parent = true
+	_glow.visible = false
+	_glow.draw.connect(_draw_glow)
+	add_child(_glow)
 
 
 func set_order(index: int) -> void:
@@ -122,9 +148,65 @@ func can_be_hit() -> bool:
 	match state:
 		State.AIRBORNE:
 			return _air_hits < MAX_AIR_HITS
-		State.DOWN, State.RISING, State.GRABBING, State.STUCK, State.DYING, State.DEAD:
+		State.DOWN, State.RISING, State.GRABBING, State.STUCK, State.DYING, State.DEAD, State.SPECIAL_KILL:
 			return false
 	return true
+
+
+## Fills a drawing with one color, so copies around the zombie become an outline.
+static func _make_glow_look() -> ShaderMaterial:
+	var shader := Shader.new()
+	shader.code = """
+shader_type canvas_item;
+uniform vec4 glow : source_color;
+varying float strength;
+void vertex() { strength = COLOR.a; }
+void fragment() { COLOR = vec4(glow.rgb, step(0.5, texture(TEXTURE, UV).a) * strength); }
+"""
+	var look := ShaderMaterial.new()
+	look.shader = shader
+	look.set_shader_parameter("glow", GLOW_COLOR)
+	return look
+
+
+func can_start_glowing() -> bool:
+	return is_alive() and health <= full_health * GLOW_SHARE
+
+
+func start_glowing() -> void:
+	_glow_left = GLOW_TICKS
+
+
+func is_glowing() -> bool:
+	return _glow_left > 0 and is_alive()
+
+
+## On its feet, so the hero can get hold of it.
+func is_open_to_special_kill() -> bool:
+	return is_glowing() and in_view and on_ground() and is_standing()
+
+
+func start_special_kill() -> void:
+	health = 0
+	hitstop = 0
+	_jitter = 0.0
+	velocity = Vector2.ZERO
+	_is_answering = false
+	_enter(State.SPECIAL_KILL)
+
+
+func show_special_kill(cel: Cel, head: HeldCel) -> void:
+	_corpse = cel
+	_head.clear()
+	if head:
+		_head.append(head)
+	show_cel(_corpse, _head)
+
+
+func end_special_kill() -> void:
+	position.y = 0.0
+	z_index = 0
+	_enter(State.DEAD)
 
 
 func is_reeling() -> bool:
@@ -253,6 +335,11 @@ func shrug_off(hero: Hero, strikes_back: bool) -> void:
 
 
 func tick(hero: Hero, may_attack: bool, in_front: bool) -> void:
+	_tick_glow()
+	if state == State.SPECIAL_KILL:
+		_flash = maxi(_flash - 1, 0)
+		queue_redraw()
+		return
 	if tick_hitstop():
 		# Shaking in place sells the impact while time is frozen.
 		_jitter = 1.0 if hitstop % 2 == 0 else -1.0
@@ -314,6 +401,26 @@ func tick(hero: Hero, may_attack: bool, in_front: bool) -> void:
 			_tick_own_state()
 	height = PRONE_HEIGHT if state == State.PRONE else HEIGHT
 	_show()
+
+
+## Being knocked about doesn't use up the glow, because nobody can grab it then.
+func _tick_glow() -> void:
+	if is_standing():
+		_glow_left = maxi(_glow_left - 1, 0)
+	_glow.visible = is_glowing()
+	if _glow.visible:
+		var beat := 5 if _glow_left < GLOW_FADES else 12
+		_glow.modulate.a = 1.0 if _glow_left / beat % 2 == 0 else 0.45
+		_glow.queue_redraw()
+
+
+func _draw_glow() -> void:
+	if _cel == null:
+		return
+	var flipped := (facing < 0) != _cel.mirrored
+	for edge in GLOW_EDGES:
+		_glow.draw_set_transform(edge + Vector2(_jitter, 0), 0.0, Vector2(-1 if flipped else 1, 1))
+		_draw_cel(_glow, _cel, Vector2.ZERO)
 
 
 func _hunt(hero: Hero, may_attack: bool, in_front: bool) -> void:
@@ -401,6 +508,9 @@ func _enter(new_state: State) -> void:
 func _show() -> void:
 	if state == State.DEAD:
 		modulate.a = clampf(2.0 - 2.0 * _state_tick / DEAD_TICKS, 0.0, 1.0)
+	if _corpse:
+		show_cel(_corpse, _head)
+		return
 	if is_cut:
 		show_cel(Cel.at(_cut, _cut_ticks))
 		if on_ground():

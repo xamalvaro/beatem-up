@@ -2,7 +2,7 @@ class_name Hero
 extends Fighter
 ## The player's firefighter. Feed it one InputFrame per tick.
 
-enum State { FREE, PRE_JUMP, AIR, ATTACK, LAND, DOWN, STUCK, HURT, GRABBED, KNOCKED_OUT, PARRY, PARRIED }
+enum State { FREE, PRE_JUMP, AIR, ATTACK, LAND, DOWN, STUCK, HURT, GRABBED, KNOCKED_OUT, PARRY, PARRIED, AIM, SWAP, BANDAGE, SPECIAL_KILL }
 
 const WALK_SPEED := 1.75
 const JUMP_SPEED := -5.2
@@ -68,6 +68,30 @@ const PARRY_FREEZE := 10
 const PARRY_COOLDOWN := 60
 ## A parry that works makes the next ones free of the cooldown for this long.
 const PARRY_FREE_TICKS := 60
+## The gun comes up this fast, and turns one step this often.
+const AIM_RAISE_TICKS := 6
+const AIM_TURN_TICKS := 4
+const SHOT_FREEZE := 2
+## Pulling the trigger of an empty gun loads it from the bag, which takes this long.
+const RELOAD_TICKS := 24
+## Putting one weapon away and drawing the next. Only between moves.
+const PUT_AWAY_TICKS := 8
+const SWAP_TICKS := 20
+## Both are drawn in four steps of this many ticks.
+const PUT_AWAY_STEP := 2
+const DRAW_STEP := 3
+const BANDAGE_TICKS := 60
+const HEAL := 35
+const JACKET := "jacket"
+const PANTS := "pants"
+const JACKET_SHARE := 0.75
+const SMALL_ROOM := 2
+## The utility pants have room for this many more small weapons.
+const PANTS_ROOM := 2
+## Something chosen in the bag waits this long for him to have his hands free.
+const WISH_TICKS := 90
+## Moves the bazooka from his hands to where the axe would hang.
+const BAZOOKA_AT := Vector2(-4, -2)
 ## A parry in the air holds him up for a moment.
 const PARRY_LIFT := -1.4
 ## A blow hurts this much more while the hero lies on the ground.
@@ -77,6 +101,7 @@ const FALL_SLIDE := 0.5
 ## After getting up from a hit or a grab, nothing can touch the hero this long.
 const SAFE_AFTER_HURT := 40
 const SAFE_AFTER_GRAB := 60
+const SAFE_AFTER_KILL := 30
 ## Breaking free: every press fills the meter, and it slowly drains.
 const STRUGGLE_PER_PRESS := 0.2
 const STRUGGLE_DRAIN := 0.0025
@@ -88,7 +113,16 @@ signal axe_picked_up
 signal axe_kicked_free
 signal axe_worn(hits_left: int)
 signal axe_broke
+signal gun_picked_up
+## The weapon he held lands on the street: his gun, or the axe if gun is null.
+signal weapon_dropped(weapon: CarriedWeapon)
+## The axe went on his back or into the bag, so it isn't the weapon in use.
+signal axe_stowed
+signal shot_fired(gun: Gun, from: Vector2, direction: Vector2)
+signal bullets_changed(gun: Gun)
 signal parried(at: Vector2)
+signal special_kill_started(zombie: Zombie)
+signal bandage_earned
 
 var state := State.FREE
 var health := MAX_HEALTH
@@ -98,7 +132,30 @@ var parry_cooldown := 0
 var _free_parry_ticks := 0
 var has_axe := false
 ## Set by the Arena while an axe lies close enough to grab.
-var axe_in_reach := false
+var axe_in_reach: AxePickup
+var gun: Gun
+## Set by the Arena while a glowing zombie is close enough for a special kill.
+var prey: Zombie
+## Weapons he carries besides the one in use, the next one first.
+var stowed: Array[CarriedWeapon] = []
+var bandages := 0
+var bag_bullets := 0
+var armor: Array[String] = []
+## Damage smaller than one point, kept for the next hit.
+var _owed_damage := 0.0
+## What he swaps to. Null leaves his hands empty.
+var _swap_to: CarriedWeapon
+var _wish := Callable()
+var _wish_ticks := 0
+var _is_kneeling := false
+## An empty gun that was just loaded can't fire yet.
+var _reload_left := 0
+## Set by the Arena while a gun lies close enough to grab.
+var gun_in_reach: Gun
+## Which way the gun points, in steps from straight ahead.
+var aim_step := 0
+var _aim_turn_ticks := 0
+var _shot_ticks := 0
 ## 0 to 1. At 1 the hero breaks free of a grab.
 var struggle := 0.0
 var move: Move
@@ -146,6 +203,7 @@ func _init() -> void:
 
 
 func tick(frame: InputFrame) -> void:
+	_is_kneeling = frame.is_kneeling
 	history.record(frame, facing)
 	if state == State.STUCK and "attack_b" in frame.pressed:
 		_kick_wanted = true
@@ -160,6 +218,11 @@ func tick(frame: InputFrame) -> void:
 	_forget_loose_hits()
 	if state not in [State.ATTACK, State.STUCK]:
 		_break_worn_axe()
+	if state != State.AIM:
+		_throw_empty_bazooka_away()
+		_load_gun()
+	_wish_ticks = maxi(_wish_ticks - 1, 0)
+	_reload_left = maxi(_reload_left - 1, 0)
 	if _repeat_ticks == 0:
 		_recent.clear()
 	match state:
@@ -196,6 +259,17 @@ func tick(frame: InputFrame) -> void:
 			_stand_or_fall()
 			if _state_tick >= Cel.length_of(HeroMoves.parried):
 				_end_parry(frame)
+		State.AIM:
+			_tick_aim(frame)
+		State.SWAP:
+			_tick_swap(frame)
+		State.BANDAGE:
+			velocity.x = 0.0
+			if _state_tick >= BANDAGE_TICKS:
+				bandages -= 1
+				heal(HEAL)
+				_enter(State.FREE)
+				_tick_free(frame)
 		State.STUCK:
 			_tick_stuck()
 		State.HURT:
@@ -211,7 +285,7 @@ func tick(frame: InputFrame) -> void:
 
 
 func can_be_attacked() -> bool:
-	return safe_ticks == 0 and state not in [State.HURT, State.GRABBED, State.KNOCKED_OUT, State.PARRIED]
+	return safe_ticks == 0 and state not in [State.HURT, State.GRABBED, State.KNOCKED_OUT, State.PARRIED, State.SPECIAL_KILL]
 
 
 ## Helpless for a while, which draws the zombies in.
@@ -253,7 +327,7 @@ func are_zombies_used_to_him() -> bool:
 ## This move is one loose hit too many. Kicking a stuck axe free isn't a choice,
 ## and air attacks already cost him a fall.
 func is_too_loose() -> bool:
-	return are_zombies_used_to_him() and not move.is_air and move.id != HeroMoves.AXE_KICK_FREE and not _is_real_combo()
+	return are_zombies_used_to_him() and not move.is_air and move.id != HeroMoves.AXE_KICK_FREE and not is_real_combo()
 
 
 ## The zombies got away, so the next chain starts from nothing.
@@ -312,6 +386,7 @@ func _end_parry(frame: InputFrame) -> void:
 func take_hit(damage: int, away: int, freeze: int) -> bool:
 	if not can_be_attacked():
 		return false
+	_wish_ticks = 0
 	_chain_hits = 0
 	if state == State.DOWN:
 		# A blow must not help the hero up early, nor hit a second time.
@@ -331,10 +406,42 @@ func take_hit(damage: int, away: int, freeze: int) -> bool:
 	return true
 
 
+func can_special_kill() -> bool:
+	return prey != null and state in [State.FREE, State.AIM]
+
+
+func _start_special_kill() -> void:
+	velocity = Vector2.ZERO
+	safe_ticks = 0
+	if prey.position.x != position.x:
+		facing = 1 if prey.position.x > position.x else -1
+	_enter(State.SPECIAL_KILL)
+	special_kill_started.emit(prey)
+
+
+func show_special_kill(cel: Cel) -> void:
+	modulate.a = 1.0
+	_show_body(cel)
+
+
+func earn_bandage() -> void:
+	bandages += 1
+	bandage_earned.emit()
+
+
+func end_special_kill() -> void:
+	position.y = 0.0
+	safe_ticks = SAFE_AFTER_KILL
+	# Pressing E twice must not also pick something up.
+	history.forget_button("pickup")
+	_enter(State.FREE)
+
+
 func get_grabbed(zombie: Zombie) -> bool:
 	if not can_be_attacked() or not on_ground():
 		return false
 	_grabber = zombie
+	_wish_ticks = 0
 	_chain_hits = 0
 	# A hit freeze must not swallow the first presses of the struggle.
 	hitstop = 0
@@ -356,6 +463,10 @@ func heal(amount: int) -> bool:
 
 
 func lose_health(amount: int) -> void:
+	if JACKET in armor:
+		_owed_damage += amount * JACKET_SHARE
+		amount = floori(_owed_damage)
+		_owed_damage -= amount
 	health = maxi(health - amount, 0)
 	health_changed.emit(health)
 	if health == 0 and state != State.KNOCKED_OUT:
@@ -412,6 +523,151 @@ func on_hit_landed(target: Fighter) -> void:
 		velocity = Vector2(-move.rebound.x * facing, move.rebound.y)
 
 
+## The weapon in use, or null.
+func held_weapon() -> CarriedWeapon:
+	if gun:
+		return CarriedWeapon.of_gun(gun)
+	return CarriedWeapon.of_axe(_axe_wear, _axe_hits) if has_axe else null
+
+
+## Everything he carries, the weapon in use first.
+func weapons() -> Array[CarriedWeapon]:
+	var all: Array[CarriedWeapon] = []
+	if held_weapon():
+		all.append(held_weapon())
+	all.append_array(stowed)
+	return all
+
+
+func carries_axe() -> bool:
+	return has_axe or stowed.any(func(weapon: CarriedWeapon) -> bool: return weapon.gun == null)
+
+
+func small_room() -> int:
+	return SMALL_ROOM + (PANTS_ROOM if PANTS in armor else 0)
+
+
+func wear(id: String) -> void:
+	if id not in armor:
+		armor.append(id)
+
+
+## Puts the weapon in use away and takes this one. Null leaves his hands empty.
+func _equip(weapon: CarriedWeapon) -> void:
+	var before := held_weapon()
+	if before:
+		stowed.append(before)
+	_let_go()
+	if weapon == null:
+		return
+	stowed.erase(weapon)
+	gun = weapon.gun
+	has_axe = gun == null
+	if gun:
+		_load_gun()
+		bullets_changed.emit(gun)
+		return
+	_axe_in_hands = true
+	_axe_idle_ticks = 0
+	_axe_hits = weapon.axe_blood
+	_axe_wear = weapon.axe_wear
+	axe_worn.emit(AXE_LIFE - _axe_wear)
+
+
+func _let_go() -> void:
+	if has_axe:
+		axe_stowed.emit()
+	gun = null
+	has_axe = false
+	bullets_changed.emit(null)
+
+
+## One big weapon, and as many small ones as his hips and pants hold. What
+## doesn't fit is dropped, first of all the one in use.
+func _take(weapon: CarriedWeapon) -> void:
+	_wish_ticks = 0
+	_break_worn_axe()
+	var same := weapons().filter(func(other: CarriedWeapon) -> bool: return other.is_big() == weapon.is_big())
+	if same.size() >= (1 if weapon.is_big() else small_room()):
+		drop(same[0])
+	_equip(weapon)
+
+
+## `weapon` is one from weapons().
+func drop(weapon: CarriedWeapon) -> void:
+	if weapon in stowed:
+		stowed.erase(weapon)
+	else:
+		_let_go()
+	weapon_dropped.emit(weapon)
+
+
+## Something picked in the bag. It happens as soon as his hands are free.
+func wish(action: Callable) -> void:
+	_wish = action
+	_wish_ticks = WISH_TICKS
+
+
+func bandaged_share() -> float:
+	return float(_state_tick) / BANDAGE_TICKS
+
+
+## True when no move is under way, so nothing is cut short.
+func is_at_rest() -> bool:
+	return state == State.FREE
+
+
+## Him with everything he wears and carries, for a menu.
+func draw_look(canvas: CanvasItem, cel: Cel) -> void:
+	_draw_all(canvas, cel, _on_body(cel, false))
+
+
+func use_bandage() -> void:
+	if bandages > 0 and health < MAX_HEALTH:
+		_enter(State.BANDAGE)
+
+
+func swap_to(weapon: CarriedWeapon) -> void:
+	if weapon and weapon not in stowed:
+		return
+	_wish_ticks = 0
+	_swap_to = weapon
+	_enter(State.SWAP)
+	_axe_in_hands = false
+	if held_weapon() == null:
+		_equip(weapon)
+		_state_tick = PUT_AWAY_TICKS
+
+
+## The next weapon, or his bare hands if all he has is the axe.
+func _swap_to_next() -> bool:
+	if stowed.is_empty() and not has_axe:
+		return false
+	swap_to(null if stowed.is_empty() else stowed[0])
+	return true
+
+
+func _tick_swap(frame: InputFrame) -> void:
+	velocity.x = 0.0
+	if _state_tick == PUT_AWAY_TICKS:
+		_equip(_swap_to)
+	if _state_tick >= SWAP_TICKS or _state_tick >= PUT_AWAY_TICKS and _swap_to == null:
+		_enter(State.FREE)
+		_tick_free(frame)
+
+
+func _load_gun() -> void:
+	if gun == null:
+		return
+	var was_empty := gun.bullets == 0
+	var taken := gun.load_from(bag_bullets)
+	if taken > 0:
+		if was_empty:
+			_reload_left = RELOAD_TICKS
+		bag_bullets -= taken
+		bullets_changed.emit(gun)
+
+
 func _can_swing() -> bool:
 	return has_axe and _axe_wear < AXE_LIFE
 
@@ -426,7 +682,7 @@ func _count_loose_hit() -> void:
 	if _command == HeroMoves.AXE_KICK_FREE or _is_stale:
 		return
 	_loose_ticks = 0
-	_loose_hits = 0 if _is_real_combo() else _loose_hits + 1
+	_loose_hits = 0 if is_real_combo() else _loose_hits + 1
 
 
 func _forget_loose_hits() -> void:
@@ -438,11 +694,107 @@ func _forget_loose_hits() -> void:
 		_loose_hits -= 1
 
 
-func _is_real_combo() -> bool:
+func is_real_combo() -> bool:
 	return _chain_step >= REAL_CHAIN - 1 or HeroMoves.is_motion(move)
 
 
+func _wants_to_aim(frame: InputFrame) -> bool:
+	return gun != null and "shoot" in frame.held
+
+
+func _start_aiming(frame: InputFrame) -> void:
+	_forget_old_chain()
+	facing = _aim(frame)
+	aim_step = 0
+	_aim_turn_ticks = 0
+	_shot_ticks = maxi(AIM_RAISE_TICKS, _reload_left)
+	_enter(State.AIM)
+
+
+## A shot can carry on a chain, but not one that ended long ago.
+func _forget_old_chain() -> void:
+	if _chain_ticks == 0:
+		_chain_from = null
+		_chain_step = 0
+
+
+## He stands still and turns his arms with up and down. S fires.
+func _tick_aim(frame: InputFrame) -> void:
+	velocity.x = 0.0
+	_shot_ticks = maxi(_shot_ticks - 1, 0)
+	if _shot_ticks == 0 and _throw_empty_bazooka_away():
+		_enter(State.FREE)
+		_tick_free(frame)
+		return
+	if frame.direction.x != 0:
+		facing = frame.direction.x
+	_turn_gun(-frame.direction.y)
+	if _shot_ticks > 0:
+		return
+	if not _wants_to_aim(frame) or _wish_ticks > 0:
+		_enter(State.FREE)
+		_tick_free(frame)
+		return
+	for press in history.waiting_presses(BUFFER):
+		if press.button == "attack_a":
+			history.consume(press)
+			_pull_trigger()
+			return
+		if (press.button in ["jump", "parry", "switch"] or press.button == "pickup" and prey) and _act_on(press, frame, null):
+			history.consume(press)
+			return
+
+
+func _throw_empty_bazooka_away() -> bool:
+	if gun == null or not gun.is_bazooka or gun.bullets > 0:
+		return false
+	gun = null
+	bullets_changed.emit(null)
+	return true
+
+
+func _turn_gun(way: int) -> void:
+	if gun.is_bazooka:
+		return
+	_aim_turn_ticks = _aim_turn_ticks + 1 if way != 0 else 0
+	if _aim_turn_ticks % AIM_TURN_TICKS == 1:
+		aim_step = clampi(aim_step + way, Gun.LOWEST, Gun.HIGHEST)
+
+
+func _pull_trigger() -> void:
+	if gun.bullets == 0 and gun.bullet_cost > 0 and bag_bullets >= gun.bullet_cost:
+		_load_gun()
+		_shot_ticks = _reload_left
+		return
+	if gun.bullets == 0:
+		_start(HeroMoves.named(gun.empty_move), facing)
+		_command = gun.empty_move
+		_chain_step = 0
+		return
+	gun.bullets -= 1
+	_shot_ticks = gun.shot_ticks
+	bullets_changed.emit(gun)
+	shot_fired.emit(gun, position + gun.muzzle_at(aim_step, facing), Gun.direction(aim_step, facing))
+
+
+## A shot carries the combo on: the chain picks up where it was, and it counts
+## toward a finisher. Zombies never get used to bullets.
+func on_shot_landed() -> void:
+	_forget_old_chain()
+	_chain_hits += 1
+	_chain_ticks = _shot_ticks + CHAIN_GRACE
+	hitstop = SHOT_FREEZE
+
+
 func _tick_free(frame: InputFrame) -> void:
+	if _wish_ticks > 0:
+		_wish_ticks = 0
+		_wish.call()
+		if state != State.FREE:
+			return
+	if _wants_to_aim(frame):
+		_start_aiming(frame)
+		return
 	if _act(frame, BUFFER, _chain_from if _chain_ticks > 0 else null):
 		return
 	if frame.direction.x != 0:
@@ -522,6 +874,12 @@ func _tick_stuck() -> void:
 
 
 func _tick_attack(frame: InputFrame) -> void:
+	# A hit flows straight into aiming.
+	if _contact and on_ground() and not move.is_special and _wants_to_aim(frame):
+		_chain_from = move
+		_chain_ticks = AIM_RAISE_TICKS + CHAIN_GRACE
+		_start_aiming(frame)
+		return
 	if _contact and on_ground() and _act(frame, CANCEL_BUFFER, move):
 		return
 	if _upgrade_to_special():
@@ -568,17 +926,25 @@ func _act_on(press: InputHistory.Press, frame: InputFrame, from: Move) -> bool:
 		return true
 	if press.button == "parry":
 		return not cancelling and _start_parry(frame)
-	if press.button == "pickup":
-		if cancelling or not axe_in_reach or has_axe:
-			return false
-		has_axe = true
-		_axe_in_hands = true
-		_axe_idle_ticks = 0
-		_axe_hits = 0
-		_axe_wear = 0
-		axe_picked_up.emit()
-		axe_worn.emit(AXE_LIFE)
+	# Only between moves, or random pressing earns bandages.
+	if press.button == "pickup" and prey and not cancelling:
+		_start_special_kill()
 		return true
+	if press.button == "pickup":
+		if cancelling:
+			return false
+		if gun_in_reach:
+			_take(CarriedWeapon.of_gun(gun_in_reach))
+			gun_picked_up.emit()
+			return true
+		if axe_in_reach == null:
+			return false
+		var axe := axe_in_reach
+		axe_picked_up.emit()
+		_take(CarriedWeapon.of_axe(axe.wear, axe.blood))
+		return true
+	if press.button == "switch":
+		return not cancelling and _swap_to_next()
 	if press.button == "throw":
 		if not _can_swing() or (cancelling and move.is_special):
 			return false
@@ -634,8 +1000,10 @@ func _start_axe_heavy(press: InputHistory.Press) -> bool:
 	var step := 0
 	if state == State.ATTACK and not _contact:
 		step = _chain_step
-	elif (state == State.ATTACK or _chain_ticks > 0) and not move.chains.is_empty():
-		step = _chain_step + 1
+	else:
+		var from := move if state == State.ATTACK else _chain_from if _chain_ticks > 0 else null
+		if from and not from.chains.is_empty():
+			step = _chain_step + 1
 	_start(HeroMoves.named(HeroMoves.AXE_HEAVY), facing)
 	_chain_step = step
 	return true
@@ -706,7 +1074,7 @@ func _show() -> void:
 	modulate.a = 0.5 if safe_ticks > 0 and state != State.HURT and safe_ticks % 6 < 3 else 1.0
 	match state:
 		State.FREE:
-			if history.held_down_at(history.now):
+			if _is_kneeling or history.held_down_at(history.now):
 				_show_body(Cel.at(HeroMoves.crouch, _state_tick))
 			elif velocity.x != 0.0:
 				_show_body(Cel.at(HeroMoves.run, _state_tick, true))
@@ -732,9 +1100,18 @@ func _show() -> void:
 				_show_body(Cel.at(HeroMoves.parry_missed if on_ground() else HeroMoves.parry_missed_in_air, missed_for))
 		State.PARRIED:
 			_show_body(Cel.at(HeroMoves.parried if on_ground() else HeroMoves.parried_in_air, _state_tick))
+		State.AIM:
+			var aiming := HeroMoves.aim(aim_step)
+			var held := _on_body(aiming, true)
+			held.append(HeldCel.new(gun.drawing(aim_step)))
+			show_cel(aiming, held)
+		State.SWAP:
+			_show_swap()
+		State.BANDAGE:
+			_show_body(Cel.at(HeroMoves.bandaging, _state_tick))
 		State.STUCK:
 			_jitter = 1.0 if _state_tick / 3 % 4 == 0 else 0.0
-			show_cel(HeroMoves.axe_stuck[0])
+			_show_holding(HeroMoves.axe_stuck[0])
 		State.HURT:
 			_show_body(Cel.at(HeroMoves.hurt, _state_tick))
 		State.GRABBED:
@@ -743,11 +1120,24 @@ func _show() -> void:
 			_show_body(Cel.at(HeroMoves.knocked_out, _state_tick))
 
 
+## The old weapon goes back where it hangs, then the new one comes off.
+func _show_swap() -> void:
+	var steps := HeroMoves.drawing_steps(held_weapon())
+	var step := 3 - _state_tick / PUT_AWAY_STEP
+	if _state_tick >= PUT_AWAY_TICKS:
+		step = (_state_tick - PUT_AWAY_TICKS) / DRAW_STEP
+	step = clampi(step, 0, 3)
+	if steps.is_empty():
+		_show_body(HeroMoves.idle[0])
+	else:
+		show_cel(steps[step], _on_body(steps[step], step > 0))
+
+
 func _show_attack() -> void:
 	if move_tick < _axe_draw_ticks / 2:
-		_show_on_back(HeroMoves.axe_reach, 0)
+		show_cel(HeroMoves.axe_reach, _on_body(HeroMoves.axe_reach, false))
 	elif move_tick < _axe_draw_ticks:
-		show_cel(HeroMoves.axe_lift)
+		_show_holding(HeroMoves.axe_lift)
 	elif _contact and not move.after_hit.is_empty():
 		_show_body(Cel.at(move.after_hit, move_tick - _contact_tick))
 	else:
@@ -759,34 +1149,67 @@ func _show_putting_axe_away() -> void:
 	_axe_idle_ticks += 1
 	var lifting := _axe_idle_ticks - AXE_READY_TICKS
 	if lifting < 0:
-		show_cel(HeroMoves.axe_ready)
+		_show_holding(HeroMoves.axe_ready)
 	elif lifting < AXE_LIFT_TICKS:
-		show_cel(HeroMoves.axe_lift)
+		_show_holding(HeroMoves.axe_lift)
 	elif lifting < AXE_LIFT_TICKS + AXE_LOWER_TICKS:
-		_show_on_back(HeroMoves.axe_reach, 4)
+		_axe_slide = 4
+		show_cel(HeroMoves.axe_reach, _on_body(HeroMoves.axe_reach, false))
 	else:
-		_show_on_back(HeroMoves.axe_reach, 0)
+		_axe_slide = 0
+		show_cel(HeroMoves.axe_reach, _on_body(HeroMoves.axe_reach, false))
 		if lifting >= AXE_LIFT_TICKS + AXE_LOWER_TICKS + AXE_LET_GO_TICKS:
 			_axe_in_hands = false
 
 
-## Any drawing. Unless he holds the axe in it, the axe is on his back.
+## Any drawing. What he doesn't hold in it hangs on his body.
 func _show_body(cel: Cel) -> void:
-	if not has_axe or HeroMoves.has_axe_drawn(cel):
-		show_cel(cel)
+	if HeroMoves.has_weapon_drawn(cel):
+		_show_holding(cel)
 		return
 	if _axe_in_hands:
 		# On the move there is no time to put it away calmly.
 		_axe_in_hands = false
 		_axe_slide = 6
 	_axe_slide = maxi(_axe_slide - 1, 0)
-	_show_on_back(cel, _axe_slide)
+	show_cel(cel, _on_body(cel, false))
 
 
-func _show_on_back(cel: Cel, raised: int) -> void:
-	var axe := BackAxe.for_drawing(cel)
-	show_cel(cel, axe.cel, axe.offset + Vector2(0, -raised), axe.is_behind)
+func _show_holding(cel: Cel) -> void:
+	show_cel(cel, _on_body(cel, true))
 
 
-func _sheet_for(cel: Cel) -> Texture2D:
-	return HeroMoves.STRAPPED.get(cel.sheet, cel.sheet) if has_axe else cel.sheet
+## The big weapon on his back, and the small ones on his hips.
+func _on_body(cel: Cel, hands_full: bool) -> Array[HeldCel]:
+	var shown: Array[HeldCel] = []
+	var small := 0
+	var carried := weapons()
+	for i in carried.size():
+		var weapon := carried[i]
+		var in_hand := hands_full and i == 0 and (gun or has_axe)
+		var part: HeldCel = null
+		if not weapon.is_big():
+			part = BodyPlaces.holster(cel, small, in_hand)
+			small += 1
+		elif not in_hand:
+			part = _on_back(cel, weapon)
+		if part:
+			shown.append(part)
+	return shown
+
+
+func _on_back(cel: Cel, weapon: CarriedWeapon) -> HeldCel:
+	if weapon.gun and not weapon.gun.is_bazooka:
+		return BodyPlaces.rifle(cel)
+	var back := BackAxe.for_drawing(cel)
+	if weapon.gun:
+		return HeldCel.new(weapon.gun.drawing(0), back.offset + BAZOOKA_AT, back.is_behind)
+	return HeldCel.new(back.cel, back.offset + Vector2(0, -_axe_slide), back.is_behind)
+
+
+func _sheets_for(cel: Cel) -> Array[Texture2D]:
+	return HeroClothes.layers(cel.sheet, armor, _carries_big())
+
+
+func _carries_big() -> bool:
+	return weapons().any(func(weapon: CarriedWeapon) -> bool: return weapon.is_big())

@@ -2,8 +2,9 @@ class_name MoveList
 extends RefCounted
 ## What the move list shows. The tests play every entry, so it can't be wrong.
 
-## Keys: S punch, D kick, J jump, E pick up, T throw, A parry, and arrows for a hero who
-## faces right: r, dr, d, dl, l. "+" is at the same time, ">" is one after the other, "/" is either one.
+## Keys: S punch, D kick, J jump, E pick up, T throw, A parry, F aim, Q next weapon,
+## I bag, and arrows for a hero who faces right: r, dr, d, dl, l, u.
+## "+" is at the same time, ">" is one after the other, "/" is either one.
 ## An entry with `chain` only works after two hits.
 const TWO_HITS: Array[String] = ["S", ">", "S"]
 const MOVES: Array[Dictionary] = [
@@ -17,10 +18,14 @@ const MOVES: Array[Dictionary] = [
 	{"move": "spin_sweep", "keys": ["d", "dl", "l", "+", "D"], "note": "hits both sides"},
 	{"move": "uppercut", "keys": ["r", "d", "dr", "+", "S"], "note": "launches, then jump"},
 ]
-const PARRY: Dictionary = {"title": "Parry", "keys": ["A"]}
-const PARRY_NOTES: Array[String] = [
-	"Tap just before a hit, from either side, on the ground or in the air. It stuns, and acid flies back.",
-	"Hit: parry again right away. Miss: he is open, and has to wait one second for the bar to fill."]
+const PARRY: Dictionary = {"title": "Parry", "keys": ["A"], "notes": [
+	"Tap just before a hit, from any side.",
+	"It stuns, and acid flies back.",
+	"Miss: he is open and waits a second."]}
+const SPECIAL_KILL: Dictionary = {"title": "Special kill", "keys": ["E"], "notes": [
+	"A combo makes a weak zombie glow.",
+	"Press it up close, between moves.",
+	"It earns a bandage for your bag."]}
 const FINISHERS: Array[Dictionary] = [
 	{"move": "battering_ram", "keys": ["d", "dr", "r", "+", "S"], "chain": true, "note": "one zombie flies through the line"},
 	{"move": "rocket_kick", "keys": ["d", "dr", "r", "+", "D"], "chain": true, "note": "tears through all, then he is down"},
@@ -42,4 +47,16 @@ const AXE_MOVES: Array[Dictionary] = [
 const AXE_FINISHERS: Array[Dictionary] = [
 	{"move": "rising_axe", "keys": ["r", "d", "dr", "+", "S"], "chain": true, "note": "launches, then jump"},
 	{"move": "axe_whirlwind", "keys": ["d", "dl", "l", "+", "D"], "chain": true, "note": "hits all around, then the axe flies off"},
+]
+const GUN_CARDS: Array[Dictionary] = [
+	{"title": "Pick up a gun", "keys": ["E"], "note": "one big weapon, two small", "shows": "pickup"},
+	{"title": "Aim", "keys": ["F"], "note": "hold it, he stands still", "shows": "aim"},
+	{"title": "Shoot", "keys": ["F", "+", "S"], "note": "hold F, press S", "shows": "shoot"},
+	{"title": "Turn the gun", "keys": ["F", "+", "u", "/", "d"], "note": "for zombies in the air", "shows": "turn"},
+	{"title": "Empty? Hit with it", "keys": ["F", "+", "S"], "note": "bullets load by themselves", "shows": "club"},
+	{"title": "Next weapon", "keys": ["Q"], "note": "between moves", "shows": "swap"},
+]
+const GUN_NOTES: Array[Array] = [
+	["Handgun", "A shot keeps your combo going:", ["S", ">", "S", ">", "F", "+", "S"], "then a finisher"],
+	["Rifle", "Slow, but one bullet knocks down the whole line.", ["I"], "opens the bag: bandages, armor and weapons"],
 ]

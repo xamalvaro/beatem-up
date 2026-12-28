@@ -2,13 +2,35 @@
 
 ## Now
 - Runs in: Claude Projects
-- In progress: PR 17, waiting for Alvaro to try it and merge
-- Not picked yet from the QA sweep: no block, no pause, KICK! prompt without a button
-- Next up: the next feature (guns, inventory or puzzles)
+- In progress: PR 18 (guns, bag, special kills, rooms, 12 waves), waiting for Alvaro to try it and merge
+- Not picked yet from the QA sweep: no pause when the window loses focus, KICK! prompt without a button
+- Next up: the pizza trader and Sparda's Sword inside the rooms (storyboards first), then puzzles
 - Final polish: not yet
 - Scope: https://claude.ai/artifact/Q39274NZE4pncKSpULsE9Y
 
 ## Log (newest first)
+### 2026-12-27: Rooms and nine more waves
+- Done: seven rooms behind open doors (three per block, picked by a seed), searching furniture, ambushes, a street of four blocks and 12 waves with up to 3 Spitters at once. The diner became a market.
+- Evidence: 1,531 checks. A fresh review found 9 problems, all fixed. Of 12 simulated 12-wave runs, random pressing won none (fell in wave 2 to 4), combos with specials won 2, finishers with shots won 8.
+- Merge danger: two-way door, only this game.
+- Notes: rooms never hold bandages; with them, random pressing won 5 to 8 of 24 short runs.
+
+### 2026-12-27: Glowing zombies and special kills
+- Done: a real combo makes a weak zombie glow, and E up close plays one of five special kills that earn a bandage. Bandages no longer lie on the street.
+- Evidence: every kill is tested on both zombie types, both ways. In 24 simulated runs each, random pressing won 1 to 5 (about half before), S S D 23, combos with specials 23.
+- Merge danger: two-way door, only the game.
+- Notes: E only works between moves. When it could interrupt his attack, random pressing with a gun won 9 of 24.
+
+### 2026-12-27: The bag and carried weapons
+- Done: one big and two small weapons, all visible on him, swapping with Q, the bag screen (I), jacket, pants, bandages and bullets kept in the bag, bandaging that takes a second.
+- Evidence: tests for carrying, swapping, supplies, armor and the bag screen. In 12 simulated runs each, random pressing won about 6, finishers mixed with shots won 12.
+- Merge danger: two-way door, only the game.
+
+### 2026-12-27: Guns and the secret bazooka
+- Done: handgun, rifle, bullet boxes, aiming with F, empty guns as clubs, one weapon at a time, and the bazooka behind a secret code. New move list page.
+- Evidence: tests for every gun, both ways. In 12 simulated runs each, random pressing with guns won 3, only shooting won 0, finishers mixed with shots won 11. A fresh review found 10 problems, all fixed.
+- Merge danger: two-way door, only the game.
+
 ### 2026-12-27: Parry in every direction, restart button
 - Done: the parry works from both sides at once and in the air, has no cooldown after a success, and a miss looks calmer. Restart button (click, or hold R / Start).
 - Evidence: tests for each, both ways. A fresh review found 4 problems, all fixed.

@@ -6,21 +6,36 @@ const CAMERA_SPEED := 0.12
 const SHAKE_FADE := 0.82
 const HURT_SHAKE := 3.0
 const PARRY_SHAKE := 2.0
+const GUN_SHAKE := 1.0
+const RIFLE_SHAKE := 3.0
+const BLAST_SHAKE := 9.0
+const KILL_SHAKE := 4.0
 ## Mashing at the end of a fight must not skip the end screen.
 const RESTART_DELAY := 70
 ## The same as the dead zone of the actions.
 const STICK_MOVED := 0.4
+## How long the dark after a door takes to clear.
+const FADE_TICKS := 18
 
 var run: StreetRun
 var _camera := Camera2D.new()
 var _backdrop := StreetBackdrop.new()
+var _room_backdrop := RoomBackdrop.new()
+var _open_doors: OpenDoors
+var _room_prompt: RoomPrompt
+var _dark := ColorRect.new()
 var _hud: CombatHud
 var _move_list := MoveListScreen.new()
+var _bag := BagScreen.new()
+var _weapon_bar: WeaponBar
+var _bandage_meter: BandageMeter
+var _kill_prompt: KillPrompt
 var _sparks: HitSparks
 var _blood: Blood
 var _finisher_effects: FinisherEffects
 var _struggle: StrugglePrompt
 var _parry_meter: ParryMeter
+var _gun_effects: GunEffects
 var _shake := 0.0
 var _ended_for := 0
 var _button_pressed := false
@@ -31,9 +46,18 @@ func _ready() -> void:
 	# Read each key the moment it changes instead of once per drawn frame.
 	Input.use_accumulated_input = false
 	add_child(_backdrop)
+	add_child(_room_backdrop)
+	var dark_layer := CanvasLayer.new()
+	dark_layer.add_child(_dark)
+	add_child(dark_layer)
+	_dark.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_dark.color = Color.BLACK
+	_dark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_camera.anchor_mode = Camera2D.ANCHOR_MODE_FIXED_TOP_LEFT
 	add_child(_camera)
 	add_child(_move_list)
+	_bag.visible = false
+	add_child(_bag)
 	add_child(_restart)
 	_restart.restarted.connect(_start_run)
 	_start_run()
@@ -49,11 +73,18 @@ func _input(event: InputEvent) -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	_restart.visible = not _move_list.visible
+	_restart.visible = not _move_list.visible and not _bag.visible
 	# The fight waits while the player reads.
 	if _move_list.visible:
 		_restart.wait_for_release()
 		_tick_move_list()
+		return
+	if _bag.visible:
+		_restart.wait_for_release()
+		_tick_bag()
+		return
+	if Input.is_action_just_pressed("open_bag") and _ended_for == 0:
+		_bag.open(run.arena.hero)
 		return
 	if Input.is_action_just_pressed("toggle_help") and _ended_for == 0:
 		_move_list.open()
@@ -68,6 +99,13 @@ func _physics_process(_delta: float) -> void:
 	_finisher_effects.tick()
 	_struggle.tick()
 	_parry_meter.tick()
+	_gun_effects.tick()
+	_weapon_bar.tick()
+	_bandage_meter.tick()
+	_kill_prompt.tick()
+	_room_prompt.tick()
+	_dark.modulate.a = maxf(_dark.modulate.a - 1.0 / FADE_TICKS, 0.0)
+	_hud.show_spare_bullets(run.arena.hero.bag_bullets)
 	_hud.tick(run.arena.combo_hits > 0)
 	_camera.position.x = lerpf(_camera.position.x, run.view_left(), CAMERA_SPEED)
 	_backdrop.tick(_camera.position.x)
@@ -88,13 +126,30 @@ func _tick_move_list() -> void:
 		_move_list.visible = false
 
 
+func _tick_bag() -> void:
+	_button_pressed = false
+	_bag.move_choice(Vector2i(
+		int(Input.is_action_just_pressed("move_right")) - int(Input.is_action_just_pressed("move_left")),
+		int(Input.is_action_just_pressed("crouch")) - int(Input.is_action_just_pressed("look_up"))))
+	if Input.is_action_just_pressed("attack_a") and _bag.use():
+		return
+	if Input.is_action_just_pressed("attack_b"):
+		_bag.drop()
+	_bag.tick()
+	if Input.is_action_just_pressed("open_bag"):
+		_bag.visible = false
+
+
 func _start_run() -> void:
 	_restart.wait_for_release()
 	if run:
 		run.arena.queue_free()
+		_open_doors.queue_free()
 		_hud.queue_free()
 	_ended_for = 0
-	run = StreetRun.new()
+	run = StreetRun.new(randi())
+	_open_doors = OpenDoors.new(run.rooms)
+	_backdrop.add_child(_open_doors)
 	_hud = CombatHud.new()
 	add_child(_hud)
 	var arena := run.arena
@@ -111,6 +166,26 @@ func _start_run() -> void:
 	arena.add_child(_struggle)
 	_parry_meter = ParryMeter.new(arena.hero)
 	arena.add_child(_parry_meter)
+	_gun_effects = GunEffects.new()
+	arena.add_child(_gun_effects)
+	_weapon_bar = WeaponBar.new(arena.hero)
+	_weapon_bar.position = Vector2(8, 158)
+	_hud.add_child(_weapon_bar)
+	_bandage_meter = BandageMeter.new(arena.hero)
+	arena.add_child(_bandage_meter)
+	_kill_prompt = KillPrompt.new(arena)
+	arena.add_child(_kill_prompt)
+	_room_prompt = RoomPrompt.new(run, GROUND_Y)
+	arena.add_child(_room_prompt)
+	arena.next_kill = randi() % SpecialKill.ALL.size()
+	arena.special_kill_landed.connect(_on_special_kill_landed)
+	arena.hero.bandage_earned.connect(_hud.show_big.bind("+1 BANDAGE"))
+	arena.bullet_flew.connect(_gun_effects.shot)
+	arena.exploded.connect(_on_exploded)
+	arena.hero.shot_fired.connect(func(gun: Gun, _from: Vector2, _way: Vector2) -> void: _shake = maxf(_shake, RIFLE_SHAKE if gun.pierces or gun.is_bazooka else GUN_SHAKE))
+	arena.hero.bullets_changed.connect(_hud.show_bullets)
+	arena.hero.axe_stowed.connect(_hud.show_axe.bind(0))
+	run.secret_found.connect(func() -> void: _hud.show_big("SECRET BAZOOKA!"))
 	arena.hit_landed.connect(_on_hit_landed)
 	arena.hero_hurt.connect(_on_hero_hurt)
 	arena.hit_shrugged_off.connect(_on_hit_shrugged_off)
@@ -124,12 +199,31 @@ func _start_run() -> void:
 	arena.combo_changed.connect(_hud.show_combo)
 	arena.hero.move_started.connect(_hud.show_move)
 	arena.hero.health_changed.connect(_hud.show_health)
+	run.went_inside.connect(_on_went_inside)
+	run.went_outside.connect(_show_place)
 	run.wave_started.connect(_on_wave_started)
 	run.wave_cleared.connect(_on_wave_cleared)
 	run.ended.connect(_on_ended)
+	_show_place()
+	_dark.modulate.a = 0.0
+
+
+## Cuts to the room he is in, or to the street, out of the dark.
+func _show_place() -> void:
+	_room_backdrop.show_room(run.visit.room if run.visit else null)
+	_backdrop.visible = run.visit == null
+	_dark.modulate.a = 1.0
 	_camera.position.x = run.view_left()
 	_camera.reset_physics_interpolation()
 	_backdrop.jump_to(_camera.position.x)
+
+
+func _on_went_inside(visit: RoomVisit) -> void:
+	visit.searched.connect(func(piece: Room.Piece) -> void:
+		_room_prompt.tell(visit.room, piece)
+		_room_backdrop.queue_redraw())
+	visit.ambushed.connect(func() -> void: _hud.show_banner("AMBUSH!", false))
+	_show_place()
 
 
 ## Where the axe head is in the zombie it is stuck in.
@@ -180,10 +274,21 @@ func _on_hit_shrugged_off(at: Vector2) -> void:
 	_hud.show_shrugged_off(run.arena.hero.is_too_loose())
 
 
+func _on_special_kill_landed(at: Vector2) -> void:
+	_shake = maxf(_shake, KILL_SHAKE)
+	_sparks.burst(at, true)
+	_blood.spray(at, run.arena.hero.facing, 30, 2.8)
+
+
 func _on_parried(at: Vector2) -> void:
 	_sparks.ring(at)
 	_shake = maxf(_shake, PARRY_SHAKE)
 	_hud.show_big("PARRY!")
+
+
+func _on_exploded(at: Vector2) -> void:
+	_gun_effects.blast(at)
+	_shake = BLAST_SHAKE
 
 
 func _on_axe_broke() -> void:
