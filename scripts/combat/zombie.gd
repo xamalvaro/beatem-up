@@ -270,7 +270,7 @@ func _hunt(hero: Hero, may_attack: bool, in_front: bool) -> void:
 		if state != State.WALK:
 			_enter(State.WALK)
 		return
-	if may_attack and (attack_delay == 0 or hero.is_exposed()):
+	if may_attack and (attack_delay == 0 or hero.state == Hero.State.DOWN):
 		if distance <= GRAB_RANGE and grab_delay == 0:
 			_begin_attack(State.GRAB_WINDUP)
 			return

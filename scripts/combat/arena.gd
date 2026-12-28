@@ -21,6 +21,9 @@ const MIN_BOWL_SPEED := 1.0
 const MAX_ATTACKERS := 2
 const STRIKE_FREEZE := 7
 ## Standing zombies keep this far apart, moving at most this much per tick.
+## No zombie starts an attack this soon after the axe sticks, so a quick kick
+## always gets the hero out in time.
+const STUCK_MERCY := 45
 ## Where the axe head sits in a zombie, from the hero's feet, facing right.
 const STUCK_AT := Vector2(12, -22)
 const CROWD_SPACING := 14.0
@@ -190,17 +193,19 @@ func _land_hero_hits() -> void:
 	var reached := zombies.filter(func(zombie: Zombie) -> bool: return zombie.can_be_hit() and box.intersects(zombie.body_box()))
 	reached.sort_custom(func(a: Zombie, b: Zombie) -> bool: return _distance(a) < _distance(b))
 	for zombie: Zombie in reached:
-		if not hero.can_hit(zombie):
+		if not hero.can_hit(zombie) or (hit.one_target and not zombie.is_alive()):
 			continue
 		var away := hero.facing
 		if hit.both_sides and zombie.position.x != hero.position.x:
 			away = 1 if zombie.position.x > hero.position.x else -1
-		var sticks := hero.will_stick() and zombie.state != Zombie.State.AIRBORNE
+		var sticks := hero.will_stick() and zombie.is_alive() and zombie.state != Zombie.State.AIRBORNE
 		_apply(hit, zombie, away)
 		hero.on_hit_landed(zombie)
 		if sticks:
 			zombie.get_stuck()
 			hero.stick_axe_in(zombie)
+			for other in zombies:
+				other.attack_delay = maxi(other.attack_delay, STUCK_MERCY)
 			axe_stuck.emit(hero.position + Vector2(STUCK_AT.x * hero.facing, STUCK_AT.y))
 			return
 

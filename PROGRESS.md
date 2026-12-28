@@ -11,7 +11,7 @@
 ### 2026-12-27: Risky drop kick, stuck axe, axe on the back, new spinning sweep
 - Done, all asked for by Alvaro on a call: the drop kick kills one zombie but leaves the hero down for about 1.2 seconds, and zombies hurry in. The fourth axe hit in a row sticks in the zombie, with blood, until the hero kicks it off. The axe is on the hero's back while running and jumping. The spinning sweep is redrawn as one slower full turn.
 - Chosen by Claude: one kill per drop kick, the "fourth hit in a row" rule, and blood dripping from the axe as the warning.
-- Evidence: `tools/test.sh`. In a simulation, a bot that only drop kicks lost 4 of 10 runs, and one that uses chains won all 10.
+- Evidence: `tools/test.sh`. In a simulation, a bot that only drop kicks lost 8 of 10 runs, and one that uses chains won all 10. A fresh review found 7 problems (no way to escape while the axe was stuck, lost kick presses, falling without kicking, kicks wasted on dead zombies, blows helping the hero up); all fixed, each with a check.
 - Merge danger: two-way door, same as step 1.
 ### 2026-12-27: The full night street
 - Done: a street four screens long with pools of light, three waves of 3, 5 and 7 zombies that lock the screen, two axes, two bandages, a win screen and a retry screen. It replaces the practice street.

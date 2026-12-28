@@ -18,6 +18,8 @@ var leap := Vector2.ZERO
 var is_air := false
 ## Where the carried axe sits during a move with free hands.
 var axe_offset := Vector2.ZERO
+## Carries the axe on the back instead of at the side.
+var axe_on_back := false
 ## A swing of the axe, which counts toward getting it stuck.
 var swings_axe := false
 ## Lets go of the axe when the move becomes active.

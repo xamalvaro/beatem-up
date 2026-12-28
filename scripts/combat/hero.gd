@@ -24,11 +24,13 @@ const MAX_HEALTH := 100
 ## This many axe hits in a row are clean, and the next one gets stuck.
 const CLEAN_AXE_HITS := 3
 ## The hero tugs at least this long before a kick can free the axe.
-const STUCK_TICKS := 26
+const STUCK_TICKS := 10
 ## Without a kick from the player, the hero does it alone this late.
 const STUCK_TICKS_ALONE := 80
 
 const HURT_TICKS := 20
+## A blow hurts this much more while the hero lies on the ground.
+const DOWN_DAMAGE_SCALE := 1.6
 ## After getting up from a hit or a grab, nothing can touch the hero this long.
 const SAFE_AFTER_HURT := 40
 const SAFE_AFTER_GRAB := 60
@@ -63,6 +65,7 @@ var _chain_ticks := 0
 var _grabber: Zombie
 var _axe_hits := 0
 var _stuck_in: Zombie
+var _kick_wanted := false
 
 
 func _init() -> void:
@@ -71,6 +74,8 @@ func _init() -> void:
 
 func tick(frame: InputFrame) -> void:
 	history.record(frame, facing)
+	if state == State.STUCK and "attack_b" in frame.pressed:
+		_kick_wanted = true
 	if tick_hitstop():
 		return
 	_state_tick += 1
@@ -131,6 +136,7 @@ func stick_axe_in(zombie: Zombie) -> void:
 	velocity = Vector2.ZERO
 	history.forget_presses()
 	_axe_hits = 0
+	_kick_wanted = false
 	_enter(State.STUCK)
 	_stuck_in = zombie
 
@@ -139,6 +145,13 @@ func stick_axe_in(zombie: Zombie) -> void:
 func take_hit(damage: int, away: int, freeze: int) -> bool:
 	if not can_be_attacked():
 		return false
+	if state == State.DOWN:
+		# A blow must not help the hero up early, nor hit a second time.
+		hitstop = freeze
+		safe_ticks = Cel.length_of(HeroMoves.get_up) - _state_tick + SAFE_AFTER_HURT
+		flash()
+		lose_health(roundi(damage * DOWN_DAMAGE_SCALE))
+		return true
 	facing = -away
 	hitstop = freeze
 	velocity = Vector2(1.8 * away, 0.0 if on_ground() else -2.0)
@@ -230,14 +243,27 @@ func _tick_pre_jump(frame: InputFrame) -> void:
 
 
 func _tick_air(frame: InputFrame) -> void:
+	var drop_kick := HeroMoves.named("drop_kick")
 	for press in history.waiting_presses(BUFFER):
-		if press.button.begins_with("attack_"):
+		# Too close to the ground to kick, the press waits and becomes a normal.
+		if press.button.begins_with("attack_") and _airtime_left() > drop_kick.startup_ticks():
 			history.consume(press)
-			_start(HeroMoves.named("drop_kick"), _aim(frame))
+			_start(drop_kick, _aim(frame))
 			return
 	velocity.x = clampf(velocity.x + frame.direction.x * AIR_STEER, -WALK_SPEED, WALK_SPEED)
 	if move_body():
 		_enter(State.LAND)
+
+
+func _airtime_left() -> int:
+	var height_left := -position.y
+	var speed := velocity.y
+	var ticks := 0
+	while height_left > 0.0:
+		speed += GRAVITY
+		height_left -= speed
+		ticks += 1
+	return ticks
 
 
 func _tick_grabbed(frame: InputFrame) -> void:
@@ -254,8 +280,7 @@ func _tick_grabbed(frame: InputFrame) -> void:
 func _tick_stuck() -> void:
 	if _state_tick < STUCK_TICKS:
 		return
-	var kick := history.waiting_presses(STUCK_TICKS_ALONE).any(func(press: InputHistory.Press) -> bool: return press.button == "attack_b")
-	if kick or _state_tick >= STUCK_TICKS_ALONE:
+	if _kick_wanted or _state_tick >= STUCK_TICKS_ALONE:
 		history.forget_presses()
 		_start(HeroMoves.named(HeroMoves.AXE_KICK_FREE), facing)
 		axe_kicked_free.emit()
@@ -423,6 +448,8 @@ func _show() -> void:
 				show_cel(cel)
 			elif move.is_air:
 				_show_with_axe(cel, Vector2(0, 5), true)
+			elif move.axe_on_back:
+				_show_axe_on_back(cel, move.axe_offset)
 			else:
 				_show_with_axe(cel, move.axe_offset)
 		State.DOWN:
@@ -442,5 +469,5 @@ func _show_with_axe(cel: Cel, offset := Vector2.ZERO, behind := false) -> void:
 	show_cel(cel, HeroMoves.carried_axe if has_axe else null, offset, behind)
 
 
-func _show_axe_on_back(cel: Cel) -> void:
-	show_cel(cel, HeroMoves.axe_on_back if has_axe else null, Vector2(5, 1), true)
+func _show_axe_on_back(cel: Cel, offset := Vector2(5, 1)) -> void:
+	show_cel(cel, HeroMoves.axe_on_back if has_axe else null, offset, true)

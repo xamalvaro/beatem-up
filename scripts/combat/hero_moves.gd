@@ -160,7 +160,8 @@ static func _build() -> Dictionary[String, Move]:
 	spin.active = [_turn(2, 4), _turn(3, 4), _turn(4, 4), _turn(5, 5), _turn(6, 4), _turn(7, 5)]
 	spin.recovery = [_turn(7, 3), _turn(8, 7)]
 	spin.hit = _hit(Rect2(-26, -16, 52, 16), 14, 8, 0, 0.0)
-	spin.axe_offset = Vector2(0, 7)
+	spin.axe_on_back = true
+	spin.axe_offset = Vector2(5, 8)
 	spin.hit.both_sides = true
 	spin.hit.launch = Vector2(1.6, -3.0)
 	spin.hit.shake = 3.0
