@@ -97,7 +97,7 @@ func _draw_cel(canvas: CanvasItem, cel: Cel, offset: Vector2) -> void:
 	var source := Rect2(Vector2(cel.column, cel.row) * cel.size, size)
 	var tint := _flash_color if _flash > 0 else Color.WHITE
 	for sheet in _sheets_for(cel):
-		canvas.draw_texture_rect_region(sheet, Rect2(Vector2(-cel.middle, -cel.size) + offset, size), source, tint)
+		canvas.draw_texture_rect_region(sheet, Rect2(Vector2(-cel.middle, cel.below - cel.size) + offset, size), source, tint)
 
 
 ## Lets a fighter wear something without a second set of drawings.

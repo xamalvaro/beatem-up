@@ -84,6 +84,15 @@ func _init() -> void:
 		_the_axe_whirlwind_lets_go(side)
 		_specials_cannot_be_cut_short(side)
 		_chops_work_in_the_air_and_can_be_interrupted(side)
+	for side: int in [1, -1]:
+		_sparda_changes_form_with_the_combo(side)
+		_sparda_has_three_finishers(side)
+		_the_whip_brings_them_close(side)
+		_the_leash_throws_them_behind(side)
+		_the_scythe_reaches_behind(side)
+	_sparda_costs_everything_he_carries()
+	_sparda_is_strong_but_heavy()
+	_repeating_one_sparda_button_fails()
 	_the_axe_stays_with_him_when_knocked_out()
 	_axe_finishers_stay_clean_and_get_stale()
 	_falling_chop_edge_cases()
@@ -309,7 +318,11 @@ func _controls_respond_at_once() -> void:
 	_check(HeroMoves.named("jab").startup_ticks() <= 4, "jab hits within 4 ticks")
 	for move in HeroMoves.all():
 		# Big axe swings are slower on purpose.
-		_check(move.startup_ticks() <= (15 if move.id == HeroMoves.AXE_HEAVY else 9 if move.id == "axe_swing" else 8), "%s starts quickly" % move.id)
+		var limit := 15 if move.id == HeroMoves.AXE_HEAVY else 9 if move.id == "axe_swing" else 8
+		# Sparda's Sword is heavy: strong, but every swing starts late.
+		if SpardaMoves.uses_sword(move):
+			limit = 16
+		_check(move.startup_ticks() <= limit, "%s starts quickly" % move.id)
 	# A press just before landing or before a move ends must not be lost.
 	arena = _arena(1, 300.0)
 	_play(arena, "5b 5*18 5a 5*8", 1)
@@ -1489,6 +1502,107 @@ func _every_chain_has_four_endings(side: int) -> void:
 				_play(arena, "%s %s 5*40" % [opener, ending], side)
 				var last: String = with_axe.get(endings[ending], endings[ending]) if axe else endings[ending]
 				_check(_started[-1] == last and best[0] == 3, "%s then %s (side %d, axe %s) ends in %s, got %s with %d hits" % [opener, ending, side, axe, last, _started, best[0]])
+
+
+func _sparda_arena(side: int, distance: float, health := 9999) -> Arena:
+	var arena := _arena(side, distance)
+	arena.hero.take_sparda()
+	arena.zombies[0].health = health
+	return arena
+
+
+func _sparda_changes_form_with_the_combo(side: int) -> void:
+	var combos: Dictionary[String, Array] = {
+		"5a 5*10 5a 5*10 5a": ["sword_cut", "sword_rise", "sword_drop"],
+		"5b 5*10 5b 5*10 5b": ["scythe_hook", "scythe_back", "scythe_lift"],
+		"5a 5*10 5b 5*10 5a": ["sword_cut", "whip_lash", "whip_yank"],
+		"5a 5*10 5a 5*10 5b": ["sword_cut", "sword_rise", "scythe_lift"],
+		"5b 5*10 5b 5*10 5a": ["scythe_hook", "scythe_back", "sword_drop"],
+	}
+	for script in combos:
+		var arena := _sparda_arena(side, 26.0)
+		var best := [0]
+		arena.combo_changed.connect(func(hits: int, _damage: int) -> void: best[0] = maxi(best[0], hits))
+		_play(arena, script + " 5*60", side)
+		_check(_started == combos[script] and best[0] == 3, "%s (side %d) gives %s, got %s with %d hits" % [script, side, combos[script], _started, best[0]])
+
+
+func _sparda_has_three_finishers(side: int) -> void:
+	var endings: Dictionary[String, String] = {
+		"6 6 2 2 3a": "greatsword_slam", "2 2 1 1 4b": "spinning_scythe", "2 2 3 3 6a": "devils_leash"}
+	for opener: String in ["5a 5*20 5a 5*18", "5b 5*22 5b 5*14", "5a 5*20 5b 5*16"]:
+		for ending in endings:
+			var arena := _sparda_arena(side, 26.0)
+			var best := [0]
+			arena.combo_changed.connect(func(hits: int, _damage: int) -> void: best[0] = maxi(best[0], hits))
+			_play(arena, "%s %s 5*70" % [opener, ending], side)
+			_check(_started[-1] == endings[ending] and best[0] == 3, "%s then %s (side %d) ends in %s, got %s with %d hits" % [opener, ending, side, endings[ending], _started, best[0]])
+
+
+func _the_whip_brings_them_close(side: int) -> void:
+	var arena := _sparda_arena(side, 26.0)
+	var far := _add_partner(arena, 300.0 + 110.0 * side)
+	_play(arena, "5a 5*20 5b 5*60", side)
+	var gap := (far.position.x - arena.hero.position.x) * side
+	_check(gap > 0.0 and gap < 45.0, "the whip pulls a far zombie close (side %d), it is %.0f away" % [side, gap])
+
+
+func _the_leash_throws_them_behind(side: int) -> void:
+	var arena := _sparda_arena(side, 26.0)
+	var far := _add_partner(arena, 300.0 + 90.0 * side)
+	_play(arena, "5a 5*20 5a 5*18 2 2 3 3 6a 5*80", side)
+	for zombie: Zombie in [arena.zombies[0], far]:
+		_check((zombie.position.x - arena.hero.position.x) * side < -20.0, "the leash throws everyone behind him (side %d)" % side)
+
+
+func _the_scythe_reaches_behind(side: int) -> void:
+	var arena := _sparda_arena(side, 26.0)
+	var behind := _add_partner(arena, 300.0 - 34.0 * side)
+	behind.health = 50
+	_play(arena, "5b 5*22 5b 5*40", side)
+	_check(behind.health < 50, "the second scythe swing hits behind him (side %d)" % side)
+
+
+func _sparda_costs_everything_he_carries() -> void:
+	var arena := _arena(1, 600.0)
+	var hero := arena.hero
+	hero.wear(Hero.JACKET)
+	hero.has_axe = true
+	hero.stowed.append(CarriedWeapon.of_gun(Gun.handgun()))
+	hero.take_sparda()
+	_check(hero.weapons().is_empty() and hero.armor.is_empty(), "the sword costs all weapons and armor")
+	arena.add_axe(hero.position.x)
+	arena.add_armor(Hero.JACKET, hero.position.x)
+	_play(arena, "5*3 5e 5*3", 1)
+	_check(not hero.has_axe and hero.armor.is_empty(), "with the sword he takes no other weapon and no armor")
+	_check(arena.axes.size() == 1 and arena.armor.size() == 1, "what he can't use stays on the street")
+	hero.wear(Hero.PANTS)
+	_check(hero.armor.is_empty(), "Dante can't wear armor")
+
+
+func _sparda_is_strong_but_heavy() -> void:
+	for pair: Array in [["sword_cut", "axe_chop"], ["scythe_hook", "axe_chop"], ["sword_drop", "axe_swing"]]:
+		var with_sword := HeroMoves.named(pair[0])
+		var with_axe := HeroMoves.named(pair[1])
+		_check(with_sword.hit.damage >= with_axe.hit.damage * 2, "%s hits twice as hard as %s" % pair)
+		_check(with_sword.startup_ticks() > with_axe.startup_ticks(), "%s starts later than %s" % pair)
+		_check(with_sword.hit.box.end.x > with_axe.hit.box.end.x * 1.5, "%s reaches farther than %s" % pair)
+	for special in HeroMoves.SPECIALS:
+		var finisher := HeroMoves.named(special["move"]).sword_finisher
+		_check(finisher == "" or HeroMoves.named(finisher).finishes == special["move"], "%s belongs to its special" % finisher)
+
+
+## The sword wins fights for a player who mixes combos, not for one who repeats.
+func _repeating_one_sparda_button_fails() -> void:
+	for button: String in ["a", "b"]:
+		var arena := _sparda_arena(1, 26.0)
+		for i in 5:
+			_play(arena, "5%s 5*40" % button, 1)
+			arena.zombies[0].position.x = arena.hero.position.x + 26.0
+		var shrugs := [0]
+		arena.hit_shrugged_off.connect(func(_at: Vector2) -> void: shrugs[0] += 1)
+		_play(arena, "5%s 5*20" % button, 1)
+		_check(shrugs[0] == 1, "zombies shrug off the sword when he repeats %s" % button)
 
 
 ## Plays the keys exactly as the move list shows them.

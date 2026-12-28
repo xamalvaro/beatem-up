@@ -207,6 +207,9 @@ func _offer_weapon() -> void:
 	for pickup in near:
 		if best == null or best == _just_dropped or (pickup != _just_dropped and _gap_to(pickup) < _gap_to(best)):
 			best = pickup
+	# Sparda's Sword takes both hands, for good.
+	if hero.has_sparda:
+		best = null
 	for pickup in near:
 		pickup.set("in_reach", pickup == best)
 	hero.axe_in_reach = best as AxePickup
@@ -244,7 +247,7 @@ func _pick_up_supplies() -> void:
 			bullet_boxes.pop_at(i).queue_free()
 	for i in range(armor.size() - 1, -1, -1):
 		armor[i].tick()
-		if armor[i].is_touching(hero):
+		if not hero.has_sparda and armor[i].is_touching(hero):
 			hero.wear(armor[i].id)
 			armor.pop_at(i).queue_free()
 
@@ -438,6 +441,8 @@ func _land_hero_hits() -> void:
 			_shrug_off(zombie, away)
 		else:
 			_apply(hit, zombie, away, hero.power)
+			if hit.pull_to != 0.0:
+				_pull(zombie, hero.position.x + hit.pull_to * hero.facing)
 			_maybe_glow(zombie)
 			if hero.move.cuts and not zombie.is_alive():
 				zombie.cut_in_half()
@@ -475,6 +480,15 @@ func _apply(hit: Hit, zombie: Zombie, away: int, power := 1.0) -> void:
 	combo_damage += damage
 	hit_landed.emit(zombie.position + Vector2(-5 * away, -18), hit)
 	combo_changed.emit(combo_hits, combo_damage)
+
+
+## Sends it off just fast enough to stop at `x`, on the ground or in the air.
+func _pull(zombie: Zombie, x: float) -> void:
+	var gap := clampf(x, left_wall, right_wall) - zombie.position.x
+	if zombie.velocity.y < 0.0:
+		zombie.velocity.x = gap * Fighter.GRAVITY / (-2.0 * zombie.velocity.y)
+	else:
+		zombie.velocity.x = signf(gap) * sqrt(2.0 * Zombie.SLIDE_FRICTION * absf(gap))
 
 
 ## The zombie answers only while the crowd has a turn left.

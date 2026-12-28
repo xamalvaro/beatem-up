@@ -24,3 +24,6 @@ var bowls := false
 ## Hits the body or legs, so the target folds over instead of snapping back.
 var low := false
 var shake := 0.0
+## Not zero: the target ends up this far in front of him instead of flying
+## away. Below zero is behind him.
+var pull_to := 0.0

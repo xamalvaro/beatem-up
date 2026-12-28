@@ -53,3 +53,5 @@
 - **Room**: the inside of a building. Three are open in each block, and which ones changes every run.
 - **Piece**: a cupboard, box or machine in a room that he can search. It is empty more often than not.
 - **Ambush**: two zombies that come from both sides of a room. He can't search or leave until they are dead.
+- **Sparda's Sword**: the reward for trading with the pizza trader. The buttons of the combo pick its form: sword, scythe or whip. While he has it he is Dante, and can't use other weapons or wear armor.
+- **Pull**: a hit that brings a zombie to a set distance from him instead of pushing it away.

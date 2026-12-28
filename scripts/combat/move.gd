@@ -15,6 +15,8 @@ var is_special := false
 var finisher := ""
 ## The finisher to use instead while holding the axe, or "".
 var axe_finisher := ""
+## The same for Sparda's Sword.
+var sword_finisher := ""
 ## For a finisher: the special it comes from.
 var finishes := ""
 ## A hit lets the player jump straight out of this move.
