@@ -4,7 +4,6 @@ extends Node2D
 
 const SHEET: Texture2D = preload("res://assets/item animations/Bandage.png")
 const REACH := 10.0
-const HEAL := 35
 const BOB_TICKS := 24
 
 var _tick := 0

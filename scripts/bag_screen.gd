@@ -63,20 +63,30 @@ func move_choice(way: Vector2i) -> void:
 ## Takes a weapon in his hands, or uses a bandage. Returns true if the bag closes.
 func use() -> bool:
 	var place := _places()[_chosen]
-	if place.supply == "bandages" and _hero.bandages > 0 and _hero.health < Hero.MAX_HEALTH:
-		_hero.wish(_hero.use_bandage)
-	elif place.weapon in _hero.stowed:
-		_hero.wish(_hero.swap_to.bind(place.weapon))
-	else:
+	if not _can_use(place):
 		return false
+	if place.supply == "bandages":
+		_hero.wish(_hero.use_bandage)
+	else:
+		_hero.wish(_hero.swap_to.bind(place.weapon))
 	visible = false
 	return true
 
 
 func drop() -> void:
-	var weapon := _places()[_chosen].weapon
-	if weapon and _hero.can_let_go():
-		_hero.drop(weapon)
+	var place := _places()[_chosen]
+	if _can_drop(place):
+		_hero.drop(place.weapon)
+
+
+func _can_use(place: Place) -> bool:
+	if place.supply == "bandages":
+		return _hero.bandages > 0 and _hero.health < Hero.MAX_HEALTH
+	return place.weapon in _hero.stowed
+
+
+func _can_drop(place: Place) -> bool:
+	return place.weapon != null and _hero.can_let_go()
 
 
 func _places() -> Array[Place]:
@@ -192,9 +202,9 @@ func _draw_help(place: Place) -> void:
 func _draw_keys(place: Place) -> void:
 	var x := 830.0
 	var actions: Array[Array] = [["I", "close"]]
-	if place.weapon:
+	if _can_drop(place):
 		actions.push_front(["D", "drop"])
-	if place.weapon in _hero.stowed or place.supply == "bandages" and _hero.bandages > 0:
+	if _can_use(place):
 		actions.push_front(["S", "use"])
 	for action in actions:
 		x += KeyIcons.draw_key(_canvas, action[0], Vector2(x, 618), 36) + 10.0

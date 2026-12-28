@@ -28,13 +28,13 @@
 - **Training partner**: a zombie with `fights_back` off, used by the tests.
 - **Street run**: one attempt at the street, from the start until the hero wins or is knocked out.
 - **Wave**: one group of zombies. The screen is locked until all of them are dead.
-- **Bandage**: heals the hero on touch. It stays on the street while they are at full health.
+- **Bandage**: goes into the bag on touch. Using it from the bag takes a second and heals 35. A hit interrupts it, and the bandage isn't lost.
 - **Drop kick**: the attack from a jump. It flies far forward, kills the nearest zombie in one hit, then leaves the hero down, hit or miss.
 - **Flying kick**: the special with down, down-forward, forward + D. A short hop that bounces off a zombie, then leaves the hero down, hit or miss. As a finisher it is the Rocket kick, which goes through everyone in front and also leaves him down.
 - **Down**: the hero is on the ground after a drop kick, a flying kick or a Rocket kick, can't act, and can be hurt or grabbed.
 - **Stuck axe**: after three axe hits in a row, the fourth stays in the zombie until the hero kicks it off. Any other hit resets the count.
 - **Slam**: the heavy axe attack from pressing both attack buttons together.
-- **Strap**: the belt across his chest while he has the axe. It holds the axe on his back.
+- **Strap**: the belt across his chest while he has a big weapon. It holds the weapon on his back.
 - **Draw / put away**: taking the axe off his back during the startup of a swing, and hanging it back up afterward.
 - **Gun**: the handgun, the rifle or the bazooka. An empty handgun or rifle is swung like a club.
 - **Aim**: holding F. He stands still, up and down turn the gun, and S fires. A hit can flow into it. A shot counts as a hit of the combo, and zombies never get used to bullets.

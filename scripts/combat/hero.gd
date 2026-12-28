@@ -142,6 +142,8 @@ var _owed_damage := 0.0
 var _swap_to: CarriedWeapon
 var _wish := Callable()
 var _wish_ticks := 0
+## An empty gun that was just loaded can't fire yet.
+var _reload_left := 0
 ## Set by the Arena while a gun lies close enough to grab.
 var gun_in_reach: Gun
 ## Which way the gun points, in steps from straight ahead.
@@ -213,6 +215,7 @@ func tick(frame: InputFrame) -> void:
 		_throw_empty_bazooka_away()
 		_load_gun()
 	_wish_ticks = maxi(_wish_ticks - 1, 0)
+	_reload_left = maxi(_reload_left - 1, 0)
 	if _repeat_ticks == 0:
 		_recent.clear()
 	match state:
@@ -376,6 +379,7 @@ func _end_parry(frame: InputFrame) -> void:
 func take_hit(damage: int, away: int, freeze: int) -> bool:
 	if not can_be_attacked():
 		return false
+	_wish_ticks = 0
 	_chain_hits = 0
 	if state == State.DOWN:
 		# A blow must not help the hero up early, nor hit a second time.
@@ -399,6 +403,7 @@ func get_grabbed(zombie: Zombie) -> bool:
 	if not can_be_attacked() or not on_ground():
 		return false
 	_grabber = zombie
+	_wish_ticks = 0
 	_chain_hits = 0
 	# A hit freeze must not swallow the first presses of the struggle.
 	hitstop = 0
@@ -542,6 +547,7 @@ func _let_go() -> void:
 ## One big weapon, and as many small ones as his hips and pants hold. What
 ## doesn't fit is dropped, first of all the one in use.
 func _take(weapon: CarriedWeapon) -> void:
+	_wish_ticks = 0
 	_break_worn_axe()
 	var same := weapons().filter(func(other: CarriedWeapon) -> bool: return other.is_big() == weapon.is_big())
 	if same.size() >= (1 if weapon.is_big() else small_room()):
@@ -584,6 +590,9 @@ func use_bandage() -> void:
 
 
 func swap_to(weapon: CarriedWeapon) -> void:
+	if weapon and weapon not in stowed:
+		return
+	_wish_ticks = 0
 	_swap_to = weapon
 	_enter(State.SWAP)
 	_axe_in_hands = false
@@ -612,8 +621,11 @@ func _tick_swap(frame: InputFrame) -> void:
 func _load_gun() -> void:
 	if gun == null:
 		return
+	var was_empty := gun.bullets == 0
 	var taken := gun.load_from(bag_bullets)
 	if taken > 0:
+		if was_empty:
+			_reload_left = RELOAD_TICKS
 		bag_bullets -= taken
 		bullets_changed.emit(gun)
 
@@ -657,7 +669,7 @@ func _start_aiming(frame: InputFrame) -> void:
 	facing = _aim(frame)
 	aim_step = 0
 	_aim_turn_ticks = 0
-	_shot_ticks = AIM_RAISE_TICKS
+	_shot_ticks = maxi(AIM_RAISE_TICKS, _reload_left)
 	_enter(State.AIM)
 
 
@@ -681,7 +693,7 @@ func _tick_aim(frame: InputFrame) -> void:
 	_turn_gun(-frame.direction.y)
 	if _shot_ticks > 0:
 		return
-	if not _wants_to_aim(frame):
+	if not _wants_to_aim(frame) or _wish_ticks > 0:
 		_enter(State.FREE)
 		_tick_free(frame)
 		return
@@ -714,7 +726,7 @@ func _turn_gun(way: int) -> void:
 func _pull_trigger() -> void:
 	if gun.bullets == 0 and gun.bullet_cost > 0 and bag_bullets >= gun.bullet_cost:
 		_load_gun()
-		_shot_ticks = RELOAD_TICKS
+		_shot_ticks = _reload_left
 		return
 	if gun.bullets == 0:
 		_start(HeroMoves.named(gun.empty_move), facing)
@@ -1054,7 +1066,7 @@ func _show() -> void:
 		State.SWAP:
 			_show_swap()
 		State.BANDAGE:
-			_show_body(HeroMoves.crouch[-1])
+			_show_body(Cel.at(HeroMoves.bandaging, _state_tick))
 		State.STUCK:
 			_jitter = 1.0 if _state_tick / 3 % 4 == 0 else 0.0
 			_show_holding(HeroMoves.axe_stuck[0])

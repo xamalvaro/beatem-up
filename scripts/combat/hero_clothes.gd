@@ -7,6 +7,7 @@ const PANTS: Dictionary[Texture2D, Texture2D] = {
 	HeroMoves.NEW: preload("res://assets/armor/pants/hero_moves.png"),
 	HeroMoves.SPIN: preload("res://assets/armor/pants/spinning_sweep.png"),
 	HeroMoves.PARRY: preload("res://assets/armor/pants/parry.png"),
+	HeroMoves.BANDAGING: preload("res://assets/armor/pants/bandaging.png"),
 	HeroMoves.AIM: preload("res://assets/armor/pants/aim.png"),
 	HeroMoves.WHIRLWIND: preload("res://assets/armor/pants/axe_whirlwind.png"),
 	HeroMoves.CHOP: preload("res://assets/armor/pants/falling_chop.png"),
@@ -19,6 +20,7 @@ const JACKET: Dictionary[Texture2D, Texture2D] = {
 	HeroMoves.NEW: preload("res://assets/armor/jacket/hero_moves.png"),
 	HeroMoves.SPIN: preload("res://assets/armor/jacket/spinning_sweep.png"),
 	HeroMoves.PARRY: preload("res://assets/armor/jacket/parry.png"),
+	HeroMoves.BANDAGING: preload("res://assets/armor/jacket/bandaging.png"),
 	HeroMoves.AIM: preload("res://assets/armor/jacket/aim.png"),
 	HeroMoves.WHIRLWIND: preload("res://assets/armor/jacket/axe_whirlwind.png"),
 	HeroMoves.CHOP: preload("res://assets/armor/jacket/falling_chop.png"),
@@ -32,6 +34,7 @@ const JACKET_WITH_STRAP: Dictionary[Texture2D, Texture2D] = {
 	HeroMoves.NEW: preload("res://assets/armor/jacket_with_strap/hero_moves.png"),
 	HeroMoves.SPIN: preload("res://assets/armor/jacket_with_strap/spinning_sweep.png"),
 	HeroMoves.PARRY: preload("res://assets/armor/jacket_with_strap/parry.png"),
+	HeroMoves.BANDAGING: preload("res://assets/armor/jacket_with_strap/bandaging.png"),
 }
 
 

@@ -67,6 +67,8 @@ func _init() -> void:
 		_the_move_list_is_right(side)
 		_the_gun_page_is_right(side)
 		_he_cycles_through_his_weapons(side)
+		_reloading_takes_time(side)
+		_a_swap_ends_the_combo(side)
 		_a_club_hit_leads_to_a_kick(side)
 		_a_shot_cannot_revive_an_old_chain(side)
 		_an_axe_after_a_shot_works(side)
@@ -106,6 +108,7 @@ func _init() -> void:
 	_bandaging_takes_a_moment()
 	_the_jacket_softens_hits()
 	_the_bag_screen_works()
+	_bag_choices_can_go_stale()
 	_the_street_locks_and_opens()
 	_the_locked_screen_holds()
 	_pickups_are_reachable()
@@ -1011,7 +1014,7 @@ func _he_cycles_through_his_weapons(side: int) -> void:
 	_play(arena, "5w 5*30 5a 5*30", side)
 	_check(not hero.has_axe and _started == ["jab"], "with only an axe, the button frees his hands (side %d)" % side)
 	_play(arena, "5w 5*30 5a 5*30", side)
-	_check(hero.has_axe and _started == ["jab", "axe_swing"] or _started[-1] != "jab", "and takes the axe back (side %d), %s" % [side, _started])
+	_check(hero.has_axe and _started == ["jab", HeroMoves.WITH_AXE["jab"]], "and takes the axe back (side %d), %s" % [side, _started])
 	var none := _arena(side, 400.0)
 	_play(none, "5w 5*3", side)
 	_check(none.hero.state == Hero.State.FREE, "without weapons the button does nothing (side %d)" % side)
@@ -1040,7 +1043,7 @@ func _supplies_go_in_the_bag() -> void:
 	_play(arena, "5 5e 5", 1)
 	_check(hero.gun.bullets == 8 and hero.bag_bullets == 8, "the gun loads from the bag")
 	hero.gun.bullets = 0
-	_play(arena, "5f*8", 1)
+	_play(arena, "5f*%d" % (Hero.RELOAD_TICKS + 8), 1)
 	hero.gun.bullets = 0
 	hero.bag_bullets = 5
 	_play(arena, "5fa 5f*3", 1)
@@ -1069,6 +1072,48 @@ func _bandaging_takes_a_moment() -> void:
 	hero.wish(hero.use_bandage)
 	_play(arena, "5*%d" % (Hero.BANDAGE_TICKS + 2), 1)
 	_check(hero.health == 35 + Hero.HEAL and hero.bandages == 1, "a second later he is healed")
+
+
+func _bag_choices_can_go_stale() -> void:
+	var arena := _arena(1, 400.0)
+	var hero := arena.hero
+	hero.bandages = 1
+	hero.health = 40
+	_play(arena, "5j 5*10", 1)
+	hero.wish(hero.use_bandage)
+	hero.take_hit(1, 1, 0)
+	_play(arena, "5*60", 1)
+	_check(hero.state == Hero.State.FREE and hero.bandages == 1, "a hit cancels what he chose in the bag")
+	hero.gun = Gun.handgun()
+	var second := CarriedWeapon.of_gun(Gun.handgun())
+	hero.stowed = [second, CarriedWeapon.of_gun(Gun.handgun())]
+	_play(arena, "5f*10", 1)
+	hero.wish(hero.swap_to.bind(second))
+	_play(arena, "5fw 5f*60 5*30", 1)
+	var guns := hero.weapons().map(func(weapon: CarriedWeapon) -> Gun: return weapon.gun)
+	_check(guns.size() == 3 and guns[0] != guns[1] and guns[1] != guns[2] and guns[0] != guns[2], "a swap and a bag choice together don't copy a gun")
+	hero.wish(hero.use_bandage)
+	_play(arena, "5f*80", 1)
+	_check(hero.bandages == 0, "a bag choice lowers the gun")
+
+
+func _reloading_takes_time(side: int) -> void:
+	var arena := _gun_arena(side, 120.0, Gun.handgun())
+	arena.hero.gun.bullets = 0
+	_play(arena, "5f*8", side)
+	arena.hero.bag_bullets = 8
+	_play(arena, "5 5f*8 5fa 5f*3", side)
+	_check(arena.hero.gun.bullets == 8, "letting go of F doesn't skip the reload (side %d)" % side)
+	_play(arena, "5f*%d 5fa 5f*3" % Hero.RELOAD_TICKS, side)
+	_check(arena.hero.gun.bullets == 7, "then he can shoot (side %d)" % side)
+
+
+func _a_swap_ends_the_combo(side: int) -> void:
+	var arena := _arena(side, 18.0)
+	arena.hero.gun = Gun.handgun()
+	arena.hero.stowed = [CarriedWeapon.of_gun(Gun.handgun())]
+	_play(arena, "5a 5*6 5a 5*20 5w 5*%d 5b 5*20" % Hero.SWAP_TICKS, side)
+	_check(_started == ["jab", "cross", HeroMoves.NORMALS["b"]], "a chain doesn't go on after a swap (side %d), %s" % [side, _started])
 
 
 func _the_jacket_softens_hits() -> void:
