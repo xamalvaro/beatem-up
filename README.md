@@ -5,6 +5,7 @@ A firefighter against zombies, over one long night.
 
 - **Play:** open the project in Godot and press F5. It starts at the beginning of the night street.
 - **Test:** `tools/test.sh`
+- **Redraw the street:** `tools/draw_street.py`, which paints `assets/street` from the city tiles
 - **Build for the browser:** `tools/build_web.sh`, which writes to `build/web`
 
 Moves and their timing live in `scripts/combat/hero_moves.gd`.

@@ -45,6 +45,12 @@ func _init(show_help := true) -> void:
 	_health.size = HEALTH_SIZE
 	add_child(_health)
 	_help.visible = show_help
+	var panel := ColorRect.new()
+	panel.color = Color(0.03, 0.02, 0.07, 0.72)
+	panel.show_behind_parent = true
+	panel.position = Vector2(-5, -2)
+	panel.size = Vector2(182, 106)
+	_help.add_child(panel)
 	_dim.color = Color(0.02, 0.02, 0.06, 0.72)
 	_dim.size = Vector2(320, 180)
 	_dim.visible = false

@@ -1,106 +1,74 @@
 class_name StreetBackdrop
 extends Node2D
-## The night street, built from the city tiles, with pools of light from the lamps.
+## The night street behind the fight. tools/draw_street.py paints the pictures;
+## this scrolls them and moves the fire, smoke, steam and signs.
 
-const TILES: Texture2D = preload("res://assets/CITY_TILES/CITY-TILES-.png")
-const LENGTH := int(StreetRun.LENGTH)
+const STREET: Texture2D = preload("res://assets/street/street.png")
+const SKYLINE: Texture2D = preload("res://assets/street/skyline.png")
+const FLAMES: Texture2D = preload("res://assets/street/flames.png")
+## The pictures start this far outside the street, to cover screen shake.
 const MARGIN := 16
-const HEIGHT := 196
-const SKY := Color(0.05, 0.04, 0.1)
-const AMBIENT := Color(0.36, 0.38, 0.59)
-const LAMPLIGHT := Color(1.0, 0.89, 0.67)
-const WINDOW_LIGHT := Color(1.0, 0.76, 0.36)
+## The far city moves this much of the camera's distance, so it looks far away.
+const SKYLINE_FOLLOW := 0.75
+const SKYLINE_WIDTH := 640
 
-const FACADE := 48
-## Which of the four building colours each stretch of street uses.
-const FACADES: Array[int] = [1, 1, 2, 2, 2, 3, 3, 0, 0, 1, 1, 1, 3, 3, 2, 2, 0, 0, 0, 1, 2, 2, 3, 3, 3, 0, 1, 1]
-const LIT_WINDOWS: Array[int] = [3, 8, 14, 18, 23]
-const DOORS: Array[int] = [52, 292, 484, 676, 868, 1060, 1204]
-const LAMP_SPACING := 154
-const FIRST_LAMP := 96
-const LAMP_Y := 31
-const DUMPSTERS: Array[int] = [160, 620, 1000]
-const HYDRANTS: Array[int] = [24, 430, 900, 1236]
-const CONES: Array[int] = [545, 575, 1150]
-const TAXIS: Array[int] = [330, 1030]
-const CROSSWALKS: Array[int] = [690]
-## The light map is drawn at half size and smoothed up.
-const LIGHT_SCALE := 2
+const FLAME_SIZE := Vector2(16, 24)
+const FLAME_FRAMES := 8
+const FLAME_TICKS := 5
+const FIRES: Array[Rect2] = [
+	Rect2(943, -6, 14, 17), Rect2(1015, -6, 14, 17), Rect2(1051, -6, 14, 17),
+	Rect2(979, 28, 14, 17), Rect2(1051, 28, 14, 17), Rect2(1036, 72, 11, 24), Rect2(1047, 72, 11, 24),
+	Rect2(992, 84, 11, 32), Rect2(1003, 84, 11, 32), Rect2(895, 90, 11, 15)]
+const VENTS: Array[int] = [260, 620, 910]
+## Signs with a loose wire. They go dark for a moment now and then.
+const FAULTY_SIGNS: Array[Rect2] = [Rect2(155, 41, 44, 16), Rect2(819, 31, 41, 21)]
+const BEACON := Rect2(76, 52, 6, 4)
+
+var _tick := 0
 
 
-func _init() -> void:
-	var light := Sprite2D.new()
-	light.texture = _light_map()
-	light.centered = false
-	light.position = Vector2(-MARGIN, -MARGIN)
-	light.scale = Vector2(LIGHT_SCALE, LIGHT_SCALE)
-	light.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	var multiply := CanvasItemMaterial.new()
-	multiply.blend_mode = CanvasItemMaterial.BLEND_MODE_MUL
-	light.material = multiply
-	add_child(light)
-	var glow := Node2D.new()
-	glow.draw.connect(_draw_glow.bind(glow))
-	add_child(glow)
+func _process(_delta: float) -> void:
+	queue_redraw()
+
+
+func _physics_process(_delta: float) -> void:
+	_tick += 1
 
 
 func _draw() -> void:
-	draw_rect(Rect2(-MARGIN, -MARGIN, LENGTH + 2 * MARGIN, HEIGHT + MARGIN), SKY)
-	for i in LENGTH / FACADE + 2:
-		var x := i * FACADE - MARGIN
-		_tile(Rect2(FACADES[i % FACADES.size()] * FACADE, 128, FACADE, 80), Vector2(x, 36))
-		_tile(Rect2(0, 96, FACADE, 32), Vector2(x, 116))
-	for x in DOORS:
-		_tile(Rect2(176, 4, 16, 28), Vector2(x, 88))
-	for x in range(-32, LENGTH + 32, 32):
-		for y: int in [148, 164, 180]:
-			_tile(Rect2(64, 48, 32, 16), Vector2(x, y))
-		draw_rect(Rect2(x + 4, 166, 10, 4), Color(1.0, 0.63, 0.08))
-	draw_rect(Rect2(-MARGIN, 147, LENGTH + 2 * MARGIN, 2), Color(0.08, 0.07, 0.16))
-	for x in CROSSWALKS:
-		draw_rect(Rect2(x - 4, 149, 52, 32), Color(0.18, 0.18, 0.31))
-		for stripe in 4:
-			draw_rect(Rect2(x, 152 + stripe * 8, 44, 4), Color.WHITE)
-	for x in DUMPSTERS:
-		_tile(Rect2(144, 22, 32, 18), Vector2(x, 106))
-	for x in HYDRANTS:
-		_tile(Rect2(178, 32, 12, 14), Vector2(x, 122))
-	for x in CONES:
-		_tile(Rect2(160, 0, 16, 14), Vector2(x, 122))
-	for x in TAXIS:
-		_tile(Rect2(144, 55, 48, 38), Vector2(x, 151))
+	var camera := get_viewport().get_camera_2d()
+	var left := camera.position.x if camera else 0.0
+	var skyline_x := left * SKYLINE_FOLLOW - MARGIN
+	for i in 2:
+		draw_texture(SKYLINE, Vector2(skyline_x + i * SKYLINE_WIDTH, -MARGIN))
+	for i in 9:
+		_draw_puff(Vector2(1000 + i % 3 * 26, 0), i * 37, 330, 60.0, 5.0, Color(0.13, 0.09, 0.14, 0.5))
+	draw_texture(STREET, Vector2(-MARGIN, -MARGIN))
+	for i in FIRES.size():
+		var frame := (_tick / FLAME_TICKS + i * 3) % FLAME_FRAMES
+		draw_texture_rect_region(FLAMES, FIRES[i], Rect2(Vector2(frame * FLAME_SIZE.x, 0), FLAME_SIZE))
+	for i in 12:
+		_draw_ember(i)
+	for i in VENTS.size() * 5:
+		_draw_puff(Vector2(VENTS[i % VENTS.size()], 158), i * 31, 150, 46.0, 3.0, Color(0.75, 0.78, 0.95, 0.13))
+	for i in FAULTY_SIGNS.size():
+		var beat := (_tick + i * 170) % 340
+		if beat < 5 or (beat > 11 and beat < 15) or (beat > 60 and beat < 63):
+			draw_rect(FAULTY_SIGNS[i], Color(0.05, 0.03, 0.1, 0.72))
+	if _tick / 24 % 2 == 0:
+		draw_rect(BEACON, Color(0.25, 0.05, 0.08))
 
 
-## Things that shine, so the night doesn't darken them.
-func _draw_glow(canvas: Node2D) -> void:
-	for i in 60:
-		var star := Vector2(i * 7919 % LENGTH, i * 104729 % 32)
-		canvas.draw_rect(Rect2(star, Vector2.ONE), Color(0.8, 0.85, 1.0, 0.25 + 0.1 * (i % 4)))
-	for i in LIT_WINDOWS:
-		var window := Rect2(i * FACADE - MARGIN + 6, 61, 36, 18)
-		canvas.draw_rect(window, Color(WINDOW_LIGHT, 0.75))
-		canvas.draw_rect(Rect2(window.position.x + 17, 61, 2, 18), Color(0.2, 0.12, 0.1))
-		canvas.draw_rect(Rect2(window.position.x, 69, 36, 1), Color(0.2, 0.12, 0.1))
-	for x in range(FIRST_LAMP, LENGTH, LAMP_SPACING):
-		canvas.draw_rect(Rect2(x - 1, LAMP_Y - 5, 2, 5), Color(0.1, 0.1, 0.18))
-		canvas.draw_rect(Rect2(x - 7, LAMP_Y, 14, 3), Color(0.1, 0.1, 0.18))
-		canvas.draw_rect(Rect2(x - 5, LAMP_Y + 3, 10, 2), LAMPLIGHT)
+## Smoke or steam: a soft square that rises, drifts, grows and fades.
+func _draw_puff(from: Vector2, delay: int, life: int, rise: float, size: float, color: Color) -> void:
+	var age := float((_tick + delay) % life) / life
+	var at := from + Vector2(sin(age * 5.0 + delay) * 4.0 + age * 10.0, -age * rise)
+	var side := roundf(size * (1.0 + age * 2.0))
+	color.a *= sin(age * PI)
+	draw_rect(Rect2((at - Vector2(side, side) / 2.0).round(), Vector2(side, side)), color)
 
 
-func _light_map() -> ImageTexture:
-	var image := Image.create((LENGTH + 2 * MARGIN) / LIGHT_SCALE, (HEIGHT + MARGIN) / LIGHT_SCALE, false, Image.FORMAT_RGB8)
-	for column in image.get_width():
-		var x := column * LIGHT_SCALE - MARGIN
-		var to_lamp := absf(fposmod(x - FIRST_LAMP + LAMP_SPACING / 2.0, LAMP_SPACING) - LAMP_SPACING / 2.0)
-		for row in image.get_height():
-			var y := row * LIGHT_SCALE - MARGIN
-			var depth := y - LAMP_Y
-			var edge := 8.0 + maxf(depth, 0.0) * 0.46
-			var strength := 1.0 - smoothstep(edge - 14.0, edge + 10.0, to_lamp)
-			strength *= smoothstep(-6.0, 8.0, depth) * (1.0 - 0.75 * smoothstep(108.0, 140.0, depth))
-			image.set_pixel(column, row, AMBIENT.lerp(LAMPLIGHT, strength))
-	return ImageTexture.create_from_image(image)
-
-
-func _tile(source: Rect2, at: Vector2) -> void:
-	draw_texture_rect_region(TILES, Rect2(at, source.size), source)
+func _draw_ember(index: int) -> void:
+	var age := float((_tick + index * 41) % 190) / 190.0
+	var at := Vector2(950 + index * 53 % 120, 96) + Vector2(sin(age * 9.0 + index) * 6.0 + age * 14.0, -age * 110.0)
+	draw_rect(Rect2(at.round(), Vector2.ONE), Color(1.0, 0.65, 0.25, 1.0 - age))

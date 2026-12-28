@@ -8,6 +8,10 @@
 - Scope: https://claude.ai/artifact/Q39274NZE4pncKSpULsE9Y
 
 ## Log (newest first)
+### 2026-12-27: Richer street background
+- Done: the street now runs from the fire station past shops and a cinema to a burning building and a boarded-up hospital, with a far skyline and moving fire, smoke and steam. Alvaro found the first version plain and approved this one from a before and after picture.
+- Evidence: `tools/test.sh`, a full recorded run, and the browser build.
+- Merge danger: two-way door, looks only.
 ### 2026-12-27: Risky drop kick, stuck axe, axe on the back, new spinning sweep
 - Done, all asked for by Alvaro on a call: the drop kick kills one zombie but leaves the hero down for about 1.2 seconds, and zombies hurry in. The fourth axe hit in a row sticks in the zombie, with blood, until the hero kicks it off. The axe is on the hero's back while running and jumping. The spinning sweep is redrawn as one slower full turn.
 - Chosen by Claude: one kill per drop kick, the "fourth hit in a row" rule, and blood dripping from the axe as the warning.
