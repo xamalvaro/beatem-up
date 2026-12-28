@@ -2,12 +2,16 @@
 
 ## Now
 - Runs in: Claude Projects
-- In progress: steps 1 to 4 of the first playable version (PR 15 open)
-- Next up: Alvaro plays it, then a QA sweep
+- In progress: moving to Godot 4.8, then a QA sweep
+- Next up: Alvaro picks fixes from the sweep, then the next feature (guns, inventory or puzzles)
 - Final polish: not yet
 - Scope: https://claude.ai/artifact/Q39274NZE4pncKSpULsE9Y
 
 ## Log (newest first)
+### 2026-12-27: Godot 4.8
+- Done: moved from Godot 4.7 to 4.8, the newest stable version, because Alvaro asked for the latest. The first playable version (PR 15) is merged.
+- Evidence: `tools/test.sh` on 4.8, a browser build, and 78 simulated runs of the street that end exactly the same on 4.7 and 4.8.
+- Merge danger: two-way door. Everyone who opens the project needs Godot 4.8.
 ### 2026-12-27: Richer street background
 - Done: the street now runs from the fire station past shops and a cinema to a burning building and a boarded-up hospital, with a far skyline and moving fire, smoke and steam. Alvaro found the first version plain and approved this one from a before and after picture.
 - Evidence: `tools/test.sh`, a full recorded run, and the browser build.
