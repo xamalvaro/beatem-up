@@ -1,6 +1,6 @@
 # beatem-up
 
-A 2D side-scrolling beat 'em up with Street Fighter style combos, made in Godot 4.7.
+A 2D side-scrolling beat 'em up with Street Fighter style combos, made in Godot 4.8.
 A firefighter against zombies, over one long night.
 
 - **Play:** open the project in Godot and press F5. It starts at the beginning of the night street.
