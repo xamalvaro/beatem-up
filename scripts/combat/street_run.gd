@@ -13,10 +13,14 @@ const SPAWN_MARGIN := 20.0
 const MAX_ALIVE := 4
 const AXES: Array[float] = [300.0, 800.0]
 const BANDAGES: Array[float] = [600.0, 960.0]
+const HANDGUN := 520.0
+const RIFLE := 900.0
+const BULLETS: Array[float] = [660.0, 840.0, 1000.0, 1180.0]
 
 signal wave_started(number: int)
 signal wave_cleared(number: int)
 signal ended(won: bool)
+signal secret_found
 
 var arena := Arena.new()
 var state := State.WALKING
@@ -28,6 +32,8 @@ var waves: Array[Wave] = [
 	Wave.create(740.0, [12, -36, 180, -360, 480], [2]),
 	Wave.create(1110.0, [12, -30, 90, -240, 360, -540, 660], [2, 5]),
 ]
+var _secret := SecretCode.new()
+var _secret_is_out := false
 var _screen_locked := false
 var _wave_tick := 0
 var _arrived := 0
@@ -40,6 +46,10 @@ func _init() -> void:
 		arena.add_axe(x)
 	for x in BANDAGES:
 		arena.add_bandage(x)
+	arena.add_gun(Gun.handgun(), HANDGUN)
+	arena.add_gun(Gun.rifle(), RIFLE)
+	for x in BULLETS:
+		arena.add_bullets(x)
 	_open_street()
 
 
@@ -48,6 +58,8 @@ func step(frame: InputFrame) -> void:
 	if state == State.WON or state == State.LOST:
 		return
 	ticks += 1
+	if _secret.tick(frame) and not _secret_is_out:
+		_drop_bazooka()
 	if arena.hero.state == Hero.State.KNOCKED_OUT:
 		_end(State.LOST)
 	elif state == State.WALKING:
@@ -55,6 +67,14 @@ func step(frame: InputFrame) -> void:
 			_lock_in()
 	else:
 		_run_wave()
+
+
+## Once per run, just ahead of him.
+func _drop_bazooka() -> void:
+	_secret_is_out = true
+	var x := clampf(arena.hero.position.x + 30.0 * arena.hero.facing, arena.left_wall, arena.right_wall)
+	arena.add_gun(Gun.bazooka(), x).fall_from_the_sky()
+	secret_found.emit()
 
 
 ## Left edge of what the camera should show.

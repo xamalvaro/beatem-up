@@ -36,5 +36,9 @@
 - **Slam**: the heavy axe attack from pressing both attack buttons together.
 - **Strap**: the belt across his chest while he has the axe. It holds the axe on his back.
 - **Draw / put away**: taking the axe off his back during the startup of a swing, and hanging it back up afterward.
-- **Move list**: the three screens that show each move with its keys. The fight waits while it is open.
+- **Gun**: the handgun, the rifle or the bazooka. He carries one weapon at a time, so taking one drops the other. An empty handgun or rifle is swung like a club.
+- **Aim**: holding F. He stands still, up and down turn the gun, and S fires. A hit can flow into it. A shot counts as a hit of the combo, and zombies never get used to bullets.
+- **Bullet box**: loads the gun he carries, 4 for the handgun and 2 for the rifle.
+- **Secret code**: up, up, down, down, left, right, left, right, D, S. Drops the bazooka, once per street run.
+- **Move list**: the four screens that show each move with its keys. The fight waits while it is open.
 - **Input display**: the row at the top of the screen with the player's last inputs and how many ticks each was held.

@@ -52,6 +52,7 @@ static var _parts: Dictionary[int, Cel] = {
 var cel: Cel
 var offset: Vector2
 var is_behind: bool
+var lies_flat: bool
 
 
 static func for_drawing(hero: Cel) -> BackAxe:
@@ -73,6 +74,7 @@ static func for_drawing(hero: Cel) -> BackAxe:
 	axe.cel = _parts[place[0]]
 	axe.offset = Vector2(place[1], place[2])
 	axe.is_behind = not in_front
+	axe.lies_flat = place[0] != HANGING
 	return axe
 
 

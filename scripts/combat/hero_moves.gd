@@ -10,6 +10,9 @@ const NEW: Texture2D = preload("res://assets/hero/hero_moves.png")
 ## Hero and axe in one drawing.
 const WHIRLWIND: Texture2D = preload("res://assets/axe/axe_whirlwind.png")
 const CHOP: Texture2D = preload("res://assets/axe/falling_chop.png")
+const HANDGUN_HIT: Texture2D = preload("res://assets/guns/handgun_hit.png")
+const RIFLE_HIT: Texture2D = preload("res://assets/guns/rifle_hit.png")
+const AIM: Texture2D = preload("res://assets/hero/aim.png")
 const PARRY: Texture2D = preload("res://assets/hero/parry.png")
 const BIG_SIZE := 64
 ## The same drawings with the strap he wears while he owns an axe.
@@ -200,9 +203,30 @@ static func _build() -> Dictionary[String, Move]:
 	spin.hit.shake = 3.0
 
 	_add_axe_moves(moves)
+	_add_gun_moves(moves)
 	_add_finishers(moves)
 	_add_axe_finishers(moves)
 	return moves
+
+
+## Hitting with an empty gun.
+static func _add_gun_moves(moves: Dictionary[String, Move]) -> void:
+	var whip := _move(moves, "gun_whip", "Gun whip")
+	whip.startup = [_big(HANDGUN_HIT, 0, 5), _big(HANDGUN_HIT, 1, 2)]
+	whip.active = [_big(HANDGUN_HIT, 2, 3)]
+	whip.recovery = [_big(HANDGUN_HIT, 2, 5), _big(HANDGUN_HIT, 3, 7)]
+	whip.leap = Vector2(1.6, 0)
+	whip.hit = _hit(Rect2(0, -30, 23, 16), 10, 8, 24, 1.6)
+	whip.chains = {"b": "front_kick"}
+
+	var butt := _move(moves, "rifle_butt", "Rifle butt")
+	butt.startup = [_big(RIFLE_HIT, 0, 6), _big(RIFLE_HIT, 1, 2)]
+	butt.active = [_big(RIFLE_HIT, 2, 4)]
+	butt.recovery = [_big(RIFLE_HIT, 2, 7), _big(RIFLE_HIT, 3, 9)]
+	butt.leap = Vector2(1.8, 0)
+	butt.hit = _hit(Rect2(0, -30, 26, 18), 15, 10, 28, 3.0)
+	butt.hit.shake = 2.0
+	butt.chains = {"b": "front_kick"}
 
 
 ## Stronger versions of the specials, for ending a chain.
@@ -393,6 +417,10 @@ static func _acid_hit(kills: bool) -> Hit:
 	hit.launch = Vector2(2.0, -3.0)
 	hit.shake = 3.0
 	return hit
+
+
+static func aim(step: int) -> Cel:
+	return Cel.new(AIM, 0, step - Gun.LOWEST)
 
 
 static func _parry(column: int, ticks := 1) -> Cel:

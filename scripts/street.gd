@@ -6,6 +6,9 @@ const CAMERA_SPEED := 0.12
 const SHAKE_FADE := 0.82
 const HURT_SHAKE := 3.0
 const PARRY_SHAKE := 2.0
+const GUN_SHAKE := 1.0
+const RIFLE_SHAKE := 3.0
+const BLAST_SHAKE := 9.0
 ## Mashing at the end of a fight must not skip the end screen.
 const RESTART_DELAY := 70
 ## The same as the dead zone of the actions.
@@ -21,6 +24,7 @@ var _blood: Blood
 var _finisher_effects: FinisherEffects
 var _struggle: StrugglePrompt
 var _parry_meter: ParryMeter
+var _gun_effects: GunEffects
 var _shake := 0.0
 var _ended_for := 0
 var _button_pressed := false
@@ -68,6 +72,7 @@ func _physics_process(_delta: float) -> void:
 	_finisher_effects.tick()
 	_struggle.tick()
 	_parry_meter.tick()
+	_gun_effects.tick()
 	_hud.tick(run.arena.combo_hits > 0)
 	_camera.position.x = lerpf(_camera.position.x, run.view_left(), CAMERA_SPEED)
 	_backdrop.tick(_camera.position.x)
@@ -111,6 +116,14 @@ func _start_run() -> void:
 	arena.add_child(_struggle)
 	_parry_meter = ParryMeter.new(arena.hero)
 	arena.add_child(_parry_meter)
+	_gun_effects = GunEffects.new()
+	arena.add_child(_gun_effects)
+	arena.bullet_flew.connect(_gun_effects.shot)
+	arena.exploded.connect(_on_exploded)
+	arena.hero.shot_fired.connect(func(gun: Gun, _from: Vector2, _way: Vector2) -> void: _shake = maxf(_shake, RIFLE_SHAKE if gun.pierces or gun.is_bazooka else GUN_SHAKE))
+	arena.hero.bullets_changed.connect(_hud.show_bullets)
+	arena.hero.weapon_dropped.connect(func(_gun: Gun, _wear: int) -> void: _hud.show_axe(0))
+	run.secret_found.connect(func() -> void: _hud.show_big("SECRET BAZOOKA!"))
 	arena.hit_landed.connect(_on_hit_landed)
 	arena.hero_hurt.connect(_on_hero_hurt)
 	arena.hit_shrugged_off.connect(_on_hit_shrugged_off)
@@ -184,6 +197,11 @@ func _on_parried(at: Vector2) -> void:
 	_sparks.ring(at)
 	_shake = maxf(_shake, PARRY_SHAKE)
 	_hud.show_big("PARRY!")
+
+
+func _on_exploded(at: Vector2) -> void:
+	_gun_effects.blast(at)
+	_shake = BLAST_SHAKE
 
 
 func _on_axe_broke() -> void:

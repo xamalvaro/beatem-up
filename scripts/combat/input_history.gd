@@ -54,6 +54,9 @@ func record(frame: InputFrame, facing: int) -> void:
 		_facings.pop_front()
 		_press_counts.pop_front()
 	for button in frame.pressed:
+		# Aiming is held, never waiting in line.
+		if button == "shoot":
+			continue
 		if _queue.size() >= MAX_QUEUED:
 			_queue.pop_back()
 		_queue.append(Press.new(button, now))

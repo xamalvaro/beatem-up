@@ -53,6 +53,9 @@ func _init() -> void:
 		_a_timed_parry_stops_every_attack(side)
 		_a_late_or_early_parry_fails(side)
 		_a_parry_gives_a_free_combo(side)
+		_shots(side)
+		_a_shot_carries_the_combo(side)
+		_an_empty_gun_is_a_club(side)
 		_a_good_parry_covers_every_side(side)
 		_a_good_parry_has_no_cooldown(side)
 		_he_can_parry_in_the_air(side)
@@ -80,6 +83,8 @@ func _init() -> void:
 	_finisher_chains_start_over()
 	_acid_details()
 	_the_restart_button_needs_a_hold()
+	_he_carries_one_weapon()
+	_the_secret_bazooka()
 	_ten_real_hits_break_the_axe()
 	_pressing_early_does_not_break_the_axe_mid_swing()
 	_loose_rule_corner_cases()
@@ -855,6 +860,106 @@ func _he_can_parry_in_the_air(side: int) -> void:
 	_check(missed.hero.state == Hero.State.PARRY and missed.hero.parry_cooldown > 0, "a missed parry in the air costs the same (side %d)" % side)
 	_play(missed, "5*40", side)
 	_check(missed.hero.state == Hero.State.FREE and missed.hero.on_ground(), "he gets back to normal after it (side %d)" % side)
+
+
+func _gun_arena(side: int, distance: float, gun: Gun) -> Arena:
+	var arena := _arena(side, distance)
+	arena.hero.gun = gun
+	return arena
+
+
+func _shots(side: int) -> void:
+	var arena := _gun_arena(side, 120.0, Gun.handgun())
+	_add_partner(arena, 300.0 + 150.0 * side)
+	_play(arena, "5f*8 5fa 5f*3", side)
+	_check(arena.zombies[0].health < Zombie.MAX_HEALTH and arena.zombies[1].health == Zombie.MAX_HEALTH, "a handgun bullet stops at the first zombie (side %d)" % side)
+	_check(arena.hero.gun.bullets == 3, "a shot uses one bullet (side %d)" % side)
+	arena = _gun_arena(side, 120.0, Gun.rifle())
+	_add_partner(arena, 300.0 + 150.0 * side)
+	_add_partner(arena, 300.0 - 60.0 * side)
+	_play(arena, "5f*8 5fa 5f*3", side)
+	_check(arena.zombies[0].health < Zombie.MAX_HEALTH and arena.zombies[1].health < Zombie.MAX_HEALTH, "a rifle bullet goes through the line (side %d)" % side)
+	_check(arena.zombies[2].health == Zombie.MAX_HEALTH, "nothing behind him is hit (side %d)" % side)
+	arena = _gun_arena(side, 120.0, Gun.handgun())
+	_play(arena, "8f*20 5fa 5f*3", side)
+	_check(arena.hero.aim_step == Gun.HIGHEST, "up raises the gun (side %d)" % side)
+	_check(arena.zombies[0].health == Zombie.MAX_HEALTH, "a shot into the sky hits nobody on the ground (side %d)" % side)
+	arena = _gun_arena(side, 12.0, Gun.handgun())
+	_play(arena, "5f*8 5fa 5f*3", side)
+	_check(arena.zombies[0].health < Zombie.MAX_HEALTH, "a zombie right against him is hit (side %d)" % side)
+	_play(arena, "5*20", side)
+	_check(arena.hero.state == Hero.State.FREE, "letting go lowers the gun (side %d)" % side)
+
+
+func _a_shot_carries_the_combo(side: int) -> void:
+	var arena := _gun_arena(side, 18.0, Gun.handgun())
+	_play(arena, "5a 5*6 5a 5*8 5f*12 5fa 5f*4 5*13 2 2 3 3 6a 5*30", side)
+	_check(_started == ["jab", "cross", "battering_ram"] and arena.combo_hits == 4, "jab, cross, shot, finisher is one combo (side %d), %d hits of %s" % [side, arena.combo_hits, _started])
+
+
+func _an_empty_gun_is_a_club(side: int) -> void:
+	for gun: Gun in [Gun.handgun(), Gun.rifle()]:
+		gun.bullets = 0
+		var arena := _gun_arena(side, 18.0, gun)
+		_play(arena, "5f*8 5fa 5f*16", side)
+		_check(_started == [gun.empty_move] and arena.zombies[0].health < Zombie.MAX_HEALTH, "an empty %s hits like a club (side %d)" % [gun.id, side])
+
+
+func _he_carries_one_weapon() -> void:
+	var arena := _arena(1, 400.0)
+	var hero := arena.hero
+	arena.add_axe(300.0).wear = 3
+	arena.add_gun(Gun.handgun(), 305.0)
+	_play(arena, "5 5e 5", 1)
+	_check(hero.gun != null and not hero.has_axe, "he picks up the gun")
+	_play(arena, "5e 5", 1)
+	_check(hero.gun == null and hero.has_axe and hero._axe_wear == 3 and arena.guns.size() == 1, "the axe replaces the gun, as worn as it was")
+	_play(arena, "5e 5", 1)
+	_check(hero.gun != null and not hero.has_axe and arena.axes.size() == 1 and arena.axes[0].wear == 3, "the gun replaces the axe, which keeps its wear")
+	arena.add_bullets(300.0)
+	_play(arena, "5*3", 1)
+	_check(hero.gun.bullets == 8 and arena.bullet_boxes.is_empty(), "a box of bullets fills the gun")
+	arena.add_bullets(300.0)
+	_play(arena, "5*3", 1)
+	_check(arena.bullet_boxes.size() == 1, "a full gun leaves the box")
+
+
+func _the_secret_bazooka() -> void:
+	var run := StreetRun.new()
+	root.add_child(run.arena)
+	var code := "8*3 5*3 8*3 5*3 2*3 5*3 2*3 5*3 4*3 5*3 6*3 5*3 4*3 5*3 6*3 5*3 "
+	_play_run(run, code.replace("8*3 5*3 8*3", "8*3") + "5b 5*4 5a 5")
+	_check(run.arena.guns.all(func(pickup: GunPickup) -> bool: return not pickup.gun.is_bazooka), "a wrong code does nothing")
+	for i in 2:
+		_play_run(run, "5*70 " + code + "5b 5*4 5a 5*90")
+	var bazookas := run.arena.guns.filter(func(pickup: GunPickup) -> bool: return pickup.gun.is_bazooka)
+	_check(bazookas.size() == 1 and bazookas[0].position.y == 0.0, "the code drops one bazooka per run")
+	run.arena.free()
+	run = StreetRun.new()
+	root.add_child(run.arena)
+	_play_run(run, code + "5e 5*4 5j 5")
+	_check(run.arena.guns.any(func(pickup: GunPickup) -> bool: return pickup.gun.is_bazooka), "B and A on a gamepad work too")
+	run.arena.free()
+	for side: int in [1, -1]:
+		var arena := _gun_arena(side, 120.0, Gun.bazooka())
+		var near: Array[Zombie] = [arena.zombies[0], _add_partner(arena, 300.0 + 170.0 * side)]
+		var far := _add_partner(arena, 300.0 + 300.0 * side)
+		_play(arena, "5f*8 5fa 5f*40", side)
+		_check(near.all(func(zombie: Zombie) -> bool: return zombie.health == 1), "the rocket kills everyone around (side %d)" % side)
+		_check(far.is_alive(), "it spares the ones far away (side %d)" % side)
+		_play(arena, "5f*30", side)
+		_check(arena.hero.gun == null and arena.hero.state == Hero.State.FREE, "the empty bazooka is gone (side %d)" % side)
+
+
+func _play_run(run: StreetRun, script: String) -> void:
+	for token in script.split(" ", false):
+		var parts := token.split("*")
+		var digit := int(parts[0].left(1)) - 1
+		var pressed: Array[String] = []
+		for letter in parts[0].substr(1):
+			pressed.append({"a": "attack_a", "b": "attack_b", "e": "pickup", "j": "jump"}[letter])
+		for i in (int(parts[1]) if parts.size() > 1 else 1):
+			run.step(InputFrame.create(Vector2i(digit % 3 - 1, 1 - floori(digit / 3.0)), pressed))
 
 
 func _the_restart_button_needs_a_hold() -> void:
@@ -1680,7 +1785,7 @@ func _play(arena: Arena, script: String, side: int) -> void:
 		var direction := Vector2i((digit % 3 - 1) * side, 1 - floori(digit / 3.0))
 		var pressed: Array[String] = []
 		for letter in parts[0].substr(1):
-			pressed.append({"a": "attack_a", "b": "attack_b", "j": "jump", "e": "pickup", "t": "throw", "p": "parry"}[letter])
+			pressed.append({"a": "attack_a", "b": "attack_b", "j": "jump", "e": "pickup", "t": "throw", "p": "parry", "f": "shoot"}[letter])
 		for i in (int(parts[1]) if parts.size() > 1 else 1):
 			arena.step(InputFrame.create(direction, pressed))
 

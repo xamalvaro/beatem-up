@@ -2,13 +2,18 @@
 
 ## Now
 - Runs in: Claude Projects
-- In progress: PR 17, waiting for Alvaro to try it and merge
-- Not picked yet from the QA sweep: no block, no pause, KICK! prompt without a button
-- Next up: the next feature (guns, inventory or puzzles)
+- In progress: guns, waiting for Alvaro to try them and merge
+- Not picked yet from the QA sweep: no pause when the window loses focus, KICK! prompt without a button
+- Next up: the inventory, then puzzles
 - Final polish: not yet
 - Scope: https://claude.ai/artifact/Q39274NZE4pncKSpULsE9Y
 
 ## Log (newest first)
+### 2026-12-27: Guns and the secret bazooka
+- Done: handgun, rifle, bullet boxes, aiming with F, empty guns as clubs, one weapon at a time, and the bazooka behind a secret code. New move list page.
+- Evidence: tests for every gun, both ways. In 12 simulated runs each, random pressing with guns won 1, only shooting won 0, finishers mixed with shots won 12.
+- Merge danger: two-way door, only the game.
+
 ### 2026-12-27: Parry in every direction, restart button
 - Done: the parry works from both sides at once and in the air, has no cooldown after a success, and a miss looks calmer. Restart button (click, or hold R / Start).
 - Evidence: tests for each, both ways. A fresh review found 4 problems, all fixed.

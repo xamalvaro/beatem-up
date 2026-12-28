@@ -2,7 +2,7 @@ class_name Hero
 extends Fighter
 ## The player's firefighter. Feed it one InputFrame per tick.
 
-enum State { FREE, PRE_JUMP, AIR, ATTACK, LAND, DOWN, STUCK, HURT, GRABBED, KNOCKED_OUT, PARRY, PARRIED }
+enum State { FREE, PRE_JUMP, AIR, ATTACK, LAND, DOWN, STUCK, HURT, GRABBED, KNOCKED_OUT, PARRY, PARRIED, AIM }
 
 const WALK_SPEED := 1.75
 const JUMP_SPEED := -5.2
@@ -68,6 +68,14 @@ const PARRY_FREEZE := 10
 const PARRY_COOLDOWN := 60
 ## A parry that works makes the next ones free of the cooldown for this long.
 const PARRY_FREE_TICKS := 60
+## The gun comes up this fast, and turns one step this often.
+const AIM_RAISE_TICKS := 6
+const AIM_TURN_TICKS := 4
+const SHOT_FREEZE := 2
+## Moves a long gun from his hands to where the axe would hang.
+const GUN_BACK_AT := Vector2(-2, 5)
+const GUN_FLAT_AT := Vector2(-3, 6)
+const BAZOOKA_AT := Vector2(-4, -2)
 ## A parry in the air holds him up for a moment.
 const PARRY_LIFT := -1.4
 ## A blow hurts this much more while the hero lies on the ground.
@@ -88,6 +96,11 @@ signal axe_picked_up
 signal axe_kicked_free
 signal axe_worn(hits_left: int)
 signal axe_broke
+signal gun_picked_up
+## The weapon he held lands on the street: his gun, or the axe if gun is null.
+signal weapon_dropped(gun: Gun, axe_wear: int)
+signal shot_fired(gun: Gun, from: Vector2, direction: Vector2)
+signal bullets_changed(gun: Gun)
 signal parried(at: Vector2)
 
 var state := State.FREE
@@ -99,6 +112,15 @@ var _free_parry_ticks := 0
 var has_axe := false
 ## Set by the Arena while an axe lies close enough to grab.
 var axe_in_reach := false
+## How worn that axe already is.
+var axe_in_reach_wear := 0
+var gun: Gun
+## Set by the Arena while a gun lies close enough to grab.
+var gun_in_reach: Gun
+## Which way the gun points, in steps from straight ahead.
+var aim_step := 0
+var _aim_turn_ticks := 0
+var _shot_ticks := 0
 ## 0 to 1. At 1 the hero breaks free of a grab.
 var struggle := 0.0
 var move: Move
@@ -196,6 +218,8 @@ func tick(frame: InputFrame) -> void:
 			_stand_or_fall()
 			if _state_tick >= Cel.length_of(HeroMoves.parried):
 				_end_parry(frame)
+		State.AIM:
+			_tick_aim(frame)
 		State.STUCK:
 			_tick_stuck()
 		State.HURT:
@@ -412,6 +436,20 @@ func on_hit_landed(target: Fighter) -> void:
 		velocity = Vector2(-move.rebound.x * facing, move.rebound.y)
 
 
+## He carries one weapon at a time.
+func _drop_weapon() -> void:
+	if gun or has_axe:
+		weapon_dropped.emit(gun, _axe_wear)
+	gun = null
+	has_axe = false
+	bullets_changed.emit(null)
+
+
+func reload() -> void:
+	gun.reload()
+	bullets_changed.emit(gun)
+
+
 func _can_swing() -> bool:
 	return has_axe and _axe_wear < AXE_LIFE
 
@@ -442,7 +480,83 @@ func _is_real_combo() -> bool:
 	return _chain_step >= REAL_CHAIN - 1 or HeroMoves.is_motion(move)
 
 
+func _wants_to_aim(frame: InputFrame) -> bool:
+	return gun != null and "shoot" in frame.held
+
+
+func _start_aiming(frame: InputFrame) -> void:
+	facing = _aim(frame)
+	aim_step = 0
+	_aim_turn_ticks = 0
+	_shot_ticks = AIM_RAISE_TICKS
+	_enter(State.AIM)
+
+
+## He stands still and turns his arms with up and down. S fires.
+func _tick_aim(frame: InputFrame) -> void:
+	velocity.x = 0.0
+	_shot_ticks = maxi(_shot_ticks - 1, 0)
+	if _shot_ticks == 0 and gun.is_bazooka and gun.bullets == 0:
+		_throw_gun_away()
+		_enter(State.FREE)
+		_tick_free(frame)
+		return
+	if frame.direction.x != 0:
+		facing = frame.direction.x
+	_turn_gun(-frame.direction.y)
+	if _shot_ticks > 0:
+		return
+	if not _wants_to_aim(frame):
+		_enter(State.FREE)
+		_tick_free(frame)
+		return
+	for press in history.waiting_presses(BUFFER):
+		if press.button == "attack_a":
+			history.consume(press)
+			_pull_trigger()
+			return
+		if press.button in ["jump", "parry"] and _act_on(press, frame, null):
+			history.consume(press)
+			return
+
+
+func _throw_gun_away() -> void:
+	gun = null
+	bullets_changed.emit(null)
+
+
+func _turn_gun(way: int) -> void:
+	if gun.is_bazooka:
+		return
+	_aim_turn_ticks = _aim_turn_ticks + 1 if way != 0 else 0
+	if _aim_turn_ticks % AIM_TURN_TICKS == 1:
+		aim_step = clampi(aim_step + way, Gun.LOWEST, Gun.HIGHEST)
+
+
+func _pull_trigger() -> void:
+	if gun.bullets == 0:
+		_start(HeroMoves.named(gun.empty_move), facing)
+		_command = gun.empty_move
+		_chain_step = 0
+		return
+	gun.bullets -= 1
+	_shot_ticks = gun.shot_ticks
+	bullets_changed.emit(gun)
+	shot_fired.emit(gun, position + gun.muzzle_at(aim_step, facing), Gun.direction(aim_step, facing))
+
+
+## A shot carries the combo on: the chain picks up where it was, and it counts
+## toward a finisher. Zombies never get used to bullets.
+func on_shot_landed() -> void:
+	_chain_hits += 1
+	_chain_ticks = _shot_ticks + CHAIN_GRACE
+	hitstop = SHOT_FREEZE
+
+
 func _tick_free(frame: InputFrame) -> void:
+	if _wants_to_aim(frame):
+		_start_aiming(frame)
+		return
 	if _act(frame, BUFFER, _chain_from if _chain_ticks > 0 else null):
 		return
 	if frame.direction.x != 0:
@@ -522,6 +636,11 @@ func _tick_stuck() -> void:
 
 
 func _tick_attack(frame: InputFrame) -> void:
+	# A hit flows straight into aiming.
+	if _contact and on_ground() and not move.is_special and _wants_to_aim(frame):
+		_chain_from = move
+		_start_aiming(frame)
+		return
 	if _contact and on_ground() and _act(frame, CANCEL_BUFFER, move):
 		return
 	if _upgrade_to_special():
@@ -569,15 +688,24 @@ func _act_on(press: InputHistory.Press, frame: InputFrame, from: Move) -> bool:
 	if press.button == "parry":
 		return not cancelling and _start_parry(frame)
 	if press.button == "pickup":
-		if cancelling or not axe_in_reach or has_axe:
+		if cancelling:
 			return false
+		if gun_in_reach:
+			_drop_weapon()
+			gun = gun_in_reach
+			gun_picked_up.emit()
+			bullets_changed.emit(gun)
+			return true
+		if not axe_in_reach or has_axe:
+			return false
+		_drop_weapon()
 		has_axe = true
 		_axe_in_hands = true
 		_axe_idle_ticks = 0
 		_axe_hits = 0
-		_axe_wear = 0
+		_axe_wear = axe_in_reach_wear
 		axe_picked_up.emit()
-		axe_worn.emit(AXE_LIFE)
+		axe_worn.emit(AXE_LIFE - _axe_wear)
 		return true
 	if press.button == "throw":
 		if not _can_swing() or (cancelling and move.is_special):
@@ -732,6 +860,8 @@ func _show() -> void:
 				_show_body(Cel.at(HeroMoves.parry_missed if on_ground() else HeroMoves.parry_missed_in_air, missed_for))
 		State.PARRIED:
 			_show_body(Cel.at(HeroMoves.parried if on_ground() else HeroMoves.parried_in_air, _state_tick))
+		State.AIM:
+			show_cel(HeroMoves.aim(aim_step), gun.drawing(aim_step))
 		State.STUCK:
 			_jitter = 1.0 if _state_tick / 3 % 4 == 0 else 0.0
 			show_cel(HeroMoves.axe_stuck[0])
@@ -772,6 +902,9 @@ func _show_putting_axe_away() -> void:
 
 ## Any drawing. Unless he holds the axe in it, the axe is on his back.
 func _show_body(cel: Cel) -> void:
+	if gun and cel.size == Cel.SIZE:
+		_show_with_gun_on_back(cel)
+		return
 	if not has_axe or HeroMoves.has_axe_drawn(cel):
 		show_cel(cel)
 		return
@@ -781,6 +914,13 @@ func _show_body(cel: Cel) -> void:
 		_axe_slide = 6
 	_axe_slide = maxi(_axe_slide - 1, 0)
 	_show_on_back(cel, _axe_slide)
+
+
+func _show_with_gun_on_back(cel: Cel) -> void:
+	var place := BackAxe.for_drawing(cel)
+	var at := BAZOOKA_AT if gun.is_bazooka else GUN_FLAT_AT if place.lies_flat else GUN_BACK_AT
+	var offset := place.offset + at
+	show_cel(cel, gun.drawing_on_back(place.lies_flat), offset, place.is_behind)
 
 
 func _show_on_back(cel: Cel, raised: int) -> void:

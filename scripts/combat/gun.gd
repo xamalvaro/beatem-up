@@ -1,0 +1,136 @@
+class_name Gun
+extends RefCounted
+## A gun the hero carries: its bullets, and what one shot does.
+
+## Steps the arms can turn, from straight down to straight up.
+const LOWEST := -4
+const HIGHEST := 4
+const DEGREES: Array[float] = [-90, -68, -45, -18, 0, 10, 45, 75, 90]
+const CELL := 64
+## Where the bullet leaves the gun in each drawing, seen from the hero's feet.
+const HANDGUN_MUZZLES: Array[Vector2] = [
+	Vector2(1, -7), Vector2(2, -8), Vector2(9, -12), Vector2(13, -23), Vector2(13, -26),
+	Vector2(13, -27), Vector2(8, -34), Vector2(0, -34), Vector2(-2, -36)]
+const RIFLE_MUZZLES: Array[Vector2] = [
+	Vector2(0, -1), Vector2(9, -3), Vector2(13, -7), Vector2(16, -17), Vector2(18, -24),
+	Vector2(17, -27), Vector2(11, -35), Vector2(5, -37), Vector2(1, -38)]
+const BAZOOKA_MUZZLE := Vector2(11, -21)
+
+var id := ""
+var title := ""
+var bullets := 0
+var capacity := 0
+## Bullets in one box from the street.
+var box := 0
+var hit := Hit.new()
+## Goes through everyone in the line instead of stopping at the first.
+var pierces := false
+## Until the next shot, or until he can lower the gun.
+var shot_ticks := 0
+var muzzles: Array[Vector2] = []
+var sheet: Texture2D
+## Its place among the pictures on the street and on the screen.
+var picture := 0
+## Fires a rocket, only straight ahead, and is thrown away once empty.
+var is_bazooka := false
+## What S does once it is empty.
+var empty_move := ""
+
+
+## Light and quick, so it keeps a combo going.
+static func handgun() -> Gun:
+	var gun := Gun.new()
+	gun.id = "handgun"
+	gun.title = "Handgun"
+	gun.capacity = 8
+	gun.box = 4
+	gun.bullets = 4
+	gun.shot_ticks = 14
+	gun.muzzles = HANDGUN_MUZZLES
+	gun.sheet = preload("res://assets/guns/handgun.png")
+	gun.empty_move = "gun_whip"
+	gun.hit.damage = 12
+	gun.hit.hitstop = 5
+	gun.hit.stun = 34
+	gun.hit.push = 0.6
+	return gun
+
+
+## Slow, but one bullet knocks down a whole line.
+static func rifle() -> Gun:
+	var gun := Gun.new()
+	gun.id = "rifle"
+	gun.title = "Rifle"
+	gun.capacity = 4
+	gun.box = 2
+	gun.bullets = 2
+	gun.shot_ticks = 38
+	gun.muzzles = RIFLE_MUZZLES
+	gun.sheet = preload("res://assets/guns/rifle.png")
+	gun.picture = 1
+	gun.empty_move = "rifle_butt"
+	gun.pierces = true
+	gun.hit.damage = 30
+	gun.hit.hitstop = 9
+	gun.hit.launch = Vector2(2.2, -2.8)
+	gun.hit.shake = 3.0
+	return gun
+
+
+## The secret one. A single rocket for everyone around where it lands.
+static func bazooka() -> Gun:
+	var gun := Gun.new()
+	gun.id = "bazooka"
+	gun.title = "Bazooka"
+	gun.capacity = 1
+	gun.bullets = 1
+	gun.shot_ticks = 44
+	gun.is_bazooka = true
+	gun.sheet = preload("res://assets/guns/bazooka.png")
+	gun.picture = 2
+	gun.hit.damage = Zombie.MAX_HEALTH
+	gun.hit.kills = true
+	gun.hit.hitstop = 10
+	gun.hit.launch = Vector2(3.4, -4.2)
+	gun.hit.shake = 7.0
+	return gun
+
+
+func is_full() -> bool:
+	return bullets >= capacity or box == 0
+
+
+func reload() -> void:
+	bullets = mini(bullets + box, capacity)
+
+
+static func direction(step: int, facing: int) -> Vector2:
+	var angle := deg_to_rad(DEGREES[step - LOWEST])
+	return Vector2(cos(angle) * facing, -sin(angle))
+
+
+func muzzle_at(step: int, facing: int) -> Vector2:
+	var at := BAZOOKA_MUZZLE if is_bazooka else muzzles[step - LOWEST]
+	return Vector2(at.x * facing, at.y)
+
+
+## The gun in his hands, drawn over the hero.
+func drawing(step: int) -> Cel:
+	var column := step if step >= 0 else 7 - step
+	if is_bazooka:
+		column = 1 if bullets == 0 else 0
+	return _cel(column)
+
+
+## On his back while he isn't aiming. The handgun is small enough to hide.
+func drawing_on_back(lies_flat: bool) -> Cel:
+	if id == "handgun":
+		return null
+	return _cel(0 if lies_flat or is_bazooka else 6)
+
+
+func _cel(column: int) -> Cel:
+	var cel := Cel.new(sheet, 0, column)
+	cel.size = CELL
+	cel.middle = CELL / 2
+	return cel

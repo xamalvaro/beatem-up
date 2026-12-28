@@ -8,6 +8,7 @@ const MOVE_LINGER := 50
 const WARNING_LINGER := 80
 const BANNER_LINGER := 80
 const FINISHER_LINGER := 60
+const BULLET_ROOM := 11.0
 const MOVE_COLOR := Color(0.75, 0.85, 1.0)
 const WARNING_COLOR := Color(1.0, 0.55, 0.3)
 const SHRUGGED_OFF := "Shrugged off! Mix it up"
@@ -18,8 +19,11 @@ var _combo := _label(Vector2(8, 20), 14, Color(1.0, 0.84, 0.35))
 var _damage := _label(Vector2(8, 38), 7, Color.WHITE)
 var _warning := _label(Vector2(8, 58), 7, WARNING_COLOR)
 var _move := _label(Vector2(8, 48), 7, MOVE_COLOR)
+## The lines below the health bar, and how far down each one sits.
+var _lines: Dictionary[Label, float] = {_combo: 20.0, _damage: 38.0, _move: 48.0, _warning: 58.0}
 var _inputs := InputDisplay.new()
 var _axe := AxeMeter.new()
+var _bullets := BulletMeter.new()
 var _banner := _centered(56, 16)
 var _finisher := _centered(26, 18)
 var _finisher_left := 0
@@ -47,6 +51,8 @@ func _init() -> void:
 	add_child(_health)
 	_axe.position = Vector2(10, 18)
 	add_child(_axe)
+	_bullets.position = Vector2(8, 17)
+	add_child(_bullets)
 	_inputs.position = Vector2(102, 6)
 	add_child(_inputs)
 	_finisher.add_theme_color_override("font_color", Color(1.0, 0.84, 0.35))
@@ -101,6 +107,14 @@ func show_shrugged_off(loose: bool) -> void:
 
 func show_axe(hits_left: int) -> void:
 	_axe.show_hits(hits_left)
+
+
+func show_bullets(gun: Gun) -> void:
+	_bullets.show_gun(gun)
+	# The bullets take the place right under the health bar.
+	var room := BULLET_ROOM if gun else 0.0
+	for label: Label in _lines:
+		label.position.y = _lines[label] + room
 
 
 func show_axe_broke() -> void:

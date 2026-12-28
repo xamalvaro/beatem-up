@@ -10,6 +10,8 @@ signal hero_hurt(at: Vector2)
 signal zombie_cut(at: Vector2)
 ## A zombie took no notice, because the player keeps repeating one attack.
 signal hit_shrugged_off(at: Vector2)
+signal bullet_flew(gun: Gun, from: Vector2, to: Vector2)
+signal exploded(at: Vector2)
 
 ## Fighters stay this far inside the edges of the screen or street.
 const EDGE := 12.0
@@ -23,6 +25,10 @@ const MIN_BOWL_SPEED := 1.0
 ## Only this many zombies attack at once. The rest wait their turn.
 const MAX_ATTACKERS := 2
 const STRIKE_FREEZE := 7
+## How far a bullet flies, and how finely its path is checked.
+const BULLET_RANGE := 300.0
+const BULLET_STEP := 3.0
+const BULLET_BACK := 12.0
 ## Standing zombies keep this far apart, moving at most this much per tick.
 ## No zombie starts an attack this soon after the axe sticks, so a quick kick
 ## always gets the hero out in time.
@@ -36,8 +42,11 @@ var hero := Hero.new()
 var zombies: Array[Zombie] = []
 var axes: Array[AxePickup] = []
 var bandages: Array[BandagePickup] = []
+var guns: Array[GunPickup] = []
+var bullet_boxes: Array[BulletPickup] = []
 var thrown_axes: Array[ThrownAxe] = []
 var acids: Array[Acid] = []
+var rockets: Array[Rocket] = []
 var combo_hits := 0
 var combo_damage := 0
 var left_wall := EDGE
@@ -49,6 +58,9 @@ func _init() -> void:
 	hero.z_index = 1
 	hero.axe_thrown.connect(_on_axe_thrown)
 	hero.axe_picked_up.connect(_on_axe_picked_up)
+	hero.gun_picked_up.connect(_on_gun_picked_up)
+	hero.weapon_dropped.connect(_on_weapon_dropped)
+	hero.shot_fired.connect(_on_shot_fired)
 
 
 func add_zombie(x: float) -> Zombie:
@@ -81,6 +93,22 @@ func add_axe(x: float) -> AxePickup:
 	return axe
 
 
+func add_gun(gun: Gun, x: float) -> GunPickup:
+	var pickup := GunPickup.new(gun)
+	pickup.position.x = x
+	guns.append(pickup)
+	add_child(pickup)
+	return pickup
+
+
+func add_bullets(x: float) -> BulletPickup:
+	var pickup := BulletPickup.new()
+	pickup.position.x = x
+	bullet_boxes.append(pickup)
+	add_child(pickup)
+	return pickup
+
+
 func add_bandage(x: float) -> BandagePickup:
 	var bandage := BandagePickup.new()
 	bandage.position.x = x
@@ -92,7 +120,7 @@ func add_bandage(x: float) -> BandagePickup:
 func step(frame: InputFrame) -> void:
 	for axe in axes:
 		axe.tick(hero)
-	hero.axe_in_reach = axes.any(func(axe: AxePickup) -> bool: return axe.in_reach)
+	_offer_weapons()
 	hero.tick(frame)
 	_tick_zombies()
 	_spread_out_crowd()
@@ -100,7 +128,9 @@ func step(frame: InputFrame) -> void:
 	_land_hero_hits()
 	_land_bowling_hits()
 	_fly_axes()
+	_fly_rockets()
 	_use_bandages()
+	_use_bullets()
 	_land_zombie_strikes()
 	_fly_acid()
 	_clear_the_dead()
@@ -108,6 +138,99 @@ func step(frame: InputFrame) -> void:
 		combo_hits = 0
 		combo_damage = 0
 		hero.end_combo()
+
+
+func _offer_weapons() -> void:
+	hero.axe_in_reach = false
+	for axe in axes:
+		if axe.in_reach:
+			hero.axe_in_reach = true
+			hero.axe_in_reach_wear = axe.wear
+			break
+	hero.gun_in_reach = null
+	for pickup in guns:
+		pickup.tick(hero)
+		if pickup.in_reach and hero.gun_in_reach == null:
+			hero.gun_in_reach = pickup.gun
+
+
+func _on_gun_picked_up() -> void:
+	for pickup in guns:
+		if pickup.gun == hero.gun:
+			guns.erase(pickup)
+			pickup.queue_free()
+			return
+
+
+func _on_weapon_dropped(gun: Gun, axe_wear: int) -> void:
+	if gun:
+		add_gun(gun, hero.position.x)
+	else:
+		add_axe(hero.position.x).wear = axe_wear
+
+
+func _use_bullets() -> void:
+	for box in bullet_boxes:
+		box.tick()
+	if hero.gun == null or hero.gun.is_full():
+		return
+	for box in bullet_boxes:
+		if box.is_touching(hero):
+			hero.reload()
+			bullet_boxes.erase(box)
+			box.queue_free()
+			return
+
+
+## The bullet arrives at once. It stops at the first zombie unless it pierces,
+## and at the ground.
+func _on_shot_fired(gun: Gun, from: Vector2, direction: Vector2) -> void:
+	var struck: Array[Zombie] = []
+	if gun.is_bazooka:
+		_launch_rocket(gun, from)
+		return
+	# From well behind the muzzle, so a zombie right against him is hit too.
+	var at := from - direction * BULLET_BACK
+	var flown := 0.0
+	while flown < BULLET_RANGE and at.y < 0.0:
+		for zombie in zombies:
+			if zombie not in struck and zombie.is_alive() and zombie.can_be_hit() and zombie.body_box().has_point(at):
+				struck.append(zombie)
+		if struck and not gun.pierces:
+			break
+		at += direction * BULLET_STEP
+		flown += BULLET_STEP
+	for zombie in struck:
+		_apply(gun.hit, zombie, hero.facing)
+	if struck:
+		hero.on_shot_landed()
+	bullet_flew.emit(gun, from, at)
+
+
+func _launch_rocket(gun: Gun, from: Vector2) -> void:
+	var rocket := Rocket.new(from, hero.facing, gun.hit)
+	rockets.append(rocket)
+	add_child(rocket)
+
+
+func _fly_rockets() -> void:
+	for i in range(rockets.size() - 1, -1, -1):
+		var rocket := rockets[i]
+		rocket.tick()
+		var box := rocket.hit_box()
+		var struck := zombies.any(func(zombie: Zombie) -> bool: return zombie.is_alive() and zombie.can_be_hit() and box.intersects(zombie.body_box()))
+		if struck or rocket.position.x < left_wall or rocket.position.x > right_wall:
+			_explode(rocket)
+			rockets.remove_at(i)
+			rocket.queue_free()
+
+
+func _explode(rocket: Rocket) -> void:
+	for zombie in zombies:
+		var gap := zombie.position.x - rocket.position.x
+		if zombie.is_alive() and zombie.can_be_hit() and absf(gap) <= Rocket.BLAST_RADIUS:
+			_apply(rocket.hit, zombie, 1 if gap >= 0.0 else -1)
+	exploded.emit(rocket.position)
 
 
 func _tick_zombies() -> void:

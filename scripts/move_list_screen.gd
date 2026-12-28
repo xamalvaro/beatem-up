@@ -1,13 +1,15 @@
 class_name MoveListScreen
 extends CanvasLayer
-## The move list: three pages of moves, each played by the hero next to its keys.
+## The move list: four pages of moves, each played by the hero next to its keys.
 
-const PAGES: Array[String] = ["MOVES", "COMBOS", "WITH THE AXE"]
+const PAGES: Array[String] = ["MOVES", "COMBOS", "WITH THE AXE", "WITH A GUN"]
 const HINTS: Array[String] = [
 	"Hold down to crouch. Grabbed? Mash any button to break free.",
 	"Zombies shrug off repeats and loose hits. Do chains and specials.",
-	"It breaks after 10 hits. Dripping blood? The next hit sticks: kick."]
-const LAST_PAGE := 2
+	"It breaks after 10 hits. Dripping blood? The next hit sticks: kick.",
+	"He carries one weapon at a time. Shots alone won't save you: mix them into combos."]
+const AXE_PAGE := 2
+const LAST_PAGE := 3
 const POWER: Array[Array] = [["2 hits", 0.66, "x2"], ["3 hits", 0.83, "x2.5"], ["4 hits", 1.0, "x3"]]
 const GOLD := Color("ffd65a")
 const TEXT := Color("eef0ff")
@@ -30,6 +32,8 @@ const AXE_ROOM := 152.0
 var page := 0
 var _canvas := Node2D.new()
 var _tick := FIRST_TICK
+## Only for the pictures.
+var _gun := Gun.handgun()
 
 
 func _init() -> void:
@@ -69,6 +73,8 @@ func _draw_page() -> void:
 			_draw_combos()
 		2:
 			_draw_axe()
+		3:
+			_draw_guns()
 	_draw_footer()
 
 
@@ -88,13 +94,13 @@ func _draw_header() -> void:
 func _draw_footer() -> void:
 	KeyIcons.draw_key(_canvas, "r", Vector2(LEFT, 652), 34)
 	_write("the way he faces", Vector2(LEFT + 46, 676), 18, SOFT)
-	var x := 420.0
+	var x := 292.0
 	if KeyIcons.for_gamepad:
 		x = 1040.0
 	else:
 		_write("Gamepad", Vector2(x, 676), 18, SOFT)
 		x += 96.0
-		for key: String in ["S", "D", "J", "A", "E", "T"]:
+		for key: String in ["S", "D", "J", "A", "E", "T", "F"]:
 			x += KeyIcons.draw_key(_canvas, key, Vector2(x, 652), 34) + 5.0
 			_write(KeyIcons.name_of(key, true), Vector2(x, 676), 18, TEXT)
 			x += 26.0 + 10.0 * KeyIcons.name_of(key, true).length()
@@ -144,6 +150,54 @@ func _draw_axe() -> void:
 	_draw_grid(MoveList.AXE_FINISHERS, Rect2(LEFT, 468, WIDE, 144), 2, true)
 
 
+func _draw_guns() -> void:
+	var size := Vector2((WIDE - 2.0 * GAP) / 3.0, 140)
+	for i in MoveList.GUN_CARDS.size():
+		var entry := MoveList.GUN_CARDS[i]
+		var card := Rect2(Vector2(LEFT, TOP) + Vector2(i % 3, i / 3) * (size + Vector2(GAP, GAP)), size)
+		_box(card, false)
+		_draw_gun_picture(entry.shows, card.position + Vector2(AXE_ROOM / 2.0, size.y - 10.0))
+		var at := card.position + Vector2(AXE_ROOM, 20)
+		_write(entry.title, at + Vector2(0, 20), 22, TEXT)
+		KeyIcons.draw_row(_canvas, entry.keys, at + Vector2(0, 34), KEY)
+		_write(entry.note, at + Vector2(0, 97 if entry.keys else 56), 17, SOFT, ThemeDB.fallback_font)
+	for i in MoveList.GUN_NOTES.size():
+		var note := MoveList.GUN_NOTES[i]
+		var box := Rect2(LEFT + i * (WIDE + GAP) / 2.0, 446, (WIDE - GAP) / 2.0, 166)
+		_box(box, true)
+		_draw_picture(GunPickup.SHEET, Rect2(i * 32, 0, 32, 16), box.position + Vector2(24, 20), 3.0)
+		_write(note[0], box.position + Vector2(130, 46), 22, GOLD)
+		_write(note[1], box.position + Vector2(24, 92), 18, SOFT, ThemeDB.fallback_font)
+		var wide := KeyIcons.draw_row(_canvas, note[2], box.position + Vector2(24, 110), KEY)
+		_write(note[3], box.position + Vector2(36 + wide, 135), 18, SOFT, ThemeDB.fallback_font)
+
+
+func _draw_gun_picture(what: String, feet: Vector2) -> void:
+	match what:
+		"pickup":
+			_draw_picture(GunPickup.SHEET, Rect2(0, 0, 32, 16), feet + Vector2(-48, -70), 3.0)
+		"bullets":
+			_draw_picture(BulletPickup.SHEET, Rect2(0, 0, 32, 16), feet + Vector2(-42, -80), 3.0)
+		"club":
+			_draw_hero("gun_whip", feet, false)
+		"turn":
+			var turn := absi(_tick / 10 % (2 * _gun.HIGHEST) - _gun.HIGHEST)
+			_draw_aiming(turn, feet)
+		_:
+			_draw_aiming(0, feet)
+			if what == "shoot" and _tick / 6 % 8 == 0:
+				_draw_picture(GunEffects.FLASH, Rect2(0, 0, 16, 16), feet + Vector2(_gun.muzzle_at(0, 1) + Vector2(0, -9)) * 3.0, 3.0)
+
+
+func _draw_aiming(step: int, feet: Vector2) -> void:
+	_draw_cel(HeroMoves.aim(step), feet, false, 3.0)
+	_draw_cel(_gun.drawing(step), feet, false, 3.0)
+
+
+func _draw_picture(sheet: Texture2D, part: Rect2, at: Vector2, zoom: float) -> void:
+	_canvas.draw_texture_rect_region(sheet, Rect2(at, part.size * zoom), part)
+
+
 ## `area` is as wide as the grid and as high as one row.
 func _draw_grid(entries: Array[Dictionary], area: Rect2, columns: int, gold := false) -> void:
 	var size := Vector2((area.size.x - GAP * (columns - 1)) / columns, area.size.y)
@@ -153,7 +207,7 @@ func _draw_grid(entries: Array[Dictionary], area: Rect2, columns: int, gold := f
 
 
 func _draw_card(entry: Dictionary, card: Rect2, gold: bool) -> void:
-	var with_axe := page == LAST_PAGE
+	var with_axe := page == AXE_PAGE
 	_box(card, gold)
 	var hero_room := 130.0
 	if with_axe:

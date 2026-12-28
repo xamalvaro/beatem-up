@@ -7,6 +7,8 @@ const REACH := 20.0
 const BOB_TICKS := 24
 
 var in_reach := false
+## Swings that have already hit with it.
+var wear := 0
 var _tick := 0
 
 
