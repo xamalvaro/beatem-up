@@ -66,6 +66,10 @@ const PARRY_MISS_TICKS := 24
 const PARRY_FREEZE := 10
 ## After a miss he can't parry again for this long, counted from the miss.
 const PARRY_COOLDOWN := 60
+## A parry that works makes the next ones free of the cooldown for this long.
+const PARRY_FREE_TICKS := 60
+## A parry in the air holds him up for a moment.
+const PARRY_LIFT := -1.4
 ## A blow hurts this much more while the hero lies on the ground.
 const DOWN_DAMAGE_SCALE := 1.6
 ## Share of a kick's speed that is left when he falls on his back.
@@ -89,8 +93,9 @@ signal parried(at: Vector2)
 var state := State.FREE
 var health := MAX_HEALTH
 var safe_ticks := 0
-## Ticks until the hero can parry again. Only a missed parry sets it.
+## Ticks until the hero can parry again. Only a missed parry sets it, and not right after a good one.
 var parry_cooldown := 0
+var _free_parry_ticks := 0
 var has_axe := false
 ## Set by the Arena while an axe lies close enough to grab.
 var axe_in_reach := false
@@ -150,6 +155,7 @@ func tick(frame: InputFrame) -> void:
 	_chain_ticks = maxi(_chain_ticks - 1, 0)
 	safe_ticks = maxi(safe_ticks - 1, 0)
 	parry_cooldown = maxi(parry_cooldown - 1, 0)
+	_free_parry_ticks = maxi(_free_parry_ticks - 1, 0)
 	_repeat_ticks = maxi(_repeat_ticks - 1, 0)
 	_forget_loose_hits()
 	if state not in [State.ATTACK, State.STUCK]:
@@ -176,19 +182,20 @@ func tick(frame: InputFrame) -> void:
 				_enter(State.FREE)
 				_tick_free(frame)
 		State.PARRY:
-			velocity.x = 0.0
-			if _state_tick == PARRY_WINDOW:
+			_stand_or_fall()
+			if _state_tick == PARRY_WINDOW and _free_parry_ticks == 0:
 				parry_cooldown = PARRY_COOLDOWN
 			if _state_tick >= PARRY_WINDOW + PARRY_MISS_TICKS:
-				_enter(State.FREE)
-				_tick_free(frame)
+				_end_parry(frame)
 		State.PARRIED:
-			velocity.x = 0.0
-			if _act(frame, BUFFER, null):
+			if _state_tick == 1:
+				# Tapping twice must not follow a good parry with a miss.
+				history.forget_button("parry")
+			if _act_in_air(frame) if not on_ground() else _act(frame, BUFFER, null):
 				return
+			_stand_or_fall()
 			if _state_tick >= Cel.length_of(HeroMoves.parried):
-				_enter(State.FREE)
-				_tick_free(frame)
+				_end_parry(frame)
 		State.STUCK:
 			_tick_stuck()
 		State.HURT:
@@ -263,9 +270,10 @@ func stick_axe_in(zombie: Zombie) -> void:
 	_stuck_in = zombie
 
 
-## Knocks an attack from that side of the street aside, if the timing is right.
+## Knocks an attack aside if the timing is right, whichever side it comes from.
+## One good parry also stops the other attacks that land right after it.
 func try_parry(from_x: float) -> bool:
-	if state != State.PARRY or _state_tick >= PARRY_WINDOW:
+	if state != State.PARRIED and (state != State.PARRY or _state_tick >= PARRY_WINDOW):
 		return false
 	if from_x != position.x:
 		facing = 1 if from_x > position.x else -1
@@ -273,9 +281,31 @@ func try_parry(from_x: float) -> bool:
 	# It caught them off guard, so every attack works again.
 	_loose_hits = 0
 	_recent.clear()
+	_free_parry_ticks = PARRY_FREE_TICKS
+	velocity = Vector2(0.0, 0.0 if on_ground() else PARRY_LIFT)
 	_enter(State.PARRIED)
 	parried.emit(position + Vector2(9 * facing, -24))
 	return true
+
+
+func _start_parry(frame: InputFrame) -> bool:
+	if parry_cooldown > 0:
+		return false
+	facing = _aim(frame)
+	_enter(State.PARRY)
+	return true
+
+
+func _stand_or_fall() -> void:
+	if on_ground():
+		velocity.x = 0.0
+	move_body()
+
+
+func _end_parry(frame: InputFrame) -> void:
+	_enter(State.FREE if on_ground() else State.AIR)
+	if on_ground():
+		_tick_free(frame)
 
 
 ## Returns false when the hero can't be hurt right now.
@@ -431,7 +461,18 @@ func _tick_pre_jump(frame: InputFrame) -> void:
 
 
 func _tick_air(frame: InputFrame) -> void:
+	if _act_in_air(frame):
+		return
+	velocity.x = clampf(velocity.x + frame.direction.x * AIR_STEER, -WALK_SPEED, WALK_SPEED)
+	if move_body():
+		_land(HeroMoves.land)
+
+
+func _act_in_air(frame: InputFrame) -> bool:
 	for press in history.waiting_presses(BUFFER):
+		if press.button == "parry" and _start_parry(frame):
+			history.consume(press)
+			return true
 		if not press.button.begins_with("attack_"):
 			continue
 		var chops := has_axe and press.button == "attack_b" and history.held_down_at(press.tick)
@@ -440,10 +481,8 @@ func _tick_air(frame: InputFrame) -> void:
 		if _airtime_left() > attack.startup_ticks():
 			history.consume(press)
 			_start(attack, _aim(frame))
-			return
-	velocity.x = clampf(velocity.x + frame.direction.x * AIR_STEER, -WALK_SPEED, WALK_SPEED)
-	if move_body():
-		_land(HeroMoves.land)
+			return true
+	return false
 
 
 func _land(cels: Array[Cel]) -> void:
@@ -528,11 +567,7 @@ func _act_on(press: InputHistory.Press, frame: InputFrame, from: Move) -> bool:
 		_enter(State.PRE_JUMP)
 		return true
 	if press.button == "parry":
-		if cancelling or parry_cooldown > 0:
-			return false
-		facing = _aim(frame)
-		_enter(State.PARRY)
-		return true
+		return not cancelling and _start_parry(frame)
 	if press.button == "pickup":
 		if cancelling or not axe_in_reach or has_axe:
 			return false
@@ -690,10 +725,13 @@ func _show() -> void:
 		State.DOWN:
 			_show_body(Cel.at(HeroMoves.get_up, _state_tick))
 		State.PARRY:
-			var is_open := _state_tick >= PARRY_WINDOW
-			_show_body(HeroMoves.parry_missed[0] if is_open else Cel.at(HeroMoves.parry, _state_tick))
+			var missed_for := _state_tick - PARRY_WINDOW
+			if missed_for < 0:
+				_show_body(Cel.at(HeroMoves.parry if on_ground() else HeroMoves.parry_in_air, _state_tick))
+			else:
+				_show_body(Cel.at(HeroMoves.parry_missed if on_ground() else HeroMoves.parry_missed_in_air, missed_for))
 		State.PARRIED:
-			_show_body(Cel.at(HeroMoves.parried, _state_tick))
+			_show_body(Cel.at(HeroMoves.parried if on_ground() else HeroMoves.parried_in_air, _state_tick))
 		State.STUCK:
 			_jitter = 1.0 if _state_tick / 3 % 4 == 0 else 0.0
 			show_cel(HeroMoves.axe_stuck[0])

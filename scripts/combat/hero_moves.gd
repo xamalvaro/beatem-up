@@ -60,8 +60,12 @@ static var get_up: Array[Cel] = [
 	_body(3, 1, 3), _body(3, 2, 26), _body(3, 3, 12), _body(3, 8, 12), _body(3, 9, 11), _body(3, 10, 10)]
 ## The arm goes up and stays up while a parry can still work.
 static var parry: Array[Cel] = [_parry(0, 2), _parry(1, 8)]
-static var parry_missed: Array[Cel] = [_parry(5)]
+static var parry_in_air: Array[Cel] = [_parry(5)]
+## His arm meets nothing, he drops his guard, and only then stands ready again.
+static var parry_missed: Array[Cel] = [_parry(3, 7), _body(7, 1, 12), _parry(4)]
+static var parry_missed_in_air: Array[Cel] = [_parry(7, 7), _body(2, 6)]
 static var parried: Array[Cel] = [_parry(2, 6), _parry(3, 5), _parry(4, 4)]
+static var parried_in_air: Array[Cel] = [_parry(6, 9), _parry(7)]
 static var struggle: Array[Cel] = [_body(0, 4, 5), _body(0, 5, 5), _body(0, 6, 5), _body(0, 7, 5)]
 
 ## Drawing the axe: a hand on it over the shoulder, then lifted clear of the back.

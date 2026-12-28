@@ -72,6 +72,11 @@ func consume(press: Press) -> void:
 		pass
 
 
+## Drops older presses of this button, but not one made on this very tick.
+func forget_button(button: String) -> void:
+	_queue = _queue.filter(func(press: Press) -> bool: return press.button != button or press.tick == now)
+
+
 ## The waiting press of `button` made within `gap` ticks of `press`, or null.
 func pressed_together(press: Press, button: String, gap: int) -> Press:
 	for other in _queue:

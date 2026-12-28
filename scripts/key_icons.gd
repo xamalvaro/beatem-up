@@ -12,7 +12,7 @@ const GREEN := Color("8fe08a")
 const VIOLET := Color("c79bff")
 const COLORS: Dictionary[String, Color] = {"S": BLUE, "D": RED, "E": GREEN, "T": GREEN, "A": VIOLET}
 const KEYBOARD: Dictionary[String, String] = {"J": "SPACE", "TAB": "TAB"}
-const GAMEPAD: Dictionary[String, String] = {"S": "X", "D": "Y", "J": "A", "E": "B", "T": "RB", "A": "LB", "TAB": "BACK"}
+const GAMEPAD: Dictionary[String, String] = {"S": "X", "D": "Y", "J": "A", "E": "B", "T": "RB", "A": "LB", "TAB": "BACK", "R": "START"}
 const GAP := 0.13
 const ARROWS: Dictionary[String, Vector2i] = {
 	"r": Vector2i(1, 0), "dr": Vector2i(1, 1), "d": Vector2i(0, 1), "dl": Vector2i(-1, 1),

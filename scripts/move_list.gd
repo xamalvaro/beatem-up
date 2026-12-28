@@ -19,8 +19,8 @@ const MOVES: Array[Dictionary] = [
 ]
 const PARRY: Dictionary = {"title": "Parry", "keys": ["A"]}
 const PARRY_NOTES: Array[String] = [
-	"Tap just before a lunge, a grab or acid hits you. The zombie is stunned, and acid flies back.",
-	"Miss, and he stumbles. The parry is gone for one second, until the bar over his head is full."]
+	"Tap just before a hit, from either side, on the ground or in the air. It stuns, and acid flies back.",
+	"Hit: parry again right away. Miss: he is open, and has to wait one second for the bar to fill."]
 const FINISHERS: Array[Dictionary] = [
 	{"move": "battering_ram", "keys": ["d", "dr", "r", "+", "S"], "chain": true, "note": "one zombie flies through the line"},
 	{"move": "rocket_kick", "keys": ["d", "dr", "r", "+", "D"], "chain": true, "note": "tears through all, then he is down"},

@@ -9,6 +9,11 @@
 - Scope: https://claude.ai/artifact/Q39274NZE4pncKSpULsE9Y
 
 ## Log (newest first)
+### 2026-12-27: Parry in every direction, restart button
+- Done: the parry works from both sides at once and in the air, has no cooldown after a success, and a miss looks calmer. Restart button (click, or hold R / Start).
+- Evidence: tests for each, both ways. A fresh review found 4 problems, all fixed.
+- Merge danger: two-way door, only the game.
+
 ### 2026-12-27: Parry and Spitter
 - Done: a tap on A (LB) within 10 ticks before a hit parries lunges, grabs and acid. The zombie is stunned long enough for a full combo, and acid flies back. A miss leaves him open for 24 ticks and takes the parry away for one second, shown by a bar over his head. The Spitter keeps its distance and spits acid that can be jumped or parried. One is in wave 2, two in wave 3.
 - Decided by Alvaro: both, from three options each, the cooldown, that acid can be parried, and a yes to the video.

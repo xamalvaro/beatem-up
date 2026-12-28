@@ -367,7 +367,7 @@ func _track(hero: Hero) -> void:
 
 func _try_grab(hero: Hero) -> void:
 	var gap := hero.position.x - position.x
-	var reached := absf(gap) <= GRAB_RANGE + 3.0 and (gap == 0.0 or signf(gap) == facing)
+	var reached := absf(gap) <= GRAB_RANGE + 3.0 and (gap == 0.0 or signf(gap) == facing) and hero.on_ground()
 	if reached and hero.try_parry(position.x):
 		get_parried(-facing)
 	elif reached and hero.get_grabbed(self):

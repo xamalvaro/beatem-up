@@ -24,6 +24,7 @@ var _parry_meter: ParryMeter
 var _shake := 0.0
 var _ended_for := 0
 var _button_pressed := false
+var _restart := RestartButton.new()
 
 
 func _ready() -> void:
@@ -33,6 +34,8 @@ func _ready() -> void:
 	_camera.anchor_mode = Camera2D.ANCHOR_MODE_FIXED_TOP_LEFT
 	add_child(_camera)
 	add_child(_move_list)
+	add_child(_restart)
+	_restart.restarted.connect(_start_run)
 	_start_run()
 
 
@@ -46,13 +49,16 @@ func _input(event: InputEvent) -> void:
 
 
 func _physics_process(_delta: float) -> void:
+	_restart.visible = not _move_list.visible
 	# The fight waits while the player reads.
 	if _move_list.visible:
+		_restart.wait_for_release()
 		_tick_move_list()
 		return
 	if Input.is_action_just_pressed("toggle_help") and _ended_for == 0:
 		_move_list.open()
 		return
+	_restart.tick(Input.is_action_pressed("restart"))
 	var frame := InputFrame.from_devices()
 	run.step(frame)
 	_hud.show_input(frame)
@@ -83,6 +89,7 @@ func _tick_move_list() -> void:
 
 
 func _start_run() -> void:
+	_restart.wait_for_release()
 	if run:
 		run.arena.queue_free()
 		_hud.queue_free()

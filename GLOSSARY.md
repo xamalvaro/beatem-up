@@ -17,7 +17,7 @@
 - **Falling chop**: down + D in a jump with the axe. It cuts one zombie in half, then he has to recover. No chain is needed.
 - **Shrug off**: a zombie taking no damage from a hit, and grabbing back, because the player repeated one command too often or landed too many loose hits.
 - **Loose hit**: a hit that is neither a special nor the third move of a chain. After 6, zombies shrug off everything but those two. They forget one loose hit every two and a half seconds.
-- **Parry**: a tap just before a lunge, grab or acid lands. It stuns the zombie or sends the acid back. After a miss he is open for a moment and can't parry for one second.
+- **Parry**: a tap just before a lunge, grab or acid lands. It stuns the zombie or sends the acid back. It works from both sides and in the air, and a success has no cooldown. After a miss he is open for a moment and can't parry for one second.
 - **Spitter**: a zombie that keeps its distance and spits acid.
 - **Axe life**: an axe breaks after 10 swings that hit, the Rising axe and the Falling chop included. The marks under the health bar show what is left.
 - **Bowl**: a shoved zombie knocking over the ones behind it.

@@ -53,6 +53,9 @@ func _init() -> void:
 		_a_timed_parry_stops_every_attack(side)
 		_a_late_or_early_parry_fails(side)
 		_a_parry_gives_a_free_combo(side)
+		_a_good_parry_covers_every_side(side)
+		_a_good_parry_has_no_cooldown(side)
+		_he_can_parry_in_the_air(side)
 		_spitters_keep_away_and_spit(side)
 		_acid_can_be_jumped_and_parried(side)
 		_loose_hits_stop_working_until_a_combo(side)
@@ -76,6 +79,7 @@ func _init() -> void:
 	_longer_chains_hit_harder()
 	_finisher_chains_start_over()
 	_acid_details()
+	_the_restart_button_needs_a_hold()
 	_ten_real_hits_break_the_axe()
 	_pressing_early_does_not_break_the_axe_mid_swing()
 	_loose_rule_corner_cases()
@@ -798,6 +802,80 @@ func _a_late_or_early_parry_fails(side: int) -> void:
 	var again := _parry_at(side, Zombie.State.LUNGE_WINDUP, 24)
 	_play(again, "5*20", side)
 	_check(again.hero.parry_cooldown == 0, "a parry that works has no cooldown (side %d)" % side)
+
+
+func _a_good_parry_covers_every_side(side: int) -> void:
+	var both := 0
+	for wait in range(5, 45):
+		var arena := _arena(side, 24.0, true)
+		for zombie: Zombie in [arena.zombies[0], arena.add_zombie(arena.hero.position.x - 24.0 * side)]:
+			zombie.attack_delay = 9999
+			zombie.facing = signi(int(arena.hero.position.x - zombie.position.x))
+			zombie._enter(Zombie.State.LUNGE_WINDUP)
+		_play(arena, "5*%d 5p 5*20" % wait, side)
+		both += int(arena.zombies.all(func(zombie: Zombie) -> bool: return zombie.state == Zombie.State.STUNNED) and arena.hero.health == Hero.MAX_HEALTH)
+	_check(both >= Hero.PARRY_WINDOW - 2, "one parry stops lunges from both sides (side %d), %d ticks" % [side, both])
+
+
+func _a_good_parry_has_no_cooldown(side: int) -> void:
+	# Tapping twice, before and during the freeze, isn't a second, missed parry.
+	var twice := _parry_at(side, Zombie.State.LUNGE_WINDUP, 24)
+	var parries := [0]
+	twice.hero.parried.connect(func(_at: Vector2) -> void: parries[0] += 1)
+	while parries[0] == 0 and twice.hero.state == Hero.State.PARRY:
+		_play(twice, "5p", side)
+	_play(twice, "5p 5 5p 5*14", side)
+	_check(parries[0] == 1 and twice.hero.state == Hero.State.PARRIED, "a double tap is still one good parry (side %d)" % side)
+	_play(twice, "5*8 5p 5*2", side)
+	_check(twice.hero.state == Hero.State.PARRY, "he can parry again right after a good parry (side %d)" % side)
+	_play(twice, "5*15", side)
+	_check(twice.hero.parry_cooldown == 0, "missing right after a good parry has no cooldown (side %d)" % side)
+
+
+func _he_can_parry_in_the_air(side: int) -> void:
+	var stopped := 0
+	for i in 600:
+		var wait := i / 30 * 2
+		var arena := _acid_on_its_way(side, 60.0)
+		var parries := [0]
+		arena.hero.parried.connect(func(_at: Vector2) -> void: parries[0] += int(not arena.hero.on_ground()))
+		_play(arena, "5*%d 5j 5*%d 5p 5*60" % [wait, 3 + i % 30], side)
+		if parries[0] == 1:
+			stopped += 1
+			_check(arena.hero.health == Hero.MAX_HEALTH and arena.hero.state == Hero.State.FREE, "he lands safely after parrying in the air (side %d)" % side)
+	_check(stopped >= 5, "acid can be parried in the air (side %d), %d ways" % [side, stopped])
+	for wait in range(1, 40):
+		var above := _arena(side, 14.0, true)
+		above.zombies[0].attack_delay = 9999
+		above.zombies[0]._enter(Zombie.State.GRAB_WINDUP)
+		_play(above, "5*%d 5j 5*9 5p 5*8" % wait, side)
+		_check(above.hero.state != Hero.State.PARRIED, "a grab below him can't be parried (side %d)" % side)
+	var missed := _arena(side, 300.0)
+	_play(missed, "5j 5*8 5p 5*20", side)
+	_check(missed.hero.state == Hero.State.PARRY and missed.hero.parry_cooldown > 0, "a missed parry in the air costs the same (side %d)" % side)
+	_play(missed, "5*40", side)
+	_check(missed.hero.state == Hero.State.FREE and missed.hero.on_ground(), "he gets back to normal after it (side %d)" % side)
+
+
+func _the_restart_button_needs_a_hold() -> void:
+	var button := RestartButton.new()
+	var restarts := [0]
+	button.restarted.connect(func() -> void: restarts[0] += 1)
+	for i in RestartButton.HOLD_TICKS - 1:
+		button.tick(true)
+	button.tick(false)
+	_check(restarts[0] == 0, "a short press of R doesn't restart")
+	for i in RestartButton.HOLD_TICKS * 3:
+		button.tick(true)
+	_check(restarts[0] == 1, "holding R restarts once")
+	button.tick(false)
+	for i in RestartButton.HOLD_TICKS - 1:
+		button.tick(true)
+	button.wait_for_release()
+	for i in RestartButton.HOLD_TICKS * 2:
+		button.tick(true)
+	_check(restarts[0] == 1, "a hold from the last run doesn't restart the new one")
+	button.free()
 
 
 func _a_parry_gives_a_free_combo(side: int) -> void:
