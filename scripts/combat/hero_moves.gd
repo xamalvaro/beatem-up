@@ -76,7 +76,8 @@ static var axe_stuck: Array[Cel] = [_swing(7, 1)]
 ## What a shoved zombie does to the ones it slides into.
 static var bowl_hit := _bowl_hit()
 static var thrown_axe_hit := _thrown_axe_hit()
-static var acid_hit := _acid_hit()
+static var acid_hit := _acid_hit(false)
+static var acid_kill := _acid_hit(true)
 
 static var _moves: Dictionary[String, Move] = _build()
 
@@ -381,9 +382,10 @@ static func _thrown_axe_hit() -> Hit:
 	return hit
 
 
-## Acid sent back by a parry. It kills a Spitter at full health.
-static func _acid_hit() -> Hit:
+## Acid sent back by a parry. It always kills a Spitter, and hurts others.
+static func _acid_hit(kills: bool) -> Hit:
 	var hit := _hit(Rect2(), Spitter.SPIT_HEALTH, 10, 0, 0.0)
+	hit.kills = kills
 	hit.launch = Vector2(2.0, -3.0)
 	hit.shake = 3.0
 	return hit

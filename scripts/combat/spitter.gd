@@ -6,7 +6,7 @@ extends Zombie
 signal spat(from: Vector2, direction: int)
 
 const SPIT_HEALTH := 40
-const SPIT_RANGE := 150.0
+const SPIT_RANGE := 130.0
 ## It backs away when the hero is closer than this, and walks up when farther
 ## than SPIT_RANGE.
 const TOO_CLOSE := 70.0

@@ -18,6 +18,7 @@ var _was_waiting := false
 func _init(hero: Hero) -> void:
 	_hero = hero
 	z_index = 2
+	visible = false
 
 
 func tick() -> void:

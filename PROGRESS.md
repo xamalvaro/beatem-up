@@ -12,7 +12,7 @@
 ### 2026-12-27: Parry and Spitter
 - Done: a tap on A (LB) within 10 ticks before a hit parries lunges, grabs and acid. The zombie is stunned long enough for a full combo, and acid flies back. A miss leaves him open for 24 ticks and takes the parry away for one second, shown by a bar over his head. The Spitter keeps its distance and spits acid that can be jumped or parried. One is in wave 2, two in wave 3.
 - Decided by Alvaro: both, from three options each, the cooldown, that acid can be parried, and a yes to the video.
-- Evidence: `tools/test.sh` presses parry on every tick around each attack, both ways.
+- Evidence: `tools/test.sh` presses parry on every tick around each attack, both ways. In 12 simulated runs each, random pressing won 0 to 2, only parrying won 0, and a simple player won 9. A fresh review found 5 problems, all fixed.
 - Merge danger: two-way door.
 ### 2026-12-27: Zombies get used to loose hits, and the axe breaks
 - Done: after 6 loose hits (neither a special nor the third move of a chain) zombies shrug off everything but those two, and they forget one every 2.5 seconds. An axe breaks after 10 swings that hit, and marks under the health bar show what is left.

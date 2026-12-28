@@ -75,6 +75,7 @@ func _init() -> void:
 	_finishers_need_a_landed_chain()
 	_longer_chains_hit_harder()
 	_finisher_chains_start_over()
+	_acid_details()
 	_ten_real_hits_break_the_axe()
 	_pressing_early_does_not_break_the_axe_mid_swing()
 	_loose_rule_corner_cases()
@@ -802,6 +803,8 @@ func _a_late_or_early_parry_fails(side: int) -> void:
 func _a_parry_gives_a_free_combo(side: int) -> void:
 	var arena := _parry_at(side, Zombie.State.LUNGE_WINDUP, 24)
 	arena.hero._loose_hits = Hero.LOOSE_LIMIT
+	arena.hero._recent = ["a", "a", "a"]
+	arena.hero._repeat_ticks = Hero.REPEAT_MEMORY
 	var landed := [0]
 	arena.hit_landed.connect(func(_at: Vector2, _hit: Hit) -> void: landed[0] += 1)
 	for i in 30:
@@ -826,7 +829,7 @@ func _spitters_keep_away_and_spit(side: int) -> void:
 
 
 func _acid_can_be_jumped_and_parried(side: int) -> void:
-	for distance: float in [60.0, 100.0, 140.0]:
+	for distance: float in [60.0, 100.0, Spitter.SPIT_RANGE]:
 		var jumped := 0
 		var parried := 0
 		for wait in 70:
@@ -840,6 +843,28 @@ func _acid_can_be_jumped_and_parried(side: int) -> void:
 				_check(not arena.zombies[-1].is_alive(), "parried acid kills the spitter (side %d, %d away, wait %d)" % [side, distance, wait])
 		_check(jumped >= 8, "acid from %d away can be jumped (side %d), %d ticks" % [distance, side, jumped])
 		_check(parried >= Hero.PARRY_WINDOW - 1, "acid from %d away can be parried (side %d), %d ticks" % [distance, side, parried])
+
+
+func _acid_details() -> void:
+	var still := _arena(1, 600.0)
+	still.add_spitter(300.0 + Spitter.SPIT_RANGE + 60.0)
+	_play(still, "5*400", 1)
+	_check(still.hero.health < Hero.MAX_HEALTH, "acid reaches a hero who waits where the spitter stops")
+	var busy := _acid_on_its_way(1, 100.0)
+	busy.combo_hits = 8
+	busy.zombies[0]._enter(Zombie.State.STUNNED)
+	busy.zombies[0]._stun_left = 500
+	busy.acids[0].send_back(1)
+	_play(busy, "5*40", 1)
+	_check(not busy.zombies[-1].is_alive(), "returned acid kills a spitter during a long combo too")
+	var crowd := _arena(1, 80.0, true)
+	crowd.zombies[0].attack_delay = 9999
+	for x: float in [330.0, 340.0]:
+		var spitter := crowd.add_spitter(x)
+		spitter.attack_delay = 9999
+		crowd.right_wall = 345.0 if x == 340.0 else crowd.right_wall
+	_play(crowd, "5*300", 1)
+	_check(crowd.zombies[0].position.x - 300.0 < Zombie.LUNGE_RANGE, "spitters don't keep other zombies waiting")
 
 
 func _acid_on_its_way(side: int, distance: float) -> Arena:

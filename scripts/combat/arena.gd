@@ -115,7 +115,7 @@ func _tick_zombies() -> void:
 	var queue: Array[Zombie] = []
 	for zombie in zombies:
 		attackers += int(zombie.is_attacking())
-		if zombie.is_alive():
+		if zombie.is_alive() and not zombie is Spitter:
 			queue.append(zombie)
 	queue.sort_custom(func(a: Zombie, b: Zombie) -> bool: return _distance(a) < _distance(b))
 	for zombie in zombies:
@@ -202,7 +202,7 @@ func _fly_acid() -> void:
 func _hit_with_acid(acid: Acid) -> void:
 	for zombie in zombies:
 		if zombie.is_alive() and zombie.can_be_hit() and acid.box().intersects(zombie.body_box()):
-			_apply(HeroMoves.acid_hit, zombie, acid.direction)
+			_apply(HeroMoves.acid_kill if zombie is Spitter else HeroMoves.acid_hit, zombie, acid.direction)
 			acid.splash()
 			return
 	if acid.position.x < left_wall - 40.0 or acid.position.x > right_wall + 40.0:

@@ -270,8 +270,9 @@ func try_parry(from_x: float) -> bool:
 	if from_x != position.x:
 		facing = 1 if from_x > position.x else -1
 	hitstop = PARRY_FREEZE
-	# It caught them off guard, so loose hits work again.
+	# It caught them off guard, so every attack works again.
 	_loose_hits = 0
+	_recent.clear()
 	_enter(State.PARRIED)
 	parried.emit(position + Vector2(9 * facing, -24))
 	return true

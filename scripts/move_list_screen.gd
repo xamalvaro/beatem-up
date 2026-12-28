@@ -88,7 +88,7 @@ func _draw_header() -> void:
 func _draw_footer() -> void:
 	KeyIcons.draw_key(_canvas, "r", Vector2(LEFT, 652), 34)
 	_write("the way he faces", Vector2(LEFT + 46, 676), 18, SOFT)
-	var x := 520.0
+	var x := 420.0
 	if KeyIcons.for_gamepad:
 		x = 1040.0
 	else:
@@ -98,7 +98,7 @@ func _draw_footer() -> void:
 			x += KeyIcons.draw_key(_canvas, key, Vector2(x, 652), 34) + 5.0
 			_write(KeyIcons.name_of(key, true), Vector2(x, 676), 18, TEXT)
 			x += 26.0 + 10.0 * KeyIcons.name_of(key, true).length()
-	x = maxf(x, 1052.0)
+	x = maxf(x, 1052.0) if KeyIcons.for_gamepad else x + 14.0
 	x += KeyIcons.draw_key(_canvas, "TAB", Vector2(x, 652), 34) + 8.0
 	_write("open / close", Vector2(x, 676), 18, SOFT)
 
