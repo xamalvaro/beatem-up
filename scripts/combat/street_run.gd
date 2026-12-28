@@ -146,7 +146,13 @@ func step(frame: InputFrame) -> void:
 
 ## The open door he stands at. Inside, that is the way out.
 func door_in_reach() -> bool:
-	return visit != null and visit.is_calm() and _is_at(visit.room.left + Room.EXIT) or _room_in_reach() != null
+	return _is_at_exit() or _room_in_reach() != null
+
+
+## The wall stops him past the middle of the exit, so all of that side counts.
+func _is_at_exit() -> bool:
+	return visit != null and visit.is_calm() and arena.hero.is_at_rest() \
+			and arena.hero.position.x <= visit.room.left + Room.EXIT + DOOR_REACH
 
 
 func _room_in_reach() -> Room:
