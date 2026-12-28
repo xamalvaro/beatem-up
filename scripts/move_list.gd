@@ -48,6 +48,17 @@ const AXE_FINISHERS: Array[Dictionary] = [
 	{"move": "rising_axe", "keys": ["r", "d", "dr", "+", "S"], "chain": true, "note": "launches, then jump"},
 	{"move": "axe_whirlwind", "keys": ["d", "dl", "l", "+", "D"], "chain": true, "note": "hits all around, then the axe flies off"},
 ]
+## Shown only while he has the sword, so it stays a surprise.
+const SPARDA_COMBOS: Array[Dictionary] = [
+	{"title": "Sword", "moves": ["sword_cut", "sword_rise", "sword_drop"], "keys": ["S", ">", "S", ">", "S"], "note": "wide cuts, the last one splits"},
+	{"title": "Scythe", "moves": ["scythe_hook", "scythe_back", "scythe_lift"], "keys": ["D", ">", "D", ">", "D"], "note": "hits both sides, then launches"},
+	{"title": "Demon whip", "moves": ["sword_cut", "whip_lash", "whip_yank"], "keys": ["S", ">", "D", ">", "S"], "note": "pulls in whoever is far away"},
+]
+const SPARDA_FINISHERS: Array[Dictionary] = [
+	{"title": "Greatsword slam", "moves": ["greatsword_slam"], "keys": ["r", "d", "dr", "+", "S"], "note": "cracks the street"},
+	{"title": "Spinning scythe", "moves": ["spinning_scythe"], "keys": ["d", "dl", "l", "+", "D"], "note": "throws everyone around him"},
+	{"title": "Devil's leash", "moves": ["devils_leash"], "keys": ["d", "dr", "r", "+", "S"], "note": "throws a whole line behind him"},
+]
 const GUN_CARDS: Array[Dictionary] = [
 	{"title": "Pick up a gun", "keys": ["E"], "note": "one big weapon, two small", "shows": "pickup"},
 	{"title": "Aim", "keys": ["F"], "note": "hold it, he stands still", "shows": "aim"},

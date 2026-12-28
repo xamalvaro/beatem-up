@@ -219,6 +219,7 @@ static func _build() -> Dictionary[String, Move]:
 	_add_gun_moves(moves)
 	_add_finishers(moves)
 	_add_axe_finishers(moves)
+	SpardaMoves.add_to(moves)
 	return moves
 
 
@@ -509,7 +510,7 @@ static func drawing_steps(weapon: CarriedWeapon) -> Array[Cel]:
 
 
 static func has_weapon_drawn(cel: Cel) -> bool:
-	return has_axe_drawn(cel) or cel.sheet in [HANDGUN_HIT, RIFLE_HIT]
+	return has_axe_drawn(cel) or cel.sheet in [HANDGUN_HIT, RIFLE_HIT, SpardaMoves.BLADE, SpardaMoves.WHIP]
 
 
 ## The axe is part of this drawing, so it isn't on his back.

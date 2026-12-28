@@ -53,6 +53,8 @@
 - **Room**: the inside of a building. Three are open in each block, and which ones changes every run.
 - **Piece**: a cupboard, box or machine in a room that he can search. It is empty more often than not.
 - **Ambush**: two zombies that come from both sides of a room. He can't search or leave until they are dead.
+- **Sparda's Sword**: the reward for trading with the pizza trader. The buttons of the combo pick its form: sword, scythe or whip. While he has it he is Dante, and can't use other weapons or wear armor.
+- **Pull**: a hit that brings a zombie to a set distance from him instead of pushing it away.
 - **Chief**: the boss at the end of the street, after wave 12. Hits hurt him but never stop him. He chops, swings low and charges, always in the same order.
 - **Stunned Chief**: what a parry does to him, longest for the charge. Only then does a one-hit kill hurt him, for an eighth of his health. Otherwise it bounces off.
 - **On fire**: the Chief from half health on. He is faster, and his chop and charge leave flames on the ground for about three seconds.
@@ -60,3 +62,5 @@
 - **Lash**: a blow with the hose, from far away. The low lash can be jumped, the high one can't. A parry of either stuns him.
 - **Thrown hose**: the Chief spins the hose over his head and throws it. It holds the hero and pulls him into a punch, unless he breaks free by mashing. It can be jumped or parried.
 - **Kneel**: the beaten Chief waits on one knee, glowing, until the hero ends it with E. That special kill is his alone and earns no bandage.
+- **Pizza trader**: the man with the shopping cart in one of a hundred rooms. He gives a slice of pizza for everything the hero carries and wears.
+- **Sword scene**: what happens after the trade, in named beats. The amulet and the delivery are the two kinds.

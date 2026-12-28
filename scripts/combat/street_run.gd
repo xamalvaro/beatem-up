@@ -81,6 +81,10 @@ func _init(luck_seed := 0) -> void:
 	luck.seed = luck_seed
 	for block in BLOCKS:
 		rooms.append_array(Room.pick_three(luck, block))
+	var fate := RandomNumberGenerator.new()
+	fate.seed = hash([luck_seed, "trader"])
+	for room in rooms:
+		room.roll_trader(fate)
 	for block in range(1, BLOCKS):
 		for center in WAVE_CENTERS:
 			var number := waves.size() + 1
@@ -114,6 +118,9 @@ func step(frame: InputFrame) -> void:
 	ticks += 1
 	if _secret.tick(frame) and not _secret_is_out:
 		_drop_bazooka()
+	# A trade after his gear was kept counts too, or another try would undo it.
+	if retry_gear and arena.hero.has_sparda and not retry_gear.has_sparda:
+		retry_gear = Gear.of(arena.hero)
 	if arena.hero.state == Hero.State.KNOCKED_OUT:
 		_end(State.LOST)
 	elif state == State.WALKING:
@@ -209,6 +216,14 @@ func view_left() -> float:
 		return _locked_center - VIEW / 2.0
 	var hero := arena.hero
 	return clampf(hero.position.x + hero.facing * 20.0 - VIEW / 2.0, _street_start, LENGTH - VIEW)
+
+
+## Goes straight to the pizza trader, with something to trade.
+func skip_to_trader(scene: SwordScene.Kind) -> void:
+	rooms[0].bring_trader(scene)
+	arena.hero.has_axe = true
+	arena.hero.wear(Hero.JACKET)
+	_go_inside(rooms[0])
 
 
 ## Goes straight to the last fight.

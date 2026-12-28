@@ -4,6 +4,7 @@ extends RefCounted
 
 signal searched(piece: Room.Piece)
 signal ambushed
+signal scene_started(scene: SwordScene)
 
 ## How long he holds pick up to look into something.
 const SEARCH_TICKS := 60
@@ -17,6 +18,8 @@ var room: Room
 var piece: Room.Piece
 var progress := 0
 var _arena: Arena
+## The trade, while it plays.
+var scene: SwordScene
 var _ambush_tick := 0
 var _arrived := 0
 
@@ -29,6 +32,13 @@ func _init(p_room: Room, arena: Arena) -> void:
 ## Call before the arena moves. Returns the input the fight gets: he kneels
 ## while he searches. A tap of the button still takes a weapon that lies there.
 func step(frame: InputFrame) -> InputFrame:
+	if scene:
+		if scene.tick():
+			scene = null
+		return InputFrame.new()
+	if can_trade() and "pickup" in frame.pressed:
+		_start_trade()
+		return InputFrame.new()
 	piece = _piece_in_reach()
 	if room.has_ambush:
 		_run_ambush()
@@ -48,9 +58,29 @@ func is_calm() -> bool:
 	return _arena.is_quiet() and (_ambush_tick == 0 or _arrived == AMBUSH.size())
 
 
+## Once he has the sword, the trader is gone from every room.
+func trader_is_here() -> bool:
+	return room.has_trader and scene == null and not _arena.hero.has_sparda
+
+
+func can_trade() -> bool:
+	var hero := _arena.hero
+	return trader_is_here() and hero.is_at_rest() and is_calm() \
+			and absf(hero.position.x - room.left - SwordScene.HERO_AT) <= SwordScene.REACH
+
+
+func _start_trade() -> void:
+	piece = null
+	progress = 0
+	room.has_trader = false
+	scene = SwordScene.new(room.trader_scene, _arena.hero, room.left)
+	room.has_unpaid_demon = scene.kind == SwordScene.Kind.DELIVERY
+	scene_started.emit(scene)
+
+
 func _piece_in_reach() -> Room.Piece:
 	var hero := _arena.hero
-	if not hero.is_at_rest() or not is_calm():
+	if not hero.is_at_rest() or not is_calm() or can_trade():
 		return null
 	var best: Room.Piece = null
 	for candidate in room.pieces:

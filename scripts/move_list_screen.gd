@@ -1,15 +1,17 @@
 class_name MoveListScreen
 extends MenuScreen
-## The move list: four pages of moves, each played by the hero next to its keys.
+## The move list: four pages of moves, and one more for Sparda's Sword, each played by the hero next to its keys.
 
-const PAGES: Array[String] = ["MOVES", "COMBOS", "WITH THE AXE", "WITH A GUN"]
+const PAGES: Array[String] = ["MOVES", "COMBOS", "WITH THE AXE", "WITH A GUN", "SPARDA'S SWORD"]
 const HINTS: Array[String] = [
 	"Hold down to crouch. Grabbed? Mash any button to break free.",
 	"Zombies shrug off repeats and loose hits. Do chains and specials.",
 	"It breaks after 10 hits. Dripping blood? The next hit sticks: kick.",
-	"Shots alone won't save you: mix them into combos."]
+	"Shots alone won't save you: mix them into combos.",
+	"The buttons pick its form. End any combo with a finisher. No other weapons and no armor."]
 const AXE_PAGE := 2
 const LAST_PAGE := 3
+const SPARDA_PAGE := 4
 const POWER: Array[Array] = [["2 hits", 0.66, "x2"], ["3 hits", 0.83, "x2.5"], ["4 hits", 1.0, "x3"]]
 const TAB_COLOR := Color("d63030")
 ## Skips most of the first rest, so something moves right away.
@@ -23,21 +25,30 @@ const GAP := 14.0
 const AXE_ROOM := 152.0
 
 var page := 0
+var _has_sparda := false
 var _tick := FIRST_TICK
 ## Only for the pictures.
 var _gun := Gun.handgun()
 
 
-func open() -> void:
+## Opens on the sword's page while he has it.
+func open(has_sparda := false) -> void:
 	visible = true
+	if has_sparda != _has_sparda:
+		page = SPARDA_PAGE if has_sparda else 0
+	_has_sparda = has_sparda
 	_tick = FIRST_TICK
 	_canvas.queue_redraw()
 
 
 func turn_page(by: int) -> void:
 	if by != 0:
-		page = clampi(page + by, 0, LAST_PAGE)
+		page = clampi(page + by, 0, _last_page())
 		_tick = FIRST_TICK
+
+
+func _last_page() -> int:
+	return SPARDA_PAGE if _has_sparda else LAST_PAGE
 
 
 func tick() -> void:
@@ -62,12 +73,14 @@ func _draw_page() -> void:
 			_draw_axe()
 		3:
 			_draw_guns()
+		SPARDA_PAGE:
+			_draw_sparda()
 	_draw_footer()
 
 
 func _draw_header() -> void:
 	var x := LEFT
-	for i in PAGES.size():
+	for i in _last_page() + 1:
 		var wide := KeyIcons.bold.get_string_size(PAGES[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 40.0
 		if i == page:
 			_canvas.draw_rect(Rect2(x, 26, wide, 42), TAB_COLOR)
@@ -94,6 +107,7 @@ func _draw_footer() -> void:
 	x = maxf(x, 1052.0) if KeyIcons.for_gamepad else x + 14.0
 	x += KeyIcons.draw_key(_canvas, "TAB", Vector2(x, 652), 34) + 8.0
 	_write("open / close", Vector2(x, 676), 18, SOFT)
+	_write("For testing: P goes straight to the pizza trader. Press it again for his other scene.", Vector2(LEFT, 708), 16, SOFT, ThemeDB.fallback_font)
 
 
 func _draw_special_action(entry: Dictionary, cels: Array[Cel], card: Rect2) -> void:
@@ -156,6 +170,31 @@ func _draw_guns() -> void:
 		_write(note[1], box.position + Vector2(24, 92), 18, SOFT, ThemeDB.fallback_font)
 		var wide := KeyIcons.draw_row(_canvas, note[2], box.position + Vector2(24, 110), KEY)
 		_write(note[3], box.position + Vector2(36 + wide, 135), 18, SOFT, ThemeDB.fallback_font)
+
+
+func _draw_sparda() -> void:
+	var size := Vector2((WIDE - 2.0 * GAP) / 3.0, 235)
+	for row in 2:
+		var entries := MoveList.SPARDA_COMBOS if row == 0 else MoveList.SPARDA_FINISHERS
+		for i in entries.size():
+			var entry := entries[i]
+			var card := Rect2(Vector2(LEFT, TOP) + Vector2(i, row) * (size + Vector2(GAP, GAP)), size)
+			_box(card, row == 1)
+			_write(entry.title, card.position + Vector2(18, 32), 22, GOLD if row == 1 else TEXT)
+			KeyIcons.draw_row(_canvas, entry.keys, card.position + Vector2(18, 44), 30)
+			_write(entry.note, card.position + Vector2(18, 222), 17, SOFT, ThemeDB.fallback_font)
+			var cels: Array[Cel] = []
+			for id: String in entry.moves:
+				var move := HeroMoves.named(id)
+				cels += move.startup + move.active + move.recovery
+			var cel := MoveLoop.play(cels, _tick, SpardaMoves.ready_at(SpardaMoves.READY_TICKS))
+			_draw_sword_cel(cel, card.position + Vector2(size.x * 0.46, 196))
+
+
+func _draw_sword_cel(cel: Cel, feet: Vector2) -> void:
+	var size := Vector2(cel.size, cel.size)
+	var place := Rect2(feet + Vector2(-cel.middle, cel.below - cel.size) * 1.5, size * 1.5)
+	_canvas.draw_texture_rect_region(cel.sheet, place, Rect2(Vector2(cel.column, cel.row) * cel.size, size))
 
 
 func _draw_gun_picture(what: String, feet: Vector2) -> void:

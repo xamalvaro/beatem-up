@@ -13,6 +13,8 @@ var mirrored: bool
 var size := SIZE
 ## The column of the drawing that stands on the fighter's position.
 var middle := 16
+## How much of the drawing goes below the fighter's feet.
+var below := 0
 ## A second drawing on top, such as the axe in the hero's hands.
 var overlay: Cel
 

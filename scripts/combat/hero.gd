@@ -2,7 +2,7 @@ class_name Hero
 extends Fighter
 ## The player's firefighter. Feed it one InputFrame per tick.
 
-enum State { FREE, PRE_JUMP, AIR, ATTACK, LAND, DOWN, STUCK, HURT, GRABBED, KNOCKED_OUT, PARRY, PARRIED, AIM, SWAP, BANDAGE, SPECIAL_KILL }
+enum State { FREE, PRE_JUMP, AIR, ATTACK, LAND, DOWN, STUCK, HURT, GRABBED, KNOCKED_OUT, PARRY, PARRIED, AIM, SWAP, BANDAGE, SPECIAL_KILL, SCENE }
 
 const WALK_SPEED := 1.75
 const JUMP_SPEED := -5.2
@@ -123,6 +123,7 @@ signal bullets_changed(gun: Gun)
 signal parried(at: Vector2)
 signal special_kill_started(zombie: Zombie)
 signal bandage_earned
+signal sparda_taken
 
 var state := State.FREE
 var health := MAX_HEALTH
@@ -131,6 +132,9 @@ var safe_ticks := 0
 var parry_cooldown := 0
 var _free_parry_ticks := 0
 var has_axe := false
+## He is Dante, with Sparda's Sword in both hands: no other weapon and no armor.
+var has_sparda := false
+var _sparda_ready_ticks := 0
 ## Set by the Arena while an axe lies close enough to grab.
 var axe_in_reach: AxePickup
 var gun: Gun
@@ -285,7 +289,7 @@ func tick(frame: InputFrame) -> void:
 
 
 func can_be_attacked() -> bool:
-	return safe_ticks == 0 and state not in [State.HURT, State.GRABBED, State.KNOCKED_OUT, State.PARRIED, State.SPECIAL_KILL]
+	return safe_ticks == 0 and state not in [State.HURT, State.GRABBED, State.KNOCKED_OUT, State.PARRIED, State.SPECIAL_KILL, State.SCENE]
 
 
 ## Helpless for a while, which draws the zombies in.
@@ -421,6 +425,25 @@ func _start_special_kill() -> void:
 	special_kill_started.emit(prey)
 
 
+## While a scene plays he only does what the scene shows.
+func start_scene() -> void:
+	velocity = Vector2.ZERO
+	safe_ticks = 0
+	_enter(State.SCENE)
+
+
+func show_scene(cel: Cel) -> void:
+	modulate.a = 1.0
+	_show_holding(cel)
+
+
+func end_scene() -> void:
+	# The presses made during the scene are gone.
+	history.forget_presses()
+	history.forget_button("pickup")
+	_enter(State.FREE)
+
+
 func show_special_kill(cel: Cel) -> void:
 	modulate.a = 1.0
 	_show_body(cel)
@@ -502,6 +525,11 @@ func can_hit(target: Fighter) -> bool:
 	return target not in _hit_targets and not (_contact and move.hit.one_target)
 
 
+## A hit with Sparda's Sword stops everyone, not only him and the zombie.
+func stops_the_fight() -> bool:
+	return has_sparda and state == State.ATTACK and hitstop > 0 and SpardaMoves.uses_sword(move)
+
+
 func on_hit_landed(target: Fighter) -> void:
 	_hit_targets.append(target)
 	if not _contact:
@@ -556,8 +584,22 @@ func small_room() -> int:
 	return SMALL_ROOM + (PANTS_ROOM if PANTS in armor else 0)
 
 
+func give_everything_away() -> void:
+	stowed.clear()
+	armor.clear()
+	_wish_ticks = 0
+	_let_go()
+
+
+## Costs everything he carries and wears.
+func take_sparda() -> void:
+	give_everything_away()
+	has_sparda = true
+	sparda_taken.emit()
+
+
 func wear(id: String) -> void:
-	if id not in armor:
+	if id not in armor and not has_sparda:
 		armor.append(id)
 
 
@@ -976,6 +1018,8 @@ func _act_on(press: InputHistory.Press, frame: InputFrame, from: Move) -> bool:
 		return false
 	if _can_swing():
 		next = HeroMoves.WITH_AXE.get(next, next)
+	elif has_sparda:
+		next = SpardaMoves.INSTEAD_OF.get(next, next)
 	_last_press = press
 	var step := _chain_step + 1 if from and from.chains.has(command) else 0
 	_start(HeroMoves.named(next), facing if cancelling else _aim(frame))
@@ -1039,7 +1083,10 @@ func _start(new_move: Move, new_facing: int) -> void:
 	power = 1.0
 	if new_move.finisher != "" and _chain_hits >= FINISHER_CHAIN:
 		var with_axe := _can_swing() and new_move.axe_finisher != ""
-		new_move = HeroMoves.named(new_move.axe_finisher if with_axe else new_move.finisher)
+		var finisher := new_move.axe_finisher if with_axe else new_move.finisher
+		if has_sparda and new_move.sword_finisher != "":
+			finisher = new_move.sword_finisher
+		new_move = HeroMoves.named(finisher)
 		power += FINISHER_POWER * mini(_chain_hits, FINISHER_MAX_CHAIN)
 	_enter(State.ATTACK)
 	move = new_move
@@ -1055,6 +1102,7 @@ func _start(new_move: Move, new_facing: int) -> void:
 	if not new_move.is_air:
 		velocity = Vector2.ZERO
 	_draw_axe_for(new_move)
+	_sparda_ready_ticks = SpardaMoves.READY_TICKS if SpardaMoves.uses_sword(new_move) else 0
 	move_started.emit(new_move)
 
 
@@ -1089,6 +1137,9 @@ func _show() -> void:
 				_show_body(Cel.at(HeroMoves.run, _state_tick, true))
 			elif has_axe and _axe_in_hands:
 				_show_putting_axe_away()
+			elif has_sparda and _sparda_ready_ticks > 0:
+				_sparda_ready_ticks -= 1
+				_show_holding(SpardaMoves.ready_at(_sparda_ready_ticks))
 			else:
 				_show_body(Cel.at(HeroMoves.idle, _state_tick, true))
 		State.PRE_JUMP:
@@ -1191,6 +1242,10 @@ func _show_holding(cel: Cel) -> void:
 ## The big weapon on his back, and the small ones on his hips.
 func _on_body(cel: Cel, hands_full: bool) -> Array[HeldCel]:
 	var shown: Array[HeldCel] = []
+	if has_sparda:
+		if not hands_full:
+			shown.append(SpardaMoves.on_back(cel))
+		return shown
 	var small := 0
 	var carried := weapons()
 	for i in carried.size():
@@ -1217,6 +1272,8 @@ func _on_back(cel: Cel, weapon: CarriedWeapon) -> HeldCel:
 
 
 func _sheets_for(cel: Cel) -> Array[Texture2D]:
+	if has_sparda:
+		return [SpardaMoves.DANTE.get(cel.sheet, cel.sheet)]
 	return HeroClothes.layers(cel.sheet, armor, _carries_big())
 
 
