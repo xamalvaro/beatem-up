@@ -478,6 +478,13 @@ func get_grabbed(zombie: Zombie) -> bool:
 	return true
 
 
+## The grab ends without breaking free, because a blow follows.
+func let_go() -> void:
+	_grabber = null
+	safe_ticks = 0
+	_enter(State.FREE)
+
+
 ## Returns false when there is nothing to heal.
 func heal(amount: int) -> bool:
 	if health >= MAX_HEALTH or state == State.KNOCKED_OUT:

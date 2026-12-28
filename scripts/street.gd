@@ -2,6 +2,8 @@ extends Node2D
 ## The game screen: draws a StreetRun, follows the hero, and starts it over.
 
 const GROUND_Y := 142.0
+## A little behind the fighters.
+const HYDRANT_Y := 126.0
 const CAMERA_SPEED := 0.12
 const SHAKE_FADE := 0.82
 const HURT_SHAKE := 3.0
@@ -24,6 +26,7 @@ var _camera := Camera2D.new()
 var _backdrop := StreetBackdrop.new()
 var _room_backdrop := RoomBackdrop.new()
 var _open_doors: OpenDoors
+var _hydrant: Hydrant
 var _room_prompt: RoomPrompt
 var _dark := ColorRect.new()
 var _hud: CombatHud
@@ -128,13 +131,14 @@ func _physics_process(_delta: float) -> void:
 	_hud.tick(run.arena.combo_hits > 0)
 	_camera.position.x = lerpf(_camera.position.x, run.view_left(), CAMERA_SPEED)
 	_backdrop.tick(_camera.position.x)
+	_hydrant.tick()
 	_shake *= SHAKE_FADE
 	_camera.offset = Vector2(randf_range(-_shake, _shake), randf_range(-_shake, _shake))
 	_move_closer()
 	if run.state in [StreetRun.State.WON, StreetRun.State.LOST]:
 		_ended_for += 1
 		if _ended_for > RESTART_DELAY and _button_pressed:
-			_start_run()
+			_try_again()
 	_button_pressed = false
 
 
@@ -170,16 +174,30 @@ func _tick_bag() -> void:
 		_bag.visible = false
 
 
+## After losing to the Chief he goes on from a later wave. Holding restart
+## always goes back to the start of the street.
+func _try_again() -> void:
+	var lost := run if run.can_retry() else null
+	_start_run()
+	if lost:
+		run.retry(lost)
+		_show_place()
+
+
 func _start_run() -> void:
 	_restart.wait_for_release()
 	if run:
 		run.arena.queue_free()
 		_open_doors.queue_free()
+		_hydrant.queue_free()
 		_hud.queue_free()
 	_ended_for = 0
 	run = StreetRun.new(randi())
 	_open_doors = OpenDoors.new(run.rooms)
 	_backdrop.add_child(_open_doors)
+	_hydrant = Hydrant.new()
+	_hydrant.position = Vector2(StreetRun.HYDRANT_AT, HYDRANT_Y)
+	_backdrop.add_child(_hydrant)
 	_hud = CombatHud.new()
 	add_child(_hud)
 	var arena := run.arena
@@ -297,6 +315,9 @@ func _on_chief_arrived(chief: Chief) -> void:
 		_shake = maxf(_shake, CHOP_SHAKE)
 		_sparks.burst(at, true))
 	chief.caught_fire.connect(func() -> void: _shake = ROAR_SHAKE)
+	chief.took_hose.connect(func() -> void:
+		_hydrant.lose_hose()
+		_shake = ROAR_SHAKE)
 	chief.fell_to_his_knees.connect(func() -> void: _shake = ROAR_SHAKE)
 
 
@@ -345,10 +366,15 @@ func _on_scene_beat(beat: String) -> void:
 
 func _on_ended(won: bool) -> void:
 	var seconds := run.ticks / 60
+	var next := "Press any button to try again"
+	if won:
+		next = "Press any button to play again"
+	elif run.can_retry():
+		next = "Press any button to try again from wave %d" % StreetRun.RETRY_WAVE
 	_hud.show_end(
 		"STREET CLEAR" if won else "KNOCKED OUT",
 		"Time %d:%02d     Best combo %d" % [seconds / 60, seconds % 60, run.best_combo],
-		"Press any button to play again" if won else "Press any button to try again")
+		next)
 
 
 func _on_hit_landed(at: Vector2, hit: Hit) -> void:
