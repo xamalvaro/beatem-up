@@ -13,6 +13,8 @@ signal hit_shrugged_off(at: Vector2)
 signal bullet_flew(gun: Gun, from: Vector2, to: Vector2)
 signal exploded(at: Vector2)
 signal special_kill_landed(at: Vector2)
+## The Chief can't be killed in one hit, and has to be stunned to feel it at all.
+signal hit_bounced_off(at: Vector2)
 
 ## Fighters stay this far inside the edges of the screen or street.
 const EDGE := 12.0
@@ -53,6 +55,7 @@ var armor: Array[ArmorPickup] = []
 var thrown_axes: Array[ThrownAxe] = []
 var acids: Array[Acid] = []
 var rockets: Array[Rocket] = []
+var fires: Array[StreetFire] = []
 var combo_hits := 0
 var combo_damage := 0
 var left_wall := EDGE
@@ -87,6 +90,14 @@ func add_spitter(x: float) -> Spitter:
 	spitter.spat.connect(_on_spat)
 	_add(spitter, x)
 	return spitter
+
+
+func add_chief(x: float) -> Chief:
+	var chief := Chief.new()
+	chief.fire_dropped.connect(_on_fire_dropped)
+	chief.fell_to_his_knees.connect(_put_fires_out)
+	_add(chief, x)
+	return chief
 
 
 func _add(zombie: Zombie, x: float) -> Zombie:
@@ -150,6 +161,7 @@ func step(frame: InputFrame) -> void:
 	_pick_up_supplies()
 	_land_zombie_strikes()
 	_fly_acid()
+	_burn()
 	_clear_the_dead()
 	if combo_hits > 0 and not zombies.any(func(zombie: Zombie) -> bool: return zombie.is_reeling()):
 		combo_hits = 0
@@ -184,9 +196,12 @@ func _find_prey() -> Zombie:
 
 func _on_special_kill_started(zombie: Zombie) -> void:
 	zombie.start_special_kill()
-	special_kill = SpecialKill.new(SpecialKill.ALL[next_kill], hero, zombie, left_wall, right_wall)
+	if zombie is Chief:
+		special_kill = ChiefKill.new(hero, zombie, left_wall, right_wall)
+	else:
+		special_kill = SpecialKill.new(SpecialKill.ALL[next_kill], hero, zombie, left_wall, right_wall)
+		next_kill = (next_kill + 2) % SpecialKill.ALL.size()
 	special_kill.landed.connect(special_kill_landed.emit)
-	next_kill = (next_kill + 2) % SpecialKill.ALL.size()
 	for other in zombies:
 		other.attack_delay = maxi(other.attack_delay, SPECIAL_KILL_MERCY)
 
@@ -352,9 +367,35 @@ func _land_zombie_strikes() -> void:
 		if zombie.is_striking() and zombie.strike_box().intersects(hero.body_box()):
 			if hero.try_parry(zombie.position.x):
 				zombie.get_parried(-zombie.facing)
-			elif hero.take_hit(Zombie.LUNGE_DAMAGE, zombie.facing, STRIKE_FREEZE):
+			elif hero.take_hit(zombie.strike_damage(), zombie.facing, STRIKE_FREEZE):
 				zombie.on_strike_landed(STRIKE_FREEZE)
 				hero_hurt.emit(hero.position + Vector2(0, -18))
+
+
+func _on_fire_dropped(x: float) -> void:
+	if x < left_wall or x > right_wall:
+		return
+	var fire := StreetFire.new(x)
+	fires.append(fire)
+	add_child(fire)
+
+
+func _put_fires_out() -> void:
+	for fire in fires:
+		fire.die_down()
+
+
+func _burn() -> void:
+	for i in range(fires.size() - 1, -1, -1):
+		var fire := fires[i]
+		fire.tick()
+		if fire.is_gone():
+			fires.remove_at(i)
+			fire.queue_free()
+		elif fire.is_hot() and fire.box().intersects(hero.body_box()):
+			var away := 1 if hero.position.x >= fire.position.x else -1
+			if hero.take_hit(StreetFire.DAMAGE, away, STRIKE_FREEZE):
+				hero_hurt.emit(hero.position + Vector2(0, -10))
 
 
 func _on_spat(from: Vector2, direction: int) -> void:
@@ -469,7 +510,11 @@ func _apply(hit: Hit, zombie: Zombie, away: int, power := 1.0) -> void:
 	var scale_by := clampf(1.0 - DAMAGE_FALLOFF * (combo_hits - 1), MIN_DAMAGE_SCALE, 1.0)
 	if hit.kills or power > 1.0:
 		scale_by = power
-	var damage := maxi(roundi(hit.damage * scale_by), 1)
+	var damage := zombie.damage_from(hit, maxi(roundi(hit.damage * scale_by), 1))
+	if damage == 0:
+		zombie.shrug_off(hero, false)
+		hit_bounced_off.emit(zombie.position + Vector2(-5 * away, -18))
+		return
 	zombie.take_hit(hit, damage, away)
 	combo_hits += 1
 	combo_damage += damage
@@ -493,7 +538,7 @@ func _push_bodies_apart() -> void:
 		if solid:
 			var gap := zombie.position.x - hero.position.x
 			var side := signf(gap) if gap != 0.0 else float(hero.facing)
-			zombie.position.x += side * minf(_overlap(zombie), PUSH_ZOMBIE)
+			zombie.position.x += side * minf(_overlap(zombie), 0.0 if zombie.is_heavy else PUSH_ZOMBIE)
 			_keep_on_street(zombie)
 			var hero_push := minf(_overlap(zombie), hero_push_left)
 			hero.position.x -= side * hero_push

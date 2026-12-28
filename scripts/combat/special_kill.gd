@@ -173,14 +173,27 @@ func _place() -> void:
 	var not_there_yet := maxf(1.0 - float(_tick + 1) / SLIDE_TICKS, 0.0)
 	_hero.position = _origin + Vector2(step[1] * _way - _shift * not_there_yet, step[2])
 	_hero.facing = -_way if step[3] else _way
-	_hero.show_special_kill(Cel.new(HeroMoves.KILLS, _kill["row"], column))
+	_hero.show_special_kill(_hero_cel(column))
 	_zombie.position = _origin + Vector2(step[4] * _way + _off_by * not_there_yet, step[5])
 	_zombie.facing = -_way
 	_zombie.z_index = 2 if step[6] else 0
 	var head: HeldCel = null
 	if step.size() > 7:
-		var drawing := Cel.new(Zombie.HEADS, int(_zombie is Spitter), step[7])
-		drawing.size = HEAD_SIZE
-		drawing.middle = HEAD_SIZE / 2
-		head = HeldCel.new(drawing, Vector2(step[4] - step[8], step[9] - step[5] + HEAD_SIZE / 2))
-	_zombie.show_special_kill(Cel.new(Zombie.KILLS, _kill["row"], column), head)
+		var drawing := _head_cel(step[7])
+		head = HeldCel.new(drawing, Vector2(step[4] - step[8], step[9] - step[5] + drawing.size / 2))
+	_zombie.show_special_kill(_zombie_cel(column), head)
+
+
+func _hero_cel(column: int) -> Cel:
+	return Cel.new(HeroMoves.KILLS, _kill["row"], column)
+
+
+func _zombie_cel(column: int) -> Cel:
+	return Cel.new(Zombie.KILLS, _kill["row"], column)
+
+
+func _head_cel(column: int) -> Cel:
+	var cel := Cel.new(Zombie.HEADS, int(_zombie is Spitter), column)
+	cel.size = HEAD_SIZE
+	cel.middle = HEAD_SIZE / 2
+	return cel

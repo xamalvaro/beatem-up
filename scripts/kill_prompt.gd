@@ -4,6 +4,7 @@ extends Node2D
 
 const KEY_SIZE := 11.0
 const TOO_FAR := 0.45
+const ABOVE_HEAD := 16.0
 
 var _arena: Arena
 var _tick := 0
@@ -21,7 +22,7 @@ func tick() -> void:
 	visible = zombie != null
 	if zombie:
 		var is_ready := _arena.hero.can_special_kill()
-		position = zombie.position + Vector2(0, -44 - (_tick / 8 % 2 if is_ready else 0))
+		position = zombie.position + Vector2(0, -ABOVE_HEAD - zombie.height - (_tick / 8 % 2 if is_ready else 0))
 		modulate.a = 1.0 if is_ready else TOO_FAR
 		if not was_visible:
 			reset_physics_interpolation()
