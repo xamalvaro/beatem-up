@@ -49,3 +49,7 @@
 - **Secret code**: up, up, down, down, left, right, left, right, D, S. Drops the bazooka, once per street run.
 - **Move list**: the four screens that show each move with its keys. The fight waits while it is open.
 - **Input display**: the row at the top of the screen with the player's last inputs and how many ticks each was held.
+- **Block**: one length of the street, with the same buildings each time. The street has four.
+- **Room**: the inside of a building. Three are open in each block, and which ones changes every run.
+- **Piece**: a cupboard, box or machine in a room that he can search. It is empty more often than not.
+- **Ambush**: two zombies that come from both sides of a room. He can't search or leave until they are dead.

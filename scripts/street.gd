@@ -14,10 +14,16 @@ const KILL_SHAKE := 4.0
 const RESTART_DELAY := 70
 ## The same as the dead zone of the actions.
 const STICK_MOVED := 0.4
+## How long the dark after a door takes to clear.
+const FADE_TICKS := 18
 
 var run: StreetRun
 var _camera := Camera2D.new()
 var _backdrop := StreetBackdrop.new()
+var _room_backdrop := RoomBackdrop.new()
+var _open_doors: OpenDoors
+var _room_prompt: RoomPrompt
+var _dark := ColorRect.new()
 var _hud: CombatHud
 var _move_list := MoveListScreen.new()
 var _bag := BagScreen.new()
@@ -40,6 +46,13 @@ func _ready() -> void:
 	# Read each key the moment it changes instead of once per drawn frame.
 	Input.use_accumulated_input = false
 	add_child(_backdrop)
+	add_child(_room_backdrop)
+	var dark_layer := CanvasLayer.new()
+	dark_layer.add_child(_dark)
+	add_child(dark_layer)
+	_dark.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_dark.color = Color.BLACK
+	_dark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_camera.anchor_mode = Camera2D.ANCHOR_MODE_FIXED_TOP_LEFT
 	add_child(_camera)
 	add_child(_move_list)
@@ -90,6 +103,8 @@ func _physics_process(_delta: float) -> void:
 	_weapon_bar.tick()
 	_bandage_meter.tick()
 	_kill_prompt.tick()
+	_room_prompt.tick()
+	_dark.modulate.a = maxf(_dark.modulate.a - 1.0 / FADE_TICKS, 0.0)
 	_hud.show_spare_bullets(run.arena.hero.bag_bullets)
 	_hud.tick(run.arena.combo_hits > 0)
 	_camera.position.x = lerpf(_camera.position.x, run.view_left(), CAMERA_SPEED)
@@ -129,9 +144,12 @@ func _start_run() -> void:
 	_restart.wait_for_release()
 	if run:
 		run.arena.queue_free()
+		_open_doors.queue_free()
 		_hud.queue_free()
 	_ended_for = 0
-	run = StreetRun.new()
+	run = StreetRun.new(randi())
+	_open_doors = OpenDoors.new(run.rooms)
+	_backdrop.add_child(_open_doors)
 	_hud = CombatHud.new()
 	add_child(_hud)
 	var arena := run.arena
@@ -157,6 +175,8 @@ func _start_run() -> void:
 	arena.add_child(_bandage_meter)
 	_kill_prompt = KillPrompt.new(arena)
 	arena.add_child(_kill_prompt)
+	_room_prompt = RoomPrompt.new(run, GROUND_Y)
+	arena.add_child(_room_prompt)
 	arena.next_kill = randi() % SpecialKill.ALL.size()
 	arena.special_kill_landed.connect(_on_special_kill_landed)
 	arena.hero.bandage_earned.connect(_hud.show_big.bind("+1 BANDAGE"))
@@ -179,12 +199,31 @@ func _start_run() -> void:
 	arena.combo_changed.connect(_hud.show_combo)
 	arena.hero.move_started.connect(_hud.show_move)
 	arena.hero.health_changed.connect(_hud.show_health)
+	run.went_inside.connect(_on_went_inside)
+	run.went_outside.connect(_show_place)
 	run.wave_started.connect(_on_wave_started)
 	run.wave_cleared.connect(_on_wave_cleared)
 	run.ended.connect(_on_ended)
+	_show_place()
+	_dark.modulate.a = 0.0
+
+
+## Cuts to the room he is in, or to the street, out of the dark.
+func _show_place() -> void:
+	_room_backdrop.show_room(run.visit.room if run.visit else null)
+	_backdrop.visible = run.visit == null
+	_dark.modulate.a = 1.0
 	_camera.position.x = run.view_left()
 	_camera.reset_physics_interpolation()
 	_backdrop.jump_to(_camera.position.x)
+
+
+func _on_went_inside(visit: RoomVisit) -> void:
+	visit.searched.connect(func(piece: Room.Piece) -> void:
+		_room_prompt.tell(visit.room, piece)
+		_room_backdrop.queue_redraw())
+	visit.ambushed.connect(func() -> void: _hud.show_banner("AMBUSH!", false))
+	_show_place()
 
 
 ## Where the axe head is in the zombie it is stuck in.

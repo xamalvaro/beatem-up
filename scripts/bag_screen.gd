@@ -86,7 +86,7 @@ func _can_use(place: Place) -> bool:
 
 
 func _can_drop(place: Place) -> bool:
-	return place.weapon != null and _hero.can_let_go()
+	return place.weapon != null and _hero.is_at_rest()
 
 
 func _places() -> Array[Place]:

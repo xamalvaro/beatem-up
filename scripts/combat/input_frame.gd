@@ -9,6 +9,8 @@ var direction := Vector2i.ZERO
 var pressed: Array[String] = []
 ## Every button that is down. Only the input display uses it.
 var held: Array[String] = []
+## Set by a search in a room, not by the player.
+var is_kneeling := false
 
 
 static func create(p_direction := Vector2i.ZERO, p_pressed: Array[String] = [], p_held := p_pressed) -> InputFrame:

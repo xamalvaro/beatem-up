@@ -107,6 +107,8 @@ func _init() -> void:
 	_mixing_keeps_hits_fresh()
 	_only_one_zombie_answers_a_shrug()
 	_mashing_one_command_loses_the_street()
+	_rooms_open_and_close()
+	_ambushes()
 	_patient_chops_lose_the_street()
 	_he_carries_two_small_weapons()
 	_supplies_go_in_the_bag()
@@ -1983,16 +1985,23 @@ func _a_zombie_at_the_edge_can_be_hit() -> void:
 
 func _the_street_can_be_won() -> void:
 	var run := _street()
-	var seen_alive := 0
-	for i in 60 * 60 * 5:
+	var too_many := 0
+	var most_spitters := 0
+	for i in 60 * 60 * 25:
 		if run.state == StreetRun.State.WON:
 			break
 		run.arena.hero.health = Hero.MAX_HEALTH
 		run.step(_simple_player(run.arena, i))
-		seen_alive = maxi(seen_alive, run.arena.zombies.filter(func(z: Zombie) -> bool: return z.is_alive()).size())
+		var alive := run.arena.zombies.filter(func(z: Zombie) -> bool: return z.is_alive())
+		too_many += int(alive.size() > run.waves[run.wave_index].max_alive)
+		most_spitters = maxi(most_spitters, alive.filter(func(z: Zombie) -> bool: return z is Spitter).size())
 	_check(run.state == StreetRun.State.WON, "a simple player reaches the end, got to wave %d" % (run.wave_index + 1))
 	_check(run.view_left() == run.waves[-1].center - StreetRun.VIEW / 2.0, "the camera stays put after winning")
-	_check(seen_alive <= StreetRun.MAX_ALIVE, "never more than %d zombies at once, saw %d" % [StreetRun.MAX_ALIVE, seen_alive])
+	_check(run.waves.size() == 12, "the street has 12 waves")
+	for i in range(1, run.waves.size()):
+		_check(run.waves[i].arrivals.size() > run.waves[i - 1].arrivals.size(), "wave %d has more zombies than the one before" % (i + 1))
+	_check(too_many == 0, "never more zombies at once than the wave allows")
+	_check(most_spitters == 3, "up to 3 Spitters at once, saw %d" % most_spitters)
 
 
 func _the_street_can_be_lost() -> void:
@@ -2003,6 +2012,199 @@ func _the_street_can_be_lost() -> void:
 		run.step(InputFrame.create(Vector2i(1 if run.state == StreetRun.State.WALKING else 0, 0)))
 	_check(run.state == StreetRun.State.LOST, "standing still loses")
 	_check(ends[0] == 1, "the end is announced once, got %d" % ends[0])
+
+
+func _rooms_open_and_close() -> void:
+	var seen := {}
+	var loot := 0
+	var traps := 0
+	for luck in 400:
+		var run := StreetRun.new(luck)
+		if luck == 0:
+			_check(run.rooms.size() == 3 * StreetRun.BLOCKS, "three doors are open in every block")
+		for room in run.rooms:
+			seen[room.id] = true
+			traps += int(room.has_ambush)
+			for piece in room.pieces:
+				loot += int(piece.loot != Room.Loot.NOTHING)
+		run.arena.free()
+	_check(seen.size() == 7, "every room comes up sooner or later, saw %d" % seen.size())
+	_check(absi(loot - 900 * StreetRun.BLOCKS) < 300, "about a quarter of the furniture holds something, %d of 14400" % loot)
+	_check(absi(traps - 396 * StreetRun.BLOCKS) < 150, "about a third of the rooms are a trap, %d of 4800" % traps)
+	for group: Dictionary in Room.GROUPS:
+		for id: String in group:
+			_visit_room(id)
+
+
+## Goes in, searches everything and leaves again.
+func _visit_room(id: String) -> void:
+	var run := _street_with(id)
+	var room := run.rooms.filter(func(open: Room) -> bool: return open.id == id)[0] as Room
+	for piece in room.pieces:
+		piece.loot = Room.Loot.NOTHING
+		_check(piece.center() > StreetRun.VIEW * 0.1 and piece.center() < StreetRun.VIEW - Arena.EDGE - 2.0, "%s: he can stand at every piece" % id)
+	room.has_ambush = false
+	room.pieces[0].loot = Room.Loot.BULLETS
+	room.pieces[1].loot = Room.Loot.HANDGUN
+	var hero := run.arena.hero
+	hero.position.x = room.door + 4.0
+	run.wave_index = run.waves.size() - 1
+	for i in StreetRun.DOOR_TICKS - 1:
+		run.step(InputFrame.create(Vector2i.UP))
+	_check(run.visit == null, "%s: a tap up isn't enough to go in" % id)
+	run.step(InputFrame.create(Vector2i.UP))
+	_check(run.state == StreetRun.State.INSIDE and run.visit.room == room, "%s: holding up goes in" % id)
+	_check(run.view_left() == room.left and hero.position.x > room.left, "%s: the camera shows the room" % id)
+	for i in 60:
+		run.step(InputFrame.create(Vector2i.UP))
+	_check(run.visit != null, "%s: keeping up held doesn't take him back out" % id)
+	run.step(InputFrame.new())
+	var bullets := hero.bag_bullets
+	for i in 3:
+		_walk_to(run, room.left + room.pieces[i].center())
+		for t in RoomVisit.SEARCH_TICKS - 1:
+			run.step(InputFrame.create(Vector2i.ZERO, [], ["pickup"]))
+		_check(not room.pieces[i].is_searched, "%s: searching takes a second" % id)
+		run.step(InputFrame.create(Vector2i.ZERO, [], ["pickup"]))
+		_check(room.pieces[i].is_searched, "%s: piece %d opens" % [id, i])
+		run.step(InputFrame.new())
+		if i == 0:
+			_check(hero.bag_bullets > bullets, "%s: he gets the bullets he finds" % id)
+		if i == 1:
+			_check(hero.gun_in_reach != null, "%s: the gun he finds lies in front of him" % id)
+			run.step(InputFrame.create(Vector2i.ZERO, ["pickup"]))
+			for t in 60:
+				run.step(InputFrame.new())
+			_check(hero.gun != null or not hero.stowed.is_empty(), "%s: he can take the gun" % id)
+	_check(run.arena.zombies.is_empty(), "%s: a safe room stays empty" % id)
+	_walk_to(run, room.left + Room.EXIT)
+	for i in StreetRun.DOOR_TICKS:
+		run.step(InputFrame.create(Vector2i.UP))
+	_check(run.visit == null and run.state == StreetRun.State.WALKING and hero.position.x == room.door, "%s: he comes out at the same door" % id)
+	_check(run.arena.right_wall > StreetRun.VIEW, "%s: the street is open again" % id)
+	run.step(InputFrame.new())
+	for i in StreetRun.DOOR_TICKS + 1:
+		run.step(InputFrame.create(Vector2i.UP))
+	_check(run.visit != null and room.pieces.all(func(piece: Room.Piece) -> bool: return piece.is_searched), "%s: what he searched stays open" % id)
+	run.arena.free()
+
+
+func _ambushes() -> void:
+	var run := _street_with("hotel")
+	var room := run.rooms[0]
+	room.has_ambush = true
+	run.arena.hero.position.x = room.door
+	for i in StreetRun.DOOR_TICKS + 60:
+		run.step(InputFrame.create(Vector2i.UP if i < StreetRun.DOOR_TICKS else Vector2i.ZERO))
+	_check(run.arena.zombies.is_empty(), "the ambush waits until he goes deeper")
+	var alarms := [0]
+	run.visit.ambushed.connect(func() -> void: alarms[0] += 1)
+	while run.arena.hero.position.x < room.left + RoomVisit.TRAP_AT:
+		run.step(InputFrame.create(Vector2i.RIGHT))
+	run.step(InputFrame.new())
+	_check(not run.visit.is_calm(), "he can't search or leave once the trap springs")
+	for i in 90:
+		run.step(InputFrame.new())
+	_check(run.arena.zombies.size() == 2, "two zombies ambush him")
+	run.arena.hero.position.x = room.left + room.pieces[0].center()
+	run.arena.hero.safe_ticks = 999
+	for zombie in run.arena.zombies:
+		zombie.position.x = room.left + 290.0
+		zombie.attack_delay = 999
+	for i in RoomVisit.SEARCH_TICKS + 5:
+		run.step(InputFrame.create(Vector2i.ZERO, [], ["pickup"]))
+	_check(not room.pieces[0].is_searched, "he can't search during an ambush")
+	run.arena.hero.position.x = room.left + Room.EXIT
+	_check(not run.door_in_reach(), "the way out is shut during an ambush")
+	for zombie in run.arena.zombies.duplicate():
+		run.arena.zombies.erase(zombie)
+		zombie.free()
+	run.step(InputFrame.new())
+	_check(run.door_in_reach(), "the way out opens after the ambush")
+	run.step(InputFrame.new())
+	_check(run.arena.zombies.is_empty() and alarms[0] == 1, "an ambush comes only once, and is announced")
+	run.arena.free()
+
+	run = _street_with("hotel")
+	run.arena.hero.position.x = run.rooms[0].door
+	run.state = StreetRun.State.FIGHTING
+	_check(not run.door_in_reach(), "doors stay shut during a fight")
+	run.state = StreetRun.State.WALKING
+	_check(run.door_in_reach(), "the door works between fights")
+	run.step(InputFrame.create(Vector2i.ZERO, ["attack_b"]))
+	run.step(InputFrame.new())
+	_check(not run.door_in_reach(), "he can't go in during a move")
+	for i in 60:
+		run.step(InputFrame.new())
+	run.arena.add_zombie(run.arena.hero.position.x + 500.0)
+	_check(not run.door_in_reach(), "he can't go in with a zombie about")
+	run.arena.zombies.pop_back().free()
+	run.arena.hero.gun = Gun.handgun()
+	for i in 40:
+		run.step(InputFrame.create(Vector2i.UP, [], ["shoot"]))
+	_check(run.visit == null, "aiming up doesn't open the door")
+	run.arena.free()
+
+	run = _street_with("hotel")
+	room = run.rooms[0]
+	room.has_ambush = false
+	run.arena.hero.position.x = room.door
+	for i in StreetRun.DOOR_TICKS:
+		run.step(InputFrame.create(Vector2i.UP))
+	run.arena.hero.has_axe = true
+	run.arena.add_axe(room.left + room.pieces[0].center())
+	_walk_to(run, room.left + room.pieces[0].center())
+	for i in RoomVisit.SEARCH_TICKS:
+		run.step(InputFrame.create(Vector2i.ZERO, [], ["pickup"]))
+	_check(room.pieces[0].is_searched, "a weapon on the floor doesn't stop a search")
+	run.step(InputFrame.create(Vector2i(1, 0), ["attack_b"]))
+	run.step(InputFrame.new())
+	_check(run.arena.hero.move == null or not run.arena.hero.move.is_special, "kneeling to search is not half of a special")
+	run.arena.free()
+
+	var same := StreetRun.new(7)
+	var again := StreetRun.new(7)
+	var other := StreetRun.new(8)
+	_check(_doors_of(same) == _doors_of(again) and _doors_of(same) != _doors_of(other), "the seed decides the doors, the loot and the traps")
+	for one: StreetRun in [same, again, other]:
+		one.arena.free()
+
+	# Acid he sent back flies off as soon as it is out of sight.
+	var arena := _arena(1, 400.0)
+	arena.right_wall = 5000.0
+	arena.view_left = 100.0
+	arena.view_right = 420.0
+	var acid := Acid.new(Vector2(300, -20), 1)
+	acid.is_returned = true
+	arena.acids.append(acid)
+	arena.add_child(acid)
+	_play(arena, "5*150", 1)
+	_check(arena.acids.is_empty(), "returned acid doesn't keep the doors shut")
+
+
+func _doors_of(run: StreetRun) -> String:
+	var text := ""
+	for room in run.rooms:
+		text += "%s %s %s;" % [room.id, room.has_ambush, room.pieces.map(func(piece: Room.Piece) -> int: return piece.loot)]
+	return text
+
+
+func _walk_to(run: StreetRun, x: float) -> void:
+	for i in 400:
+		var gap := x - run.arena.hero.position.x
+		if absf(gap) < 2.0:
+			break
+		run.step(InputFrame.create(Vector2i(int(signf(gap)), 0)))
+	run.step(InputFrame.new())
+
+
+func _street_with(id: String) -> StreetRun:
+	for luck in 200:
+		var run := StreetRun.new(luck)
+		if run.rooms.slice(0, 3).any(func(room: Room) -> bool: return room.id == id):
+			return run
+		run.arena.free()
+	return null
 
 
 func _street() -> StreetRun:

@@ -147,6 +147,7 @@ var _owed_damage := 0.0
 var _swap_to: CarriedWeapon
 var _wish := Callable()
 var _wish_ticks := 0
+var _is_kneeling := false
 ## An empty gun that was just loaded can't fire yet.
 var _reload_left := 0
 ## Set by the Arena while a gun lies close enough to grab.
@@ -202,6 +203,7 @@ func _init() -> void:
 
 
 func tick(frame: InputFrame) -> void:
+	_is_kneeling = frame.is_kneeling
 	history.record(frame, facing)
 	if state == State.STUCK and "attack_b" in frame.pressed:
 		_kick_wanted = true
@@ -610,8 +612,8 @@ func bandaged_share() -> float:
 	return float(_state_tick) / BANDAGE_TICKS
 
 
-## Dropping something from the bag must not cut short a move that uses it.
-func can_let_go() -> bool:
+## True when no move is under way, so nothing is cut short.
+func is_at_rest() -> bool:
 	return state == State.FREE
 
 
@@ -1072,7 +1074,7 @@ func _show() -> void:
 	modulate.a = 0.5 if safe_ticks > 0 and state != State.HURT and safe_ticks % 6 < 3 else 1.0
 	match state:
 		State.FREE:
-			if history.held_down_at(history.now):
+			if _is_kneeling or history.held_down_at(history.now):
 				_show_body(Cel.at(HeroMoves.crouch, _state_tick))
 			elif velocity.x != 0.0:
 				_show_body(Cel.at(HeroMoves.run, _state_tick, true))

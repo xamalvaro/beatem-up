@@ -163,6 +163,11 @@ func _maybe_glow(zombie: Zombie) -> void:
 		zombie.start_glowing()
 
 
+## True when nothing is moving but him.
+func is_quiet() -> bool:
+	return zombies.is_empty() and thrown_axes.is_empty() and acids.is_empty() and rockets.is_empty()
+
+
 func glowing_zombie() -> Zombie:
 	for zombie in zombies:
 		if zombie.is_glowing():
@@ -381,7 +386,7 @@ func _hit_with_acid(acid: Acid) -> void:
 			_apply(HeroMoves.acid_kill if zombie is Spitter else HeroMoves.acid_hit, zombie, acid.direction)
 			acid.splash()
 			return
-	if acid.position.x < left_wall - 40.0 or acid.position.x > right_wall + 40.0:
+	if acid.position.x < maxf(left_wall, view_left) - 40.0 or acid.position.x > minf(right_wall, view_right) + 40.0:
 		acid.splash()
 
 

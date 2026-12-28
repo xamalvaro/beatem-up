@@ -3,25 +3,35 @@ extends RefCounted
 ## One attempt at the street: walk, get locked in with a wave, clear it, go on.
 ## Like the Arena, it only moves when step() is called, so tests can play it.
 
-enum State { WALKING, FIGHTING, WON, LOST }
+enum State { WALKING, FIGHTING, INSIDE, WON, LOST }
 
-const LENGTH := 1280.0
+## The same buildings come back every block, but other doors are open.
+const BLOCK := 1280.0
+const BLOCKS := 4
+const LENGTH := BLOCK * BLOCKS
 const VIEW := 320.0
 const START_X := 70.0
 const SPAWN_MARGIN := 20.0
-## More zombies than this wait off screen until there is room.
-const MAX_ALIVE := 4
+const MAX_SPITTERS := 3
+## Where the three waves of a block start.
+const WAVE_CENTERS: Array[float] = [400.0, 740.0, 1110.0]
+## Every block has these. The guns and the armor lie on the first one only.
 const AXES: Array[float] = [300.0, 800.0]
 const HANDGUNS: Array[float] = [520.0, 1040.0]
 const RIFLE := 920.0
 const PANTS := 700.0
 const JACKET := 870.0
+## He holds up this long to go through a door, standing this close to it.
+const DOOR_TICKS := 12
+const DOOR_REACH := 11.0
 const BULLETS: Array[float] = [660.0, 1000.0]
 
 signal wave_started(number: int)
 signal wave_cleared(number: int)
 signal ended(won: bool)
 signal secret_found
+signal went_inside(visit: RoomVisit)
+signal went_outside
 
 var arena := Arena.new()
 var state := State.WALKING
@@ -29,10 +39,16 @@ var wave_index := 0
 var ticks := 0
 var best_combo := 0
 var waves: Array[Wave] = [
-	Wave.create(400.0, [12, 90, -240]),
-	Wave.create(740.0, [12, -36, 180, -360, 480], [2]),
-	Wave.create(1110.0, [12, -30, 90, -240, 360, -540, 660], [2, 5]),
+	Wave.create(WAVE_CENTERS[0], [12, 90, -240]),
+	Wave.create(WAVE_CENTERS[1], [12, -36, 180, -360, 480], [2]),
+	Wave.create(WAVE_CENTERS[2], [12, -30, 90, -240, 360, -540, 660], [2, 5]),
 ]
+var rooms: Array[Room] = []
+## The room he is in, or null on the street.
+var visit: RoomVisit
+var _door_ticks := 0
+## Holding up through a door must not take him straight back.
+var _let_go_of_up := true
 var _secret := SecretCode.new()
 var _secret_is_out := false
 var _screen_locked := false
@@ -40,25 +56,40 @@ var _wave_tick := 0
 var _arrived := 0
 
 
-func _init() -> void:
+## The same seed always opens the same doors.
+func _init(luck_seed := 0) -> void:
+	var luck := RandomNumberGenerator.new()
+	luck.seed = luck_seed
+	for block in BLOCKS:
+		rooms.append_array(Room.pick_three(luck, block))
+	for block in range(1, BLOCKS):
+		for center in WAVE_CENTERS:
+			var number := waves.size() + 1
+			waves.append(Wave.crowd(block * BLOCK + center, number + 4, number / 2, 4 + (number - 1) / 4))
 	arena.hero.position.x = START_X
 	arena.combo_changed.connect(func(hits: int, _damage: int) -> void: best_combo = maxi(best_combo, hits))
-	for x in AXES:
-		arena.add_axe(x)
+	for block in BLOCKS:
+		for x in AXES:
+			arena.add_axe(block * BLOCK + x)
+		for x in BULLETS:
+			arena.add_bullets(block * BLOCK + x)
 	for x in HANDGUNS:
 		arena.add_gun(Gun.handgun(), x)
 	arena.add_armor(Hero.PANTS, PANTS)
 	arena.add_armor(Hero.JACKET, JACKET)
 	arena.add_gun(Gun.rifle(), RIFLE)
-	for x in BULLETS:
-		arena.add_bullets(x)
 	_open_street()
 
 
 func step(frame: InputFrame) -> void:
 	arena.view_left = view_left()
 	arena.view_right = view_left() + VIEW
-	arena.step(InputFrame.new() if state == State.WON else frame)
+	var fight_frame := frame
+	if state == State.WON:
+		fight_frame = InputFrame.new()
+	elif state == State.INSIDE:
+		fight_frame = visit.step(frame)
+	arena.step(fight_frame)
 	if state == State.WON or state == State.LOST:
 		return
 	ticks += 1
@@ -69,8 +100,68 @@ func step(frame: InputFrame) -> void:
 	elif state == State.WALKING:
 		if arena.hero.position.x >= waves[wave_index].center:
 			_lock_in()
+		else:
+			_use_door(frame)
+	elif state == State.INSIDE:
+		_use_door(frame)
 	else:
 		_run_wave()
+
+
+## The open door he stands at. Inside, that is the way out.
+func door_in_reach() -> bool:
+	return visit != null and visit.is_calm() and _is_at(visit.room.left + Room.EXIT) or _room_in_reach() != null
+
+
+func _room_in_reach() -> Room:
+	if state == State.WALKING:
+		for room in rooms:
+			if _is_at(room.door):
+				return room
+	return null
+
+
+func _is_at(door: float) -> bool:
+	return absf(arena.hero.position.x - door) <= DOOR_REACH and arena.hero.is_at_rest() and arena.is_quiet()
+
+
+func _use_door(frame: InputFrame) -> void:
+	_let_go_of_up = _let_go_of_up or frame.direction.y >= 0
+	_door_ticks = _door_ticks + 1 if _let_go_of_up and frame.direction == Vector2i.UP and door_in_reach() else 0
+	if _door_ticks < DOOR_TICKS:
+		return
+	_door_ticks = 0
+	_let_go_of_up = false
+	if visit:
+		_go_outside()
+	else:
+		_go_inside(_room_in_reach())
+
+
+func _go_inside(room: Room) -> void:
+	state = State.INSIDE
+	visit = RoomVisit.new(room, arena)
+	arena.left_wall = room.left + Arena.EDGE
+	arena.right_wall = room.left + VIEW - Arena.EDGE
+	_put_hero(room.left + Room.EXIT)
+	went_inside.emit(visit)
+
+
+func _go_outside() -> void:
+	state = State.WALKING
+	var door := visit.room.door
+	visit = null
+	_open_street()
+	_put_hero(door)
+	went_outside.emit()
+
+
+func _put_hero(x: float) -> void:
+	arena.hero.position.x = x
+	arena.hero.facing = 1
+	arena.view_left = view_left()
+	arena.view_right = view_left() + VIEW
+	arena.hero.reset_physics_interpolation()
 
 
 ## Once per run, just ahead of him.
@@ -83,6 +174,8 @@ func _drop_bazooka() -> void:
 
 ## Left edge of what the camera should show.
 func view_left() -> float:
+	if visit:
+		return visit.room.left
 	if _screen_locked:
 		return waves[wave_index].center - VIEW / 2.0
 	var hero := arena.hero
@@ -105,7 +198,7 @@ func _run_wave() -> void:
 	var alive := arena.zombies.filter(func(zombie: Zombie) -> bool: return zombie.is_alive()).size()
 	if _arrived < wave.arrivals.size():
 		var next := wave.arrivals[_arrived]
-		if _wave_tick >= next.tick and alive < MAX_ALIVE:
+		if _wave_tick >= next.tick and alive < wave.max_alive and not (next.spits and _spitters_alive() >= MAX_SPITTERS):
 			var x := view_left() + (VIEW + SPAWN_MARGIN if next.from_right else -SPAWN_MARGIN)
 			if next.spits:
 				arena.add_spitter(x)
@@ -114,6 +207,10 @@ func _run_wave() -> void:
 			_arrived += 1
 	elif arena.zombies.is_empty():
 		_clear_wave()
+
+
+func _spitters_alive() -> int:
+	return arena.zombies.filter(func(zombie: Zombie) -> bool: return zombie is Spitter and zombie.is_alive()).size()
 
 
 func _clear_wave() -> void:
