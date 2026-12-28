@@ -98,7 +98,7 @@ signal axe_worn(hits_left: int)
 signal axe_broke
 signal gun_picked_up
 ## The weapon he held lands on the street: his gun, or the axe if gun is null.
-signal weapon_dropped(gun: Gun, axe_wear: int)
+signal weapon_dropped(gun: Gun, axe_wear: int, axe_blood: int)
 signal shot_fired(gun: Gun, from: Vector2, direction: Vector2)
 signal bullets_changed(gun: Gun)
 signal parried(at: Vector2)
@@ -111,9 +111,7 @@ var parry_cooldown := 0
 var _free_parry_ticks := 0
 var has_axe := false
 ## Set by the Arena while an axe lies close enough to grab.
-var axe_in_reach := false
-## How worn that axe already is.
-var axe_in_reach_wear := 0
+var axe_in_reach: AxePickup
 var gun: Gun
 ## Set by the Arena while a gun lies close enough to grab.
 var gun_in_reach: Gun
@@ -182,6 +180,8 @@ func tick(frame: InputFrame) -> void:
 	_forget_loose_hits()
 	if state not in [State.ATTACK, State.STUCK]:
 		_break_worn_axe()
+	if state != State.AIM:
+		_throw_empty_bazooka_away()
 	if _repeat_ticks == 0:
 		_recent.clear()
 	match state:
@@ -438,8 +438,9 @@ func on_hit_landed(target: Fighter) -> void:
 
 ## He carries one weapon at a time.
 func _drop_weapon() -> void:
+	_break_worn_axe()
 	if gun or has_axe:
-		weapon_dropped.emit(gun, _axe_wear)
+		weapon_dropped.emit(gun, _axe_wear, _axe_hits)
 	gun = null
 	has_axe = false
 	bullets_changed.emit(null)
@@ -485,6 +486,7 @@ func _wants_to_aim(frame: InputFrame) -> bool:
 
 
 func _start_aiming(frame: InputFrame) -> void:
+	_forget_old_chain()
 	facing = _aim(frame)
 	aim_step = 0
 	_aim_turn_ticks = 0
@@ -492,12 +494,18 @@ func _start_aiming(frame: InputFrame) -> void:
 	_enter(State.AIM)
 
 
+## A shot can carry on a chain, but not one that ended long ago.
+func _forget_old_chain() -> void:
+	if _chain_ticks == 0:
+		_chain_from = null
+		_chain_step = 0
+
+
 ## He stands still and turns his arms with up and down. S fires.
 func _tick_aim(frame: InputFrame) -> void:
 	velocity.x = 0.0
 	_shot_ticks = maxi(_shot_ticks - 1, 0)
-	if _shot_ticks == 0 and gun.is_bazooka and gun.bullets == 0:
-		_throw_gun_away()
+	if _shot_ticks == 0 and _throw_empty_bazooka_away():
 		_enter(State.FREE)
 		_tick_free(frame)
 		return
@@ -520,9 +528,12 @@ func _tick_aim(frame: InputFrame) -> void:
 			return
 
 
-func _throw_gun_away() -> void:
+func _throw_empty_bazooka_away() -> bool:
+	if gun == null or not gun.is_bazooka or gun.bullets > 0:
+		return false
 	gun = null
 	bullets_changed.emit(null)
+	return true
 
 
 func _turn_gun(way: int) -> void:
@@ -548,6 +559,7 @@ func _pull_trigger() -> void:
 ## A shot carries the combo on: the chain picks up where it was, and it counts
 ## toward a finisher. Zombies never get used to bullets.
 func on_shot_landed() -> void:
+	_forget_old_chain()
 	_chain_hits += 1
 	_chain_ticks = _shot_ticks + CHAIN_GRACE
 	hitstop = SHOT_FREEZE
@@ -639,6 +651,7 @@ func _tick_attack(frame: InputFrame) -> void:
 	# A hit flows straight into aiming.
 	if _contact and on_ground() and not move.is_special and _wants_to_aim(frame):
 		_chain_from = move
+		_chain_ticks = AIM_RAISE_TICKS + CHAIN_GRACE
 		_start_aiming(frame)
 		return
 	if _contact and on_ground() and _act(frame, CANCEL_BUFFER, move):
@@ -702,8 +715,8 @@ func _act_on(press: InputHistory.Press, frame: InputFrame, from: Move) -> bool:
 		has_axe = true
 		_axe_in_hands = true
 		_axe_idle_ticks = 0
-		_axe_hits = 0
-		_axe_wear = axe_in_reach_wear
+		_axe_hits = axe_in_reach.blood
+		_axe_wear = axe_in_reach.wear
 		axe_picked_up.emit()
 		axe_worn.emit(AXE_LIFE - _axe_wear)
 		return true
@@ -762,8 +775,10 @@ func _start_axe_heavy(press: InputHistory.Press) -> bool:
 	var step := 0
 	if state == State.ATTACK and not _contact:
 		step = _chain_step
-	elif (state == State.ATTACK or _chain_ticks > 0) and not move.chains.is_empty():
-		step = _chain_step + 1
+	else:
+		var from := move if state == State.ATTACK else _chain_from if _chain_ticks > 0 else null
+		if from and not from.chains.is_empty():
+			step = _chain_step + 1
 	_start(HeroMoves.named(HeroMoves.AXE_HEAVY), facing)
 	_chain_step = step
 	return true

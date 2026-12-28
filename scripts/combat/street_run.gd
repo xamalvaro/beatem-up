@@ -54,6 +54,8 @@ func _init() -> void:
 
 
 func step(frame: InputFrame) -> void:
+	arena.view_left = view_left()
+	arena.view_right = view_left() + VIEW
 	arena.step(InputFrame.new() if state == State.WON else frame)
 	if state == State.WON or state == State.LOST:
 		return

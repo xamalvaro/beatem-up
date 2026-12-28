@@ -9,6 +9,8 @@ const BOB_TICKS := 24
 var in_reach := false
 ## Swings that have already hit with it.
 var wear := 0
+## Clean hits since it last got stuck. A bloody axe stays bloody.
+var blood := 0
 var _tick := 0
 
 

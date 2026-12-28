@@ -122,7 +122,7 @@ func _start_run() -> void:
 	arena.exploded.connect(_on_exploded)
 	arena.hero.shot_fired.connect(func(gun: Gun, _from: Vector2, _way: Vector2) -> void: _shake = maxf(_shake, RIFLE_SHAKE if gun.pierces or gun.is_bazooka else GUN_SHAKE))
 	arena.hero.bullets_changed.connect(_hud.show_bullets)
-	arena.hero.weapon_dropped.connect(func(_gun: Gun, _wear: int) -> void: _hud.show_axe(0))
+	arena.hero.weapon_dropped.connect(func(_gun: Gun, _wear: int, _blood: int) -> void: _hud.show_axe(0))
 	run.secret_found.connect(func() -> void: _hud.show_big("SECRET BAZOOKA!"))
 	arena.hit_landed.connect(_on_hit_landed)
 	arena.hero_hurt.connect(_on_hero_hurt)

@@ -29,12 +29,12 @@ const STRIKE_FREEZE := 7
 const BULLET_RANGE := 300.0
 const BULLET_STEP := 3.0
 const BULLET_BACK := 12.0
-## Standing zombies keep this far apart, moving at most this much per tick.
 ## No zombie starts an attack this soon after the axe sticks, so a quick kick
 ## always gets the hero out in time.
 const STUCK_MERCY := 45
 ## Where the axe head sits in a zombie, from the hero's feet, facing right.
 const STUCK_AT := Vector2(12, -22)
+## Standing zombies keep this far apart, moving at most this much per tick.
 const CROWD_SPACING := 14.0
 const CROWD_PUSH := 0.4
 
@@ -51,6 +51,10 @@ var combo_hits := 0
 var combo_damage := 0
 var left_wall := EDGE
 var right_wall := 600.0
+## Edges of what the camera shows. Rockets blow up there.
+var view_left := -INF
+var view_right := INF
+var _just_dropped: Node2D
 
 
 func _init() -> void:
@@ -118,9 +122,7 @@ func add_bandage(x: float) -> BandagePickup:
 
 
 func step(frame: InputFrame) -> void:
-	for axe in axes:
-		axe.tick(hero)
-	_offer_weapons()
+	_offer_weapon()
 	hero.tick(frame)
 	_tick_zombies()
 	_spread_out_crowd()
@@ -140,18 +142,30 @@ func step(frame: InputFrame) -> void:
 		hero.end_combo()
 
 
-func _offer_weapons() -> void:
-	hero.axe_in_reach = false
+## Only one weapon can be taken at a time: the nearest. The one he just put
+## down comes last, so pressing pick up again goes through all of them.
+func _offer_weapon() -> void:
+	var near: Array[Node2D] = []
 	for axe in axes:
+		axe.tick(hero)
 		if axe.in_reach:
-			hero.axe_in_reach = true
-			hero.axe_in_reach_wear = axe.wear
-			break
-	hero.gun_in_reach = null
+			near.append(axe)
 	for pickup in guns:
 		pickup.tick(hero)
-		if pickup.in_reach and hero.gun_in_reach == null:
-			hero.gun_in_reach = pickup.gun
+		if pickup.in_reach:
+			near.append(pickup)
+	var best: Node2D = null
+	for pickup in near:
+		if best == null or best == _just_dropped or (pickup != _just_dropped and _gap_to(pickup) < _gap_to(best)):
+			best = pickup
+	for pickup in near:
+		pickup.set("in_reach", pickup == best)
+	hero.axe_in_reach = best as AxePickup
+	hero.gun_in_reach = (best as GunPickup).gun if best is GunPickup else null
+
+
+func _gap_to(pickup: Node2D) -> float:
+	return absf(pickup.position.x - hero.position.x)
 
 
 func _on_gun_picked_up() -> void:
@@ -162,11 +176,14 @@ func _on_gun_picked_up() -> void:
 			return
 
 
-func _on_weapon_dropped(gun: Gun, axe_wear: int) -> void:
+func _on_weapon_dropped(gun: Gun, axe_wear: int, axe_blood: int) -> void:
 	if gun:
-		add_gun(gun, hero.position.x)
-	else:
-		add_axe(hero.position.x).wear = axe_wear
+		_just_dropped = add_gun(gun, hero.position.x)
+		return
+	var axe := add_axe(hero.position.x)
+	axe.wear = axe_wear
+	axe.blood = axe_blood
+	_just_dropped = axe
 
 
 func _use_bullets() -> void:
@@ -219,7 +236,7 @@ func _fly_rockets() -> void:
 		rocket.tick()
 		var box := rocket.hit_box()
 		var struck := zombies.any(func(zombie: Zombie) -> bool: return zombie.is_alive() and zombie.can_be_hit() and box.intersects(zombie.body_box()))
-		if struck or rocket.position.x < left_wall or rocket.position.x > right_wall:
+		if struck or rocket.position.x < maxf(left_wall, view_left) or rocket.position.x > minf(right_wall, view_right):
 			_explode(rocket)
 			rockets.remove_at(i)
 			rocket.queue_free()

@@ -11,7 +11,7 @@
 ## Log (newest first)
 ### 2026-12-27: Guns and the secret bazooka
 - Done: handgun, rifle, bullet boxes, aiming with F, empty guns as clubs, one weapon at a time, and the bazooka behind a secret code. New move list page.
-- Evidence: tests for every gun, both ways. In 12 simulated runs each, random pressing with guns won 1, only shooting won 0, finishers mixed with shots won 12.
+- Evidence: tests for every gun, both ways. In 12 simulated runs each, random pressing with guns won 3, only shooting won 0, finishers mixed with shots won 11. A fresh review found 10 problems, all fixed.
 - Merge danger: two-way door, only the game.
 
 ### 2026-12-27: Parry in every direction, restart button

@@ -65,6 +65,10 @@ func _init() -> void:
 		_the_axe_breaks_after_its_last_hit(side)
 		_every_chain_has_four_endings(side)
 		_the_move_list_is_right(side)
+		_the_gun_page_is_right(side)
+		_a_club_hit_leads_to_a_kick(side)
+		_a_shot_cannot_revive_an_old_chain(side)
+		_an_axe_after_a_shot_works(side)
 		_the_rising_axe_keeps_the_combo_going(side)
 		_the_falling_chop_cuts_one_zombie(side)
 		_whirlwinds_reach_behind_later(side)
@@ -85,6 +89,8 @@ func _init() -> void:
 	_the_restart_button_needs_a_hold()
 	_he_carries_one_weapon()
 	_the_secret_bazooka()
+	_a_worn_out_axe_is_not_dropped()
+	_a_rocket_blows_up_in_view()
 	_ten_real_hits_break_the_axe()
 	_pressing_early_does_not_break_the_axe_mid_swing()
 	_loose_rule_corner_cases()
@@ -905,17 +911,79 @@ func _an_empty_gun_is_a_club(side: int) -> void:
 		_check(_started == [gun.empty_move] and arena.zombies[0].health < Zombie.MAX_HEALTH, "an empty %s hits like a club (side %d)" % [gun.id, side])
 
 
+func _a_club_hit_leads_to_a_kick(side: int) -> void:
+	for gun: Gun in [Gun.handgun(), Gun.rifle()]:
+		gun.bullets = 0
+		var arena := _gun_arena(side, 18.0, gun)
+		_play(arena, "5f*8 5fa 5*12 5b 5*20", side)
+		_check(_started == [gun.empty_move, "front_kick"], "%s leads to a front kick (side %d), %s" % [gun.empty_move, side, _started])
+
+
+func _a_shot_cannot_revive_an_old_chain(side: int) -> void:
+	var arena := _gun_arena(side, 18.0, Gun.handgun())
+	_play(arena, "5a 5*6 5a 5*200", side)
+	arena.hero._loose_hits = Hero.LOOSE_LIMIT
+	arena.hero._loose_ticks = 0
+	_play(arena, "5f*8 5fa 5f*4 5*14 5a 5*20", side)
+	_check(_started[-1] == "jab" and arena.hero._loose_hits >= Hero.LOOSE_LIMIT - 1, "a lone shot doesn't revive an old chain (side %d), %s" % [side, _started])
+
+
+func _an_axe_after_a_shot_works(side: int) -> void:
+	var arena := _gun_arena(side, 18.0, Gun.handgun())
+	arena.add_axe(arena.hero.position.x)
+	_play(arena, "5f*8 5fa 5f*4 5*11 5e 5ab 5*20", side)
+	_check(arena.hero.has_axe and _started == [HeroMoves.AXE_HEAVY], "a heavy swing right after a shot (side %d), %s" % [side, _started])
+
+
+func _a_worn_out_axe_is_not_dropped() -> void:
+	var arena := _arena(1, 400.0)
+	arena.hero.has_axe = true
+	arena.hero._axe_wear = Hero.AXE_LIFE
+	arena.add_gun(Gun.handgun(), arena.hero.position.x)
+	arena.hero._drop_weapon()
+	_check(arena.axes.is_empty() and not arena.hero.has_axe, "a worn-out axe breaks instead of landing on the street")
+
+
+func _a_rocket_blows_up_in_view() -> void:
+	var run := StreetRun.new()
+	root.add_child(run.arena)
+	run.arena.hero.gun = Gun.bazooka()
+	var blast := [0.0]
+	run.arena.exploded.connect(func(at: Vector2) -> void: blast[0] = at.x)
+	for i in 120:
+		var pressed: Array[String] = ["shoot"]
+		if i == 10:
+			pressed.append("attack_a")
+		run.step(InputFrame.create(Vector2i.ZERO, pressed))
+	_check(blast[0] > StreetRun.START_X and blast[0] < run.view_left() + StreetRun.VIEW + 20.0, "a rocket blows up at the edge of the screen, at %d" % blast[0])
+	run.arena.free()
+
+
 func _he_carries_one_weapon() -> void:
 	var arena := _arena(1, 400.0)
 	var hero := arena.hero
-	arena.add_axe(300.0).wear = 3
-	arena.add_gun(Gun.handgun(), 305.0)
+	arena.add_axe(305.0).wear = 3
+	arena.add_gun(Gun.handgun(), 300.0)
 	_play(arena, "5 5e 5", 1)
 	_check(hero.gun != null and not hero.has_axe, "he picks up the gun")
 	_play(arena, "5e 5", 1)
 	_check(hero.gun == null and hero.has_axe and hero._axe_wear == 3 and arena.guns.size() == 1, "the axe replaces the gun, as worn as it was")
 	_play(arena, "5e 5", 1)
 	_check(hero.gun != null and not hero.has_axe and arena.axes.size() == 1 and arena.axes[0].wear == 3, "the gun replaces the axe, which keeps its wear")
+	hero._axe_hits = 0
+	arena.axes[0].blood = 2
+	_play(arena, "5e 5 5e 5 5e 5", 1)
+	_check(hero.has_axe and hero._axe_hits == 2, "putting the axe down doesn't clean it")
+	arena.add_gun(Gun.rifle(), 302.0)
+	var held: Array[String] = []
+	for i in 3:
+		_play(arena, "5e 5", 1)
+		held.append(hero.gun.id if hero.gun else "axe")
+	held.sort()
+	_check(held == ["axe", "handgun", "rifle"], "picking up again goes through every weapon, %s" % [held])
+	while hero.gun == null or hero.gun.id != "handgun":
+		_play(arena, "5e 5", 1)
+	hero.gun.bullets = 4
 	arena.add_bullets(300.0)
 	_play(arena, "5*3", 1)
 	_check(hero.gun.bullets == 8 and arena.bullet_boxes.is_empty(), "a box of bullets fills the gun")
@@ -946,7 +1014,12 @@ func _the_secret_bazooka() -> void:
 		var far := _add_partner(arena, 300.0 + 300.0 * side)
 		_play(arena, "5f*8 5fa 5f*40", side)
 		_check(near.all(func(zombie: Zombie) -> bool: return zombie.health == 1), "the rocket kills everyone around (side %d)" % side)
-		_check(far.is_alive(), "it spares the ones far away (side %d)" % side)
+		_check(far.health == Zombie.MAX_HEALTH, "it spares the ones far away (side %d)" % side)
+		var hurt := _gun_arena(side, 120.0, Gun.bazooka())
+		_play(hurt, "5f*8 5fa 5f*4", side)
+		hurt.hero.take_hit(1, 1, 0)
+		_play(hurt, "5*3", side)
+		_check(hurt.hero.gun == null, "a hit doesn't leave him with an empty bazooka (side %d)" % side)
 		_play(arena, "5f*30", side)
 		_check(arena.hero.gun == null and arena.hero.state == Hero.State.FREE, "the empty bazooka is gone (side %d)" % side)
 
@@ -1104,9 +1177,45 @@ func _the_move_list_is_right(side: int) -> void:
 	_check(parrying.hero.state == Hero.State.PARRY, "the move list's parry works (side %d)" % side)
 
 
+func _the_gun_page_is_right(side: int) -> void:
+	for card in MoveList.GUN_CARDS:
+		var gun := Gun.handgun()
+		var arena := _gun_arena(side, 18.0, gun)
+		var hero := arena.hero
+		match card.shows:
+			"pickup":
+				hero.gun = null
+				arena.add_gun(gun, hero.position.x)
+			"club":
+				gun.bullets = 0
+			"bullets":
+				arena.add_bullets(hero.position.x)
+		var keys: Array = card.keys
+		_play(arena, "5 " + _script_for(keys.slice(0, keys.find("/")) if "/" in keys else keys), side)
+		_play(arena, "5f*3" if "F" in keys else "5*3", side)
+		var works := false
+		match card.shows:
+			"pickup":
+				works = hero.gun == gun
+			"aim":
+				works = hero.state == Hero.State.AIM
+			"shoot":
+				works = gun.bullets == 3
+			"turn":
+				works = hero.aim_step > 0
+			"club":
+				works = _started == [gun.empty_move]
+			"bullets":
+				works = gun.bullets == 8
+		_check(works, "the gun page's \"%s\" works (side %d)" % [card.title, side])
+	var combo := _gun_arena(side, 18.0, Gun.handgun())
+	_play(combo, _script_for(MoveList.GUN_NOTES[0][2]) + " 5f*4 5*13 2 2 3 3 6a 5*30", side)
+	_check(_started == ["jab", "cross", "battering_ram"] and combo.hero.gun.bullets == 3, "the gun page's combo works (side %d), %s" % [side, _started])
+
+
 ## Turns keys from the move list into the notation of _play.
 func _script_for(keys: Array) -> String:
-	var digits: Dictionary[String, String] = {"r": "6", "dr": "3", "d": "2", "dl": "1", "l": "4"}
+	var digits: Dictionary[String, String] = {"r": "6", "dr": "3", "d": "2", "dl": "1", "l": "4", "u": "8"}
 	var buttons: Dictionary[String, String] = {"S": "a", "D": "b", "J": "j", "E": "e", "T": "t", "A": "p"}
 	var script := ""
 	var token := ""
@@ -1116,7 +1225,10 @@ func _script_for(keys: Array) -> String:
 			token = ""
 		elif digits.has(key):
 			script += (token + "*2 ") if token else ""
-			token = digits[key]
+			token = digits[key] + ("f" if token.ends_with("f") else "")
+		elif key == "F":
+			script += "5f*8 "
+			token = "5f"
 		elif buttons.has(key):
 			token = (token if token else "5") + buttons[key]
 	return script + token
