@@ -3,7 +3,7 @@
 
 Reads the original hero and axe sheets, which stay as they are, and writes to assets/axe:
   swings.png                the axe swings, outlined and strapped
-  hero_strap.png, hero_moves_strap.png, spinning_sweep_strap.png
+  hero_strap.png, hero_moves_strap.png, spinning_sweep_strap.png, parry_strap.png
                             the hero's sheets with the strap across the chest
   axe_parts.png             36x36 cells: on the back, flat with the blade left, two upward
                             swing trails, flat with the blade right, the thrown axe
@@ -204,6 +204,8 @@ def main():
               drawing if (row, column) in KNOCKED_OUT else with_strap(drawing)).save(OUT / "hero_moves_strap.png")
     each_cell(load(HERO / "spinning_sweep.png"), 32, lambda drawing, _row, _column:
               with_strap(drawing)).save(OUT / "spinning_sweep_strap.png")
+    each_cell(load(HERO / "parry.png"), 32, lambda drawing, _row, _column:
+              with_strap(drawing)).save(OUT / "parry_strap.png")
     for name in ("axe_whirlwind", "falling_chop"):
         each_cell(load(OUT / "source" / f"{name}.png"), BIG, lambda drawing, _row, _column:
                   with_strap(outline_held_axe(drawing))).save(OUT / f"{name}.png")

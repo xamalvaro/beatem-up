@@ -8,6 +8,7 @@ enum State {
 	LUNGE_WINDUP, LUNGE, PRONE,
 	GRAB_WINDUP, GRABBING, STUCK, RECOVER,
 	STUNNED, AIRBORNE, DOWN, RISING, DYING, DEAD,
+	SPIT_WINDUP, SPIT,
 }
 
 const SHEET: Texture2D = preload("res://assets/Don's sprite animation/zombie1_1.png")
@@ -42,6 +43,8 @@ const BITE_DAMAGE := 2
 const BITE_EVERY := 24
 const STUCK_DISTANCE := 15.0
 const LOOSE_STUN := 24
+## A parry leaves it reeling this long, enough for a whole combo.
+const PARRY_STUN := 60
 const SHRUG_FREEZE := 3
 ## The grab after a shrug bites at once, however fast the player breaks free.
 const ANSWER_DAMAGE := 6
@@ -166,6 +169,17 @@ func shake_off(away: int) -> void:
 	facing = -away
 	_stun_left = 50
 	_reaction = _thrown_back
+	_enter(State.STUNNED)
+
+
+## The hero knocked its attack aside.
+func get_parried(away: int) -> void:
+	hitstop = Hero.PARRY_FREEZE
+	facing = -away
+	velocity = Vector2(0.8 * away, 0)
+	_is_answering = false
+	_stun_left = PARRY_STUN
+	_reaction = _hit_high
 	_enter(State.STUNNED)
 
 
@@ -296,6 +310,8 @@ func tick(hero: Hero, may_attack: bool, in_front: bool) -> void:
 		State.DYING:
 			if _state_tick >= Cel.length_of(_death()):
 				_enter(State.DEAD)
+		_:
+			_tick_own_state()
 	height = PRONE_HEIGHT if state == State.PRONE else HEIGHT
 	_show()
 
@@ -328,6 +344,15 @@ func _hunt(hero: Hero, may_attack: bool, in_front: bool) -> void:
 			_enter(State.IDLE)
 
 
+## For kinds of zombies with states of their own.
+func _tick_own_state() -> void:
+	pass
+
+
+func _show_own_state() -> void:
+	pass
+
+
 func _begin_attack(windup: State) -> void:
 	velocity.x = 0.0
 	attack_delay = ATTACK_DELAY + _spread
@@ -343,7 +368,9 @@ func _track(hero: Hero) -> void:
 func _try_grab(hero: Hero) -> void:
 	var gap := hero.position.x - position.x
 	var reached := absf(gap) <= GRAB_RANGE + 3.0 and (gap == 0.0 or signf(gap) == facing)
-	if reached and hero.get_grabbed(self):
+	if reached and hero.try_parry(position.x):
+		get_parried(-facing)
+	elif reached and hero.get_grabbed(self):
 		_enter(State.GRABBING)
 		if _is_answering:
 			hero.lose_health(ANSWER_DAMAGE)
@@ -408,6 +435,8 @@ func _show() -> void:
 			show_cel(Cel.at(_death(), _state_tick))
 		State.DEAD:
 			show_cel(Cel.at(_fallen_back if _falls_back else _collapsed, 0))
+		_:
+			_show_own_state()
 
 
 func _death() -> Array[Cel]:

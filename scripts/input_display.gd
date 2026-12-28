@@ -4,7 +4,7 @@ extends Node2D
 ## The number under each one is how many ticks it was held.
 
 const KEY_FOR_BUTTON: Dictionary[String, String] = {
-	"attack_a": "S", "attack_b": "D", "jump": "J", "pickup": "E", "throw": "T"}
+	"attack_a": "S", "attack_b": "D", "jump": "J", "pickup": "E", "throw": "T", "parry": "A"}
 const WIDTH := 212.0
 const KEY_HEIGHT := 9.0
 const GAP := 4.0

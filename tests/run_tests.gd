@@ -4,7 +4,7 @@ extends SceneTree
 ##
 ## Scripts are written as if facing right, one token per tick:
 ##   digits 1-9  stick direction (numpad notation), "6*4" holds it for 4 ticks
-##   a, b, j     button pressed on that tick (e picks up, t throws), e.g. "6a"
+##   a, b, j     button pressed on that tick (e picks up, t throws, p parries), e.g. "6a"
 
 var _failures := 0
 var _checks := 0
@@ -50,6 +50,11 @@ func _init() -> void:
 	_a_blow_does_not_help_the_hero_up()
 	for side: int in [1, -1]:
 		_repeats_are_shrugged_off(side)
+		_a_timed_parry_stops_every_attack(side)
+		_a_late_or_early_parry_fails(side)
+		_a_parry_gives_a_free_combo(side)
+		_spitters_keep_away_and_spit(side)
+		_acid_can_be_jumped_and_parried(side)
 		_loose_hits_stop_working_until_a_combo(side)
 		_the_axe_breaks_after_its_last_hit(side)
 		_every_chain_has_four_endings(side)
@@ -750,6 +755,103 @@ func _loose_rule_corner_cases() -> void:
 	_check(HeroMoves.AXE_KICK_FREE in _started and shrugged[0] == 0, "kicking the axe free always works")
 
 
+## Starts the zombie's attack, waits, and presses parry on that tick of it.
+func _parry_at(side: int, attack: Zombie.State, wait: int) -> Arena:
+	var arena := _arena(side, 30.0 if attack == Zombie.State.LUNGE_WINDUP else 14.0, true)
+	arena.zombies[0].attack_delay = 9999
+	arena.zombies[0]._enter(attack)
+	_play(arena, "5*%d 5p" % wait, side)
+	return arena
+
+
+func _a_timed_parry_stops_every_attack(side: int) -> void:
+	for attack: Zombie.State in [Zombie.State.LUNGE_WINDUP, Zombie.State.GRAB_WINDUP]:
+		var worked := 0
+		for wait in range(10, 50):
+			var arena := _parry_at(side, attack, wait)
+			var parries := [0]
+			arena.hero.parried.connect(func(_at: Vector2) -> void: parries[0] += 1)
+			_play(arena, "5*20", side)
+			if parries[0] == 1:
+				worked += 1
+				_check(arena.hero.health == Hero.MAX_HEALTH and arena.hero.state != Hero.State.GRABBED, "a parry takes no damage (side %d)" % side)
+				_check(arena.zombies[0].state == Zombie.State.STUNNED, "a parry stuns the zombie (side %d)" % side)
+		_check(worked >= Hero.PARRY_WINDOW - 1 and worked <= Hero.PARRY_WINDOW + 1, "the parry window is %d ticks (side %d), got %d" % [Hero.PARRY_WINDOW, side, worked])
+
+
+func _a_late_or_early_parry_fails(side: int) -> void:
+	var early := _parry_at(side, Zombie.State.LUNGE_WINDUP, 2)
+	_play(early, "5*60", side)
+	_check(early.hero.health < Hero.MAX_HEALTH, "an early parry leaves the hero open (side %d)" % side)
+	var missed := _arena(side, 300.0)
+	_play(missed, "5p 5*12 5a 5*4", side)
+	_check(missed.hero.state == Hero.State.PARRY and _started.is_empty(), "a missed parry can't be cancelled (side %d)" % side)
+	_play(missed, "5*30", side)
+	_check(missed.hero.state == Hero.State.FREE, "a missed parry ends (side %d)" % side)
+	_play(missed, "5p 5*2", side)
+	_check(missed.hero.state == Hero.State.FREE, "no second parry right after a miss (side %d)" % side)
+	_play(missed, "5a 5*20", side)
+	_check(_started == ["jab"], "he can still attack while the parry is away (side %d)" % side)
+	_play(missed, "5*%d 5p 5*2" % Hero.PARRY_COOLDOWN, side)
+	_check(missed.hero.state == Hero.State.PARRY, "the parry comes back (side %d)" % side)
+	var again := _parry_at(side, Zombie.State.LUNGE_WINDUP, 24)
+	_play(again, "5*20", side)
+	_check(again.hero.parry_cooldown == 0, "a parry that works has no cooldown (side %d)" % side)
+
+
+func _a_parry_gives_a_free_combo(side: int) -> void:
+	var arena := _parry_at(side, Zombie.State.LUNGE_WINDUP, 24)
+	arena.hero._loose_hits = Hero.LOOSE_LIMIT
+	var landed := [0]
+	arena.hit_landed.connect(func(_at: Vector2, _hit: Hit) -> void: landed[0] += 1)
+	for i in 30:
+		if arena.hero.state != Hero.State.PARRIED:
+			_play(arena, "5", side)
+	_play(arena, "5*9 5a 5*6 5a 5*6 5b 5*6 2 2 3 3 6a 5*45", side)
+	_check(_started == ["jab", "cross", "front_kick", "battering_ram"] and landed[0] == 4, "a full combo fits after a parry (side %d), %d hits of %s" % [side, landed[0], _started])
+
+
+func _spitters_keep_away_and_spit(side: int) -> void:
+	var arena := _arena(side, 600.0)
+	var spitter := arena.add_spitter(300.0 + 40.0 * side)
+	spitter.attack_delay = 400
+	_play(arena, "5*120", side)
+	_check((spitter.position.x - 300.0) * side > 60.0, "a spitter backs away (side %d)" % side)
+	spitter.attack_delay = 0
+	_play(arena, "5*%d" % (Spitter.SPIT_WINDUP_TICKS - 2), side)
+	_check(arena.acids.is_empty() and spitter.state == Zombie.State.SPIT_WINDUP, "a spitter winds up first (side %d)" % side)
+	_play(arena, "5*80", side)
+	_check(arena.hero.health == Hero.MAX_HEALTH - Acid.DAMAGE, "acid hurts (side %d), health %d" % [side, arena.hero.health])
+	_check(arena.acids.is_empty(), "acid is gone after it splashes (side %d)" % side)
+
+
+func _acid_can_be_jumped_and_parried(side: int) -> void:
+	for distance: float in [60.0, 100.0, 140.0]:
+		var jumped := 0
+		var parried := 0
+		for wait in 70:
+			var arena := _acid_on_its_way(side, distance)
+			_play(arena, "5*%d 5j 5*90" % wait, side)
+			jumped += int(arena.hero.health == Hero.MAX_HEALTH)
+			arena = _acid_on_its_way(side, distance)
+			_play(arena, "5*%d 5p 5*90" % wait, side)
+			if arena.hero.health == Hero.MAX_HEALTH:
+				parried += 1
+				_check(not arena.zombies[-1].is_alive(), "parried acid kills the spitter (side %d, %d away, wait %d)" % [side, distance, wait])
+		_check(jumped >= 8, "acid from %d away can be jumped (side %d), %d ticks" % [distance, side, jumped])
+		_check(parried >= Hero.PARRY_WINDOW - 1, "acid from %d away can be parried (side %d), %d ticks" % [distance, side, parried])
+
+
+func _acid_on_its_way(side: int, distance: float) -> Arena:
+	var arena := _arena(side, 600.0)
+	var spitter := arena.add_spitter(300.0 + distance * side)
+	spitter.facing = -side
+	spitter.attack_delay = 9999
+	spitter._enter(Zombie.State.SPIT)
+	spitter.spat.emit(spitter.position + Vector2(-Spitter.MOUTH.x * side, Spitter.MOUTH.y), -side)
+	return arena
+
+
 func _every_chain_has_four_endings(side: int) -> void:
 	var endings: Dictionary[String, String] = {
 		"2 2 3 3 6a": "battering_ram", "2 2 3 3 6b": "rocket_kick",
@@ -789,10 +891,15 @@ func _the_move_list_is_right(side: int) -> void:
 				_check(_started.size() > 0 and _started[-1] == entry.move, "the move list's %s works (side %d), %s gave %s" % [entry.move, side, way, _started])
 
 
+	var parrying := _arena(side, 18.0)
+	_play(parrying, _script_for(MoveList.PARRY.keys), side)
+	_check(parrying.hero.state == Hero.State.PARRY, "the move list's parry works (side %d)" % side)
+
+
 ## Turns keys from the move list into the notation of _play.
 func _script_for(keys: Array) -> String:
 	var digits: Dictionary[String, String] = {"r": "6", "dr": "3", "d": "2", "dl": "1", "l": "4"}
-	var buttons: Dictionary[String, String] = {"S": "a", "D": "b", "J": "j", "E": "e", "T": "t"}
+	var buttons: Dictionary[String, String] = {"S": "a", "D": "b", "J": "j", "E": "e", "T": "t", "A": "p"}
 	var script := ""
 	var token := ""
 	for key: String in keys:
@@ -1470,7 +1577,7 @@ func _play(arena: Arena, script: String, side: int) -> void:
 		var direction := Vector2i((digit % 3 - 1) * side, 1 - floori(digit / 3.0))
 		var pressed: Array[String] = []
 		for letter in parts[0].substr(1):
-			pressed.append({"a": "attack_a", "b": "attack_b", "j": "jump", "e": "pickup", "t": "throw"}[letter])
+			pressed.append({"a": "attack_a", "b": "attack_b", "j": "jump", "e": "pickup", "t": "throw", "p": "parry"}[letter])
 		for i in (int(parts[1]) if parts.size() > 1 else 1):
 			arena.step(InputFrame.create(direction, pressed))
 

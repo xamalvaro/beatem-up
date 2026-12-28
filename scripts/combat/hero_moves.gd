@@ -10,12 +10,14 @@ const NEW: Texture2D = preload("res://assets/hero/hero_moves.png")
 ## Hero and axe in one drawing.
 const WHIRLWIND: Texture2D = preload("res://assets/axe/axe_whirlwind.png")
 const CHOP: Texture2D = preload("res://assets/axe/falling_chop.png")
+const PARRY: Texture2D = preload("res://assets/hero/parry.png")
 const BIG_SIZE := 64
 ## The same drawings with the strap he wears while he owns an axe.
 const STRAPPED: Dictionary[Texture2D, Texture2D] = {
 	BODY: preload("res://assets/axe/hero_strap.png"),
 	NEW: preload("res://assets/axe/hero_moves_strap.png"),
 	SPIN: preload("res://assets/axe/spinning_sweep_strap.png"),
+	PARRY: preload("res://assets/axe/parry_strap.png"),
 }
 
 ## Checked in order, so 623 wins over 236 when both fit.
@@ -56,6 +58,10 @@ static var knocked_out: Array[Cel] = [_new(6, 0, 7), _new(6, 1, 12), _new(6, 2, 
 ## Flat on the ground after a drop kick, then slowly back up.
 static var get_up: Array[Cel] = [
 	_body(3, 1, 3), _body(3, 2, 26), _body(3, 3, 12), _body(3, 8, 12), _body(3, 9, 11), _body(3, 10, 10)]
+## The arm goes up and stays up while a parry can still work.
+static var parry: Array[Cel] = [_parry(0, 2), _parry(1, 8)]
+static var parry_missed: Array[Cel] = [_parry(5)]
+static var parried: Array[Cel] = [_parry(2, 6), _parry(3, 5), _parry(4, 4)]
 static var struggle: Array[Cel] = [_body(0, 4, 5), _body(0, 5, 5), _body(0, 6, 5), _body(0, 7, 5)]
 
 ## Drawing the axe: a hand on it over the shoulder, then lifted clear of the back.
@@ -70,6 +76,7 @@ static var axe_stuck: Array[Cel] = [_swing(7, 1)]
 ## What a shoved zombie does to the ones it slides into.
 static var bowl_hit := _bowl_hit()
 static var thrown_axe_hit := _thrown_axe_hit()
+static var acid_hit := _acid_hit()
 
 static var _moves: Dictionary[String, Move] = _build()
 
@@ -372,6 +379,18 @@ static func _thrown_axe_hit() -> Hit:
 	hit.launch = Vector2(2.4, -3.0)
 	hit.shake = 4.0
 	return hit
+
+
+## Acid sent back by a parry. It kills a Spitter at full health.
+static func _acid_hit() -> Hit:
+	var hit := _hit(Rect2(), Spitter.SPIT_HEALTH, 10, 0, 0.0)
+	hit.launch = Vector2(2.0, -3.0)
+	hit.shake = 3.0
+	return hit
+
+
+static func _parry(column: int, ticks := 1) -> Cel:
+	return Cel.new(PARRY, 0, column, ticks)
 
 
 static func _bowl_hit() -> Hit:

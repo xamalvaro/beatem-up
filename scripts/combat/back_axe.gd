@@ -40,6 +40,7 @@ const ON_SPIN: Dictionary[Vector2i, Array] = {
 	Vector2i(0, 3): [HANGING, 5, 9], Vector2i(0, 4): [HANGING, 1, 6], Vector2i(0, 5): [HANGING, 1, 5],
 	Vector2i(0, 6): [HANGING, -2, 6], Vector2i(0, 7): [HANGING, -2, 6], Vector2i(0, 8): [HANGING, 0, 6],
 }
+const ON_PARRY: Dictionary[Vector2i, Array] = {Vector2i(0, 2): [HANGING, 0, -3], Vector2i(0, 5): [HANGING, 4, 0]}
 ## Here the camera sees his back, or he lies face down, so the axe is in front.
 const IN_FRONT_ON_BODY: Array[Vector2i] = [
 	Vector2i(3, 2), Vector2i(3, 3), Vector2i(3, 8), Vector2i(5, 1), Vector2i(5, 2), Vector2i(5, 3)]
@@ -66,6 +67,8 @@ static func for_drawing(hero: Cel) -> BackAxe:
 		HeroMoves.SPIN:
 			place = ON_SPIN.get(at, UPRIGHT)
 			in_front = at in IN_FRONT_ON_SPIN
+		HeroMoves.PARRY:
+			place = ON_PARRY.get(at, UPRIGHT)
 	var axe := BackAxe.new()
 	axe.cel = _parts[place[0]]
 	axe.offset = Vector2(place[1], place[2])

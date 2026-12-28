@@ -85,10 +85,14 @@ func show_end(title: String, stats: String, prompt: String) -> void:
 
 func show_move(move: Move) -> void:
 	if move.finishes != "":
-		_finisher.text = move.title.to_upper() + "!"
-		_finisher_left = FINISHER_LINGER
+		show_big(move.title.to_upper() + "!")
 	_move.text = move.title
 	_move_left = MOVE_LINGER
+
+
+func show_big(text: String) -> void:
+	_finisher.text = text
+	_finisher_left = FINISHER_LINGER
 
 
 func show_shrugged_off(loose: bool) -> void:

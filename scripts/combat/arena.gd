@@ -37,6 +37,7 @@ var zombies: Array[Zombie] = []
 var axes: Array[AxePickup] = []
 var bandages: Array[BandagePickup] = []
 var thrown_axes: Array[ThrownAxe] = []
+var acids: Array[Acid] = []
 var combo_hits := 0
 var combo_damage := 0
 var left_wall := EDGE
@@ -51,7 +52,17 @@ func _init() -> void:
 
 
 func add_zombie(x: float) -> Zombie:
-	var zombie := Zombie.new()
+	return _add(Zombie.new(), x)
+
+
+func add_spitter(x: float) -> Spitter:
+	var spitter := Spitter.new()
+	spitter.spat.connect(_on_spat)
+	_add(spitter, x)
+	return spitter
+
+
+func _add(zombie: Zombie, x: float) -> Zombie:
 	zombie.position.x = x
 	zombie.facing = -1
 	zombie.set_order(zombies.size())
@@ -91,6 +102,7 @@ func step(frame: InputFrame) -> void:
 	_fly_axes()
 	_use_bandages()
 	_land_zombie_strikes()
+	_fly_acid()
 	_clear_the_dead()
 	if combo_hits > 0 and not zombies.any(func(zombie: Zombie) -> bool: return zombie.is_reeling()):
 		combo_hits = 0
@@ -157,9 +169,44 @@ func _on_axe_picked_up() -> void:
 func _land_zombie_strikes() -> void:
 	for zombie in zombies:
 		if zombie.is_striking() and zombie.strike_box().intersects(hero.body_box()):
-			if hero.take_hit(Zombie.LUNGE_DAMAGE, zombie.facing, STRIKE_FREEZE):
+			if hero.try_parry(zombie.position.x):
+				zombie.get_parried(-zombie.facing)
+			elif hero.take_hit(Zombie.LUNGE_DAMAGE, zombie.facing, STRIKE_FREEZE):
 				zombie.on_strike_landed(STRIKE_FREEZE)
 				hero_hurt.emit(hero.position + Vector2(0, -18))
+
+
+func _on_spat(from: Vector2, direction: int) -> void:
+	var acid := Acid.new(from, direction)
+	acids.append(acid)
+	add_child(acid)
+
+
+func _fly_acid() -> void:
+	for i in range(acids.size() - 1, -1, -1):
+		var acid := acids[i]
+		acid.tick()
+		if acid.is_gone():
+			acids.remove_at(i)
+			acid.queue_free()
+		elif acid.is_returned and not acid.is_splashing:
+			_hit_with_acid(acid)
+		elif not acid.is_splashing and acid.box().intersects(hero.body_box()):
+			if hero.try_parry(acid.position.x - acid.direction * 20.0):
+				acid.send_back(hero.facing)
+			elif hero.take_hit(Acid.DAMAGE, acid.direction, STRIKE_FREEZE):
+				acid.splash()
+				hero_hurt.emit(acid.position)
+
+
+func _hit_with_acid(acid: Acid) -> void:
+	for zombie in zombies:
+		if zombie.is_alive() and zombie.can_be_hit() and acid.box().intersects(zombie.body_box()):
+			_apply(HeroMoves.acid_hit, zombie, acid.direction)
+			acid.splash()
+			return
+	if acid.position.x < left_wall - 40.0 or acid.position.x > right_wall + 40.0:
+		acid.splash()
 
 
 func _clear_the_dead() -> void:

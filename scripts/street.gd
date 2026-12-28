@@ -5,6 +5,7 @@ const GROUND_Y := 142.0
 const CAMERA_SPEED := 0.12
 const SHAKE_FADE := 0.82
 const HURT_SHAKE := 3.0
+const PARRY_SHAKE := 2.0
 ## Mashing at the end of a fight must not skip the end screen.
 const RESTART_DELAY := 70
 ## The same as the dead zone of the actions.
@@ -19,6 +20,7 @@ var _sparks: HitSparks
 var _blood: Blood
 var _finisher_effects: FinisherEffects
 var _struggle: StrugglePrompt
+var _parry_meter: ParryMeter
 var _shake := 0.0
 var _ended_for := 0
 var _button_pressed := false
@@ -59,6 +61,7 @@ func _physics_process(_delta: float) -> void:
 	_blood.tick()
 	_finisher_effects.tick()
 	_struggle.tick()
+	_parry_meter.tick()
 	_hud.tick(run.arena.combo_hits > 0)
 	_camera.position.x = lerpf(_camera.position.x, run.view_left(), CAMERA_SPEED)
 	_backdrop.tick(_camera.position.x)
@@ -99,9 +102,12 @@ func _start_run() -> void:
 	arena.add_child(_sparks)
 	_struggle = StrugglePrompt.new(arena.hero)
 	arena.add_child(_struggle)
+	_parry_meter = ParryMeter.new(arena.hero)
+	arena.add_child(_parry_meter)
 	arena.hit_landed.connect(_on_hit_landed)
 	arena.hero_hurt.connect(_on_hero_hurt)
 	arena.hit_shrugged_off.connect(_on_hit_shrugged_off)
+	arena.hero.parried.connect(_on_parried)
 	arena.zombie_cut.connect(_on_zombie_cut)
 	arena.axe_stuck.connect(func(at: Vector2) -> void: _blood.spray(at, arena.hero.facing, 26, 2.6))
 	arena.hero.axe_kicked_free.connect(func() -> void: _blood.spray(_wound(), arena.hero.facing, 34, 3.2))
@@ -165,6 +171,12 @@ func _on_zombie_cut(at: Vector2) -> void:
 func _on_hit_shrugged_off(at: Vector2) -> void:
 	_sparks.burst(at, false)
 	_hud.show_shrugged_off(run.arena.hero.is_too_loose())
+
+
+func _on_parried(at: Vector2) -> void:
+	_sparks.ring(at)
+	_shake = maxf(_shake, PARRY_SHAKE)
+	_hud.show_big("PARRY!")
 
 
 func _on_axe_broke() -> void:

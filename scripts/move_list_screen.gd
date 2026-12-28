@@ -63,7 +63,8 @@ func _draw_page() -> void:
 	_write(HINTS[page], Vector2(LEFT, 106), 18, SOFT, ThemeDB.fallback_font)
 	match page:
 		0:
-			_draw_grid(MoveList.MOVES, Rect2(LEFT, TOP, WIDE, 152), 3)
+			_draw_grid(MoveList.MOVES, Rect2(LEFT, TOP, WIDE, 111), 3)
+			_draw_parry(Rect2(LEFT, TOP + 3 * (111 + GAP), WIDE, 111))
 		1:
 			_draw_combos()
 		2:
@@ -87,19 +88,29 @@ func _draw_header() -> void:
 func _draw_footer() -> void:
 	KeyIcons.draw_key(_canvas, "r", Vector2(LEFT, 652), 34)
 	_write("the way he faces", Vector2(LEFT + 46, 676), 18, SOFT)
-	var x := 570.0
+	var x := 520.0
 	if KeyIcons.for_gamepad:
 		x = 1040.0
 	else:
 		_write("Gamepad", Vector2(x, 676), 18, SOFT)
 		x += 96.0
-		for key: String in ["S", "D", "J", "E", "T"]:
+		for key: String in ["S", "D", "J", "A", "E", "T"]:
 			x += KeyIcons.draw_key(_canvas, key, Vector2(x, 652), 34) + 5.0
 			_write(KeyIcons.name_of(key, true), Vector2(x, 676), 18, TEXT)
 			x += 26.0 + 10.0 * KeyIcons.name_of(key, true).length()
 	x = maxf(x, 1052.0)
 	x += KeyIcons.draw_key(_canvas, "TAB", Vector2(x, 652), 34) + 8.0
 	_write("open / close", Vector2(x, 676), 18, SOFT)
+
+
+func _draw_parry(card: Rect2) -> void:
+	_box(card, false)
+	var works: Array[Cel] = HeroMoves.parry + HeroMoves.parried
+	_draw_cel(MoveLoop.play(works, _tick, HeroMoves.idle[0]), card.position + Vector2(65, 101), false, 2.5)
+	_write(MoveList.PARRY.title, card.position + Vector2(130, 44), 22, TEXT)
+	KeyIcons.draw_row(_canvas, MoveList.PARRY.keys, card.position + Vector2(130, 58), KEY)
+	for i in MoveList.PARRY_NOTES.size():
+		_write(MoveList.PARRY_NOTES[i], card.position + Vector2(260, 48 + i * 32), 18, SOFT, ThemeDB.fallback_font)
 
 
 func _draw_combos() -> void:
@@ -161,7 +172,10 @@ func _draw_card(entry: Dictionary, card: Rect2, gold: bool) -> void:
 
 
 func _draw_hero(move_id: String, feet: Vector2, with_axe: bool, zoom := 3.0) -> void:
-	var cel := MoveLoop.cel_at(HeroMoves.named(move_id), _tick, with_axe)
+	_draw_cel(MoveLoop.cel_at(HeroMoves.named(move_id), _tick, with_axe), feet, with_axe, zoom)
+
+
+func _draw_cel(cel: Cel, feet: Vector2, with_axe: bool, zoom: float) -> void:
 	_canvas.draw_set_transform(feet, 0.0, Vector2(-zoom if cel.mirrored else zoom, zoom))
 	for part: Cel in [cel, cel.overlay]:
 		if part:

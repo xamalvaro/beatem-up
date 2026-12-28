@@ -2,7 +2,7 @@ class_name Hero
 extends Fighter
 ## The player's firefighter. Feed it one InputFrame per tick.
 
-enum State { FREE, PRE_JUMP, AIR, ATTACK, LAND, DOWN, STUCK, HURT, GRABBED, KNOCKED_OUT }
+enum State { FREE, PRE_JUMP, AIR, ATTACK, LAND, DOWN, STUCK, HURT, GRABBED, KNOCKED_OUT, PARRY, PARRIED }
 
 const WALK_SPEED := 1.75
 const JUMP_SPEED := -5.2
@@ -59,6 +59,13 @@ const FINISHER_POWER := 0.5
 const FINISHER_MAX_CHAIN := 4
 
 const HURT_TICKS := 20
+## An attack that lands this soon after the press is parried.
+const PARRY_WINDOW := 10
+## Parrying at nothing leaves him open this long.
+const PARRY_MISS_TICKS := 24
+const PARRY_FREEZE := 10
+## After a miss he can't parry again for this long, counted from the miss.
+const PARRY_COOLDOWN := 60
 ## A blow hurts this much more while the hero lies on the ground.
 const DOWN_DAMAGE_SCALE := 1.6
 ## Share of a kick's speed that is left when he falls on his back.
@@ -77,10 +84,13 @@ signal axe_picked_up
 signal axe_kicked_free
 signal axe_worn(hits_left: int)
 signal axe_broke
+signal parried(at: Vector2)
 
 var state := State.FREE
 var health := MAX_HEALTH
 var safe_ticks := 0
+## Ticks until the hero can parry again. Only a missed parry sets it.
+var parry_cooldown := 0
 var has_axe := false
 ## Set by the Arena while an axe lies close enough to grab.
 var axe_in_reach := false
@@ -139,6 +149,7 @@ func tick(frame: InputFrame) -> void:
 	_state_tick += 1
 	_chain_ticks = maxi(_chain_ticks - 1, 0)
 	safe_ticks = maxi(safe_ticks - 1, 0)
+	parry_cooldown = maxi(parry_cooldown - 1, 0)
 	_repeat_ticks = maxi(_repeat_ticks - 1, 0)
 	_forget_loose_hits()
 	if state not in [State.ATTACK, State.STUCK]:
@@ -164,6 +175,20 @@ func tick(frame: InputFrame) -> void:
 			if _state_tick >= Cel.length_of(HeroMoves.get_up):
 				_enter(State.FREE)
 				_tick_free(frame)
+		State.PARRY:
+			velocity.x = 0.0
+			if _state_tick == PARRY_WINDOW:
+				parry_cooldown = PARRY_COOLDOWN
+			if _state_tick >= PARRY_WINDOW + PARRY_MISS_TICKS:
+				_enter(State.FREE)
+				_tick_free(frame)
+		State.PARRIED:
+			velocity.x = 0.0
+			if _act(frame, BUFFER, null):
+				return
+			if _state_tick >= Cel.length_of(HeroMoves.parried):
+				_enter(State.FREE)
+				_tick_free(frame)
 		State.STUCK:
 			_tick_stuck()
 		State.HURT:
@@ -179,7 +204,7 @@ func tick(frame: InputFrame) -> void:
 
 
 func can_be_attacked() -> bool:
-	return safe_ticks == 0 and state not in [State.HURT, State.GRABBED, State.KNOCKED_OUT]
+	return safe_ticks == 0 and state not in [State.HURT, State.GRABBED, State.KNOCKED_OUT, State.PARRIED]
 
 
 ## Helpless for a while, which draws the zombies in.
@@ -236,6 +261,20 @@ func stick_axe_in(zombie: Zombie) -> void:
 	_kick_wanted = false
 	_enter(State.STUCK)
 	_stuck_in = zombie
+
+
+## Knocks an attack from that side of the street aside, if the timing is right.
+func try_parry(from_x: float) -> bool:
+	if state != State.PARRY or _state_tick >= PARRY_WINDOW:
+		return false
+	if from_x != position.x:
+		facing = 1 if from_x > position.x else -1
+	hitstop = PARRY_FREEZE
+	# It caught them off guard, so loose hits work again.
+	_loose_hits = 0
+	_enter(State.PARRIED)
+	parried.emit(position + Vector2(9 * facing, -24))
+	return true
 
 
 ## Returns false when the hero can't be hurt right now.
@@ -487,6 +526,12 @@ func _act_on(press: InputHistory.Press, frame: InputFrame, from: Move) -> bool:
 		facing = _aim(frame)
 		_enter(State.PRE_JUMP)
 		return true
+	if press.button == "parry":
+		if cancelling or parry_cooldown > 0:
+			return false
+		facing = _aim(frame)
+		_enter(State.PARRY)
+		return true
 	if press.button == "pickup":
 		if cancelling or not axe_in_reach or has_axe:
 			return false
@@ -643,6 +688,11 @@ func _show() -> void:
 			_show_attack()
 		State.DOWN:
 			_show_body(Cel.at(HeroMoves.get_up, _state_tick))
+		State.PARRY:
+			var is_open := _state_tick >= PARRY_WINDOW
+			_show_body(HeroMoves.parry_missed[0] if is_open else Cel.at(HeroMoves.parry, _state_tick))
+		State.PARRIED:
+			_show_body(Cel.at(HeroMoves.parried, _state_tick))
 		State.STUCK:
 			_jitter = 1.0 if _state_tick / 3 % 4 == 0 else 0.0
 			show_cel(HeroMoves.axe_stuck[0])
