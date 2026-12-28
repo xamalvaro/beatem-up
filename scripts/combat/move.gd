@@ -30,11 +30,11 @@ var throw_tick := -1
 var cuts := false
 ## Held on the ground after an air move, instead of the usual landing.
 var landing: Array[Cel] = []
-## Shown instead of the active drawings once an air move has hit.
+## Shown instead of the active drawings once a leaping move has hit.
 var after_hit: Array[Cel] = []
 ## The hero ends up on the ground, open to attack, hit or miss.
 var falls_down := false
-## Speed the hero bounces off with when an air move hits, x pointing backward.
+## Speed the hero bounces off with when a leaping move hits, x pointing backward.
 var rebound := Vector2.ZERO
 
 

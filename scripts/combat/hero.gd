@@ -52,6 +52,8 @@ const FINISHER_MAX_CHAIN := 4
 const HURT_TICKS := 20
 ## A blow hurts this much more while the hero lies on the ground.
 const DOWN_DAMAGE_SCALE := 1.6
+## Share of a kick's speed that is left when he falls on his back.
+const FALL_SLIDE := 0.5
 ## After getting up from a hit or a grab, nothing can touch the hero this long.
 const SAFE_AFTER_HURT := 40
 const SAFE_AFTER_GRAB := 60
@@ -297,7 +299,7 @@ func on_hit_landed(target: Fighter) -> void:
 	_contact = true
 	_contact_tick = move_tick
 	hitstop = Zombie.SHRUG_FREEZE if _is_stale else move.hit.hitstop
-	if move.is_air:
+	if move.rebound != Vector2.ZERO:
 		velocity = Vector2(-move.rebound.x * facing, move.rebound.y)
 
 
@@ -383,12 +385,13 @@ func _tick_attack(frame: InputFrame) -> void:
 		has_axe = false
 		axe_thrown.emit()
 	var landed := move_body(0.25)
-	if move.is_air:
+	if move.falls_down:
 		if landed:
-			if move.falls_down:
-				_enter(State.DOWN)
-			else:
-				_land(HeroMoves.land if move.landing.is_empty() else move.landing)
+			velocity.x *= FALL_SLIDE
+			_enter(State.DOWN)
+	elif move.is_air:
+		if landed:
+			_land(HeroMoves.land if move.landing.is_empty() else move.landing)
 	elif move_tick >= move.total_ticks() and on_ground():
 		_chain_from = move
 		_chain_ticks = CHAIN_GRACE if _contact else 0

@@ -9,6 +9,11 @@
 - Scope: https://claude.ai/artifact/Q39274NZE4pncKSpULsE9Y
 
 ## Log (newest first)
+### 2026-12-27: Drop kick and flying kick swap how they move
+- Done: the drop kick (from a jump) flies far forward, and the flying kick is a short hop that bounces off the zombie. Both leave the hero down, hit or miss, and so does the Rocket kick, which still goes through everyone in front.
+- Decided by Alvaro: the swap, and that both kicks end with a fall.
+- Evidence: `tools/test.sh`. In simulated runs, repeating either kick, or mixing the two, never won. Combos that end in a kick now win much less often, because the fall leaves him open; combos with the other finishers are about as strong as before.
+- Merge danger: two-way door.
 ### 2026-12-27: Move list screens and input display
 - Done: the text move list is now three screens with key icons and the hero playing each move. Tab opens them, and the fight waits meanwhile. The player's own inputs run along the top of the screen, like Street Fighter's training mode. Icons change to gamepad buttons when a gamepad is used.
 - Decided by Alvaro: pictures instead of text, after seeing them, and the input display.

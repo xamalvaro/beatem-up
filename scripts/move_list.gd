@@ -13,13 +13,13 @@ const MOVES: Array[Dictionary] = [
 	{"move": "low_kick", "keys": ["d", "+", "D"]},
 	{"move": "drop_kick", "keys": ["J", ">", "S", "/", "D"], "note": "kills one, then he is down"},
 	{"move": "shove", "keys": ["d", "dr", "r", "+", "S"], "note": "knocks over a line"},
-	{"move": "flying_kick", "keys": ["d", "dr", "r", "+", "D"]},
+	{"move": "flying_kick", "keys": ["d", "dr", "r", "+", "D"], "note": "bounces off, then he is down"},
 	{"move": "spin_sweep", "keys": ["d", "dl", "l", "+", "D"], "note": "hits both sides"},
 	{"move": "uppercut", "keys": ["r", "d", "dr", "+", "S"], "note": "launches, then jump"},
 ]
 const FINISHERS: Array[Dictionary] = [
 	{"move": "battering_ram", "keys": ["d", "dr", "r", "+", "S"], "chain": true, "note": "one zombie flies through the line"},
-	{"move": "rocket_kick", "keys": ["d", "dr", "r", "+", "D"], "chain": true, "note": "tears through everyone in front"},
+	{"move": "rocket_kick", "keys": ["d", "dr", "r", "+", "D"], "chain": true, "note": "tears through all, then he is down"},
 	{"move": "whirlwind", "keys": ["d", "dl", "l", "+", "D"], "chain": true, "note": "throws everyone around you"},
 	{"move": "sky_breaker", "keys": ["r", "d", "dr", "+", "S"], "chain": true, "note": "launches, then jump and kick"},
 ]

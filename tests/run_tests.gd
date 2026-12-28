@@ -19,7 +19,9 @@ func _init() -> void:
 		_plain_inputs_do_not_misfire(side)
 		_shove_bowls_over_the_crowd(side)
 		_spin_hits_both_sides(side)
-		_flying_kick_goes_through_a_crowd(side)
+		_the_flying_kick_bounces_off_and_falls(side)
+		_the_rocket_kick_goes_through_a_crowd(side)
+		_the_drop_kick_flies_far(side)
 	_controls_respond_at_once()
 	_extra_presses_do_not_block_later_ones()
 	_the_hero_attacks_where_the_player_points()
@@ -169,12 +171,53 @@ func _spin_hits_both_sides(side: int) -> void:
 	_check(signf(other.position.x - 300.0) == -side, "spin throws outward (side %d)" % side)
 
 
-func _flying_kick_goes_through_a_crowd(side: int) -> void:
+func _the_flying_kick_bounces_off_and_falls(side: int) -> void:
+	var arena := _arena(side, 40.0)
+	_play(arena, "2 2 3 3 6b", side)
+	var reached := _play_until_down(arena, side)
+	_check(arena.combo_hits == 1, "flying kick lands (side %d), got %d hits" % [side, arena.combo_hits])
+	_check(arena.hero.state == Hero.State.DOWN, "flying kick leaves the hero down after a hit (side %d)" % side)
+	_check((arena.hero.position.x - reached) * side < 0.0, "flying kick bounces back off a zombie (side %d)" % side)
+	var missed := _arena(side, 300.0)
+	_play(missed, "2 2 3 3 6b", side)
+	_play_until_down(missed, side)
+	_check(missed.hero.state == Hero.State.DOWN, "flying kick leaves the hero down after a miss (side %d)" % side)
+	_play(missed, "6a 6j 4b 5*20", side)
+	_check(missed.hero.state == Hero.State.DOWN, "mashing doesn't cut the flying kick's fall short (side %d)" % side)
+	_play(missed, "5*60", side)
+	_check(missed.hero.state == Hero.State.FREE, "the hero gets up after a flying kick (side %d)" % side)
+
+
+func _the_rocket_kick_goes_through_a_crowd(side: int) -> void:
 	var arena := _arena(side, 22.0)
-	_add_partner(arena, 300.0 + 36.0 * side)
 	_add_partner(arena, 300.0 + 50.0 * side)
-	_play(arena, "2 2 3 3 6b 5*36", side)
-	_check(arena.combo_hits == 3, "flying kick hits 3 in a line (side %d), got %d" % [side, arena.combo_hits])
+	_add_partner(arena, 300.0 + 64.0 * side)
+	_play(arena, "5a 5*6 5a 5*4 2 2 3 3 6b", side)
+	_play_until_down(arena, side)
+	_check(_started.back() == "rocket_kick", "the chain ends in a rocket kick (side %d)" % side)
+	_check(arena.combo_hits == 5, "rocket kick hits 3 in a line (side %d), got %d" % [side, arena.combo_hits - 2])
+	_check(arena.hero.state == Hero.State.DOWN, "a rocket kick leaves the hero down (side %d)" % side)
+
+
+func _the_drop_kick_flies_far(side: int) -> void:
+	var arena := _arena(side, 300.0)
+	var from := arena.hero.position.x
+	_play(arena, "5j 5*14 5b", side)
+	_play_until_down(arena, side)
+	var travel := (arena.hero.position.x - from) * side
+	_check(travel > 40.0, "a drop kick carries the hero far (side %d), got %d" % [side, travel])
+
+
+## Returns the farthest the hero got on the way.
+func _play_until_down(arena: Arena, side: int) -> float:
+	var farthest := arena.hero.position.x
+	for i in 90:
+		if arena.hero.state == Hero.State.DOWN:
+			break
+		_play(arena, "5", side)
+		if (arena.hero.position.x - farthest) * side > 0.0:
+			farthest = arena.hero.position.x
+	return farthest
 
 
 func _controls_respond_at_once() -> void:
@@ -438,7 +481,7 @@ func _axe_is_picked_up_only_when_close() -> void:
 
 
 func _the_drop_kick_kills_and_leaves_the_hero_down(side: int) -> void:
-	var arena := _arena(side, 30.0)
+	var arena := _arena(side, 54.0)
 	arena.zombies[0].fights_back = true
 	arena.zombies[0].attack_delay = 9999
 	var second := arena.add_zombie(arena.zombies[0].position.x + 4.0 * side)

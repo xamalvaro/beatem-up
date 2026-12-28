@@ -130,9 +130,9 @@ static func _build() -> Dictionary[String, Move]:
 	drop_kick.is_air = true
 	drop_kick.startup = [_body(2, 7, 2), _body(2, 8, 2)]
 	drop_kick.active = [_body(2, 9, 2), _body(2, 10, 40)]
-	drop_kick.leap = Vector2(2.4, 1.2)
-	drop_kick.rebound = Vector2(0.6, -2.6)
-	drop_kick.after_hit = [_body(2, 10, 8), _body(3, 0, 10), _body(3, 1)]
+	# Flies on through the zombie it kills.
+	drop_kick.leap = Vector2(3.9, 1.8)
+	drop_kick.after_hit = [_body(2, 10, 14), _body(3, 0, 8), _body(3, 1)]
 	drop_kick.falls_down = true
 	drop_kick.hit = _hit(Rect2(-4, -26, 24, 26), Zombie.MAX_HEALTH, 13, 0, 0.0)
 	drop_kick.hit.kills = true
@@ -161,9 +161,12 @@ static func _build() -> Dictionary[String, Move]:
 
 	var flying_kick := _move(moves, "flying_kick", "Flying kick", true)
 	flying_kick.startup = [_body(2, 4, 3), _body(2, 7, 2), _body(2, 8, 3)]
-	flying_kick.active = [_body(2, 9, 2), _body(2, 10, 18)]
-	flying_kick.recovery = [_body(2, 4, 8)]
-	flying_kick.leap = Vector2(3.6, -2.4)
+	flying_kick.active = [_body(2, 9, 2), _body(2, 10, 60)]
+	# A short hop. He bounces off whoever he hits, then drops.
+	flying_kick.leap = Vector2(2.4, -2.4)
+	flying_kick.rebound = Vector2(0.6, -2.6)
+	flying_kick.after_hit = [_body(2, 10, 8), _body(3, 0, 10), _body(3, 1)]
+	flying_kick.falls_down = true
 	flying_kick.hit = _hit(Rect2(-4, -26, 26, 26), 18, 7, 0, 0.0)
 	flying_kick.hit.launch = Vector2(2.4, -2.8)
 	flying_kick.hit.shake = 3.0
@@ -265,6 +268,7 @@ static func _finisher(moves: Dictionary[String, Move], special: String, id: Stri
 	move.recovery = base.recovery
 	move.jump_cancel = base.jump_cancel
 	move.leap = base.leap
+	move.falls_down = base.falls_down
 	move.hit = _hit(base.hit.box, base.hit.damage, base.hit.hitstop, base.hit.stun, base.hit.push)
 	move.hit.launch = base.hit.launch
 	move.hit.bowls = base.hit.bowls

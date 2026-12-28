@@ -10,6 +10,8 @@ const LONGEST_CEL := 14
 
 static func cel_at(move: Move, tick: int, with_axe: bool) -> Cel:
 	var cels := move.startup + move.active + move.recovery + move.landing
+	if move.falls_down:
+		cels += HeroMoves.get_up
 	var total := REST_TICKS
 	for cel in cels:
 		total += mini(cel.ticks, LONGEST_CEL)
