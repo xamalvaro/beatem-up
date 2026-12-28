@@ -91,6 +91,7 @@ func _init() -> void:
 		_the_leash_throws_them_behind(side)
 		_the_scythe_reaches_behind(side)
 		_the_splitter_cuts_in_half(side)
+		_dante_can_be_grabbed_and_break_free(side)
 		_a_sword_hit_stops_everyone(side)
 		_sword_effects_come_and_go(side)
 		_the_sword_page_is_right(side)
@@ -1727,6 +1728,21 @@ func _a_sword_hit_stops_everyone(side: int) -> void:
 			frozen += 1
 			moved += absf(far.position.x - before)
 	_check(frozen > 5 and moved == 0.0, "a sword hit stops zombies far away too (side %d), %d ticks, moved %.1f" % [side, frozen, moved])
+
+
+func _dante_can_be_grabbed_and_break_free(side: int) -> void:
+	for before: String in ["5", "5a 5*4", "5a 5*40"]:
+		var arena := _sparda_arena(side, 26.0)
+		var hero := arena.hero
+		_play(arena, before, side)
+		_check(hero.get_grabbed(arena.zombies[0]) and hero.state == Hero.State.GRABBED, "Dante can be grabbed after %s (side %d)" % [before, side])
+		_play(arena, "5*3", side)
+		_check(hero._sheets_for(hero._cel)[0] in SpardaMoves.DANTE.values(), "he struggles as Dante (side %d)" % side)
+		var presses := 0
+		while hero.state == Hero.State.GRABBED and presses < 60:
+			_play(arena, "5a 5*3", side)
+			presses += 1
+		_check(presses < 60 and hero.has_sparda and hero.state != Hero.State.KNOCKED_OUT, "mashing frees Dante (side %d), after %d presses" % [side, presses])
 
 
 func _the_splitter_cuts_in_half(side: int) -> void:
