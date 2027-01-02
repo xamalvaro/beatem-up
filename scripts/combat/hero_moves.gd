@@ -16,6 +16,9 @@ const RAY_DRAW: Texture2D = preload("res://assets/guns/ray_draw.png")
 const HANDGUN_DRAW: Texture2D = preload("res://assets/guns/handgun_draw.png")
 const RIFLE_DRAW: Texture2D = preload("res://assets/guns/rifle_draw.png")
 const AIM: Texture2D = preload("res://assets/hero/aim.png")
+## Wider drawings of his boxing moves. Made by tools/draw_boxing.py.
+const BOXING: Texture2D = preload("res://assets/hero/boxing.png")
+const BOXING_SIZE := 64
 const PARRY: Texture2D = preload("res://assets/hero/parry.png")
 const BANDAGING: Texture2D = preload("res://assets/hero/bandaging.png")
 const KILLS: Texture2D = preload("res://assets/hero/special_kills.png")
@@ -28,6 +31,7 @@ const STRAPPED: Dictionary[Texture2D, Texture2D] = {
 	NEW: preload("res://assets/axe/hero_moves_strap.png"),
 	SPIN: preload("res://assets/axe/spinning_sweep_strap.png"),
 	PARRY: preload("res://assets/axe/parry_strap.png"),
+	BOXING: preload("res://assets/axe/boxing_strap.png"),
 	BANDAGING: preload("res://assets/axe/bandaging_strap.png"),
 	KILLS: preload("res://assets/axe/special_kills_strap.png"),
 	CHIEF_KILL: preload("res://assets/chief/finish/hero_strap.png"),
@@ -39,12 +43,19 @@ const SPECIALS: Array[Dictionary] = [
 	{"motion": "236", "button": "attack_a", "move": "shove"},
 	{"motion": "236", "button": "attack_b", "move": "flying_kick"},
 	{"motion": "214", "button": "attack_b", "move": "spin_sweep"},
+	# Down twice.
+	{"motion": "252", "button": "attack_a", "move": "body_hook"},
 	# A quarter circle toward the other side turns the hero around.
 	{"motion": "236", "button": "attack_a", "move": "shove", "either_way": true},
 ]
 const NORMALS: Dictionary[String, String] = {
 	"a": "jab", "b": "front_kick", "down_a": "sweep", "down_b": "low_kick",
 }
+## Holding the punch button throws this one.
+const HAYMAKER := "haymaker"
+const KNOCKOUT := "knockout"
+## Down and the parry button.
+const SLIP := "slip"
 ## With the axe in hand, these bare-hand moves become swings.
 const WITH_AXE: Dictionary[String, String] = {
 	"jab": "axe_chop", "cross": "axe_rise", "front_kick": "axe_swing",
@@ -101,6 +112,7 @@ static var axe_stuck: Array[Cel] = [_swing(7, 1)]
 ## What a shoved zombie does to the ones it slides into.
 static var bowl_hit := _bowl_hit()
 static var thrown_axe_hit := _thrown_axe_hit()
+static var glove_hit := _hit(Rect2(), 20, 10, Zombie.PARRY_STUN, 1.2)
 static var acid_hit := _acid_hit(false)
 static var acid_kill := _acid_hit(true)
 
@@ -118,6 +130,8 @@ static func all() -> Array[Move]:
 ## A special done with a motion, or the finisher it turned into.
 static func is_motion(move: Move) -> bool:
 	if move.finishes != "" and move.id != FALLING_CHOP:
+		return true
+	if move.bare_hands:
 		return true
 	return SPECIALS.any(func(special: Dictionary) -> bool: return special["move"] == move.id)
 
@@ -225,11 +239,14 @@ static func _build() -> Dictionary[String, Move]:
 	_add_axe_moves(moves)
 	_add_gun_moves(moves)
 	_add_finishers(moves)
+	_add_boxing(moves)
 	_add_axe_finishers(moves)
 	SpardaMoves.add_to(moves)
 	for move: Move in moves.values():
 		if move.hit:
 			move.hit.title = move.title
+		if move.last_hit:
+			move.last_hit.title = move.title
 	for id in STOPPED_BY_GLOVES:
 		moves[id].hit.is_punch = true
 	return moves
@@ -279,6 +296,124 @@ static func _add_finishers(moves: Dictionary[String, Move]) -> void:
 	breaker.leap = Vector2(3.4, 0)
 	breaker.hit.hitstop = 20
 	breaker.hit.launch = Vector2(0.9, -6.0)
+
+
+## What he learned in the ring, long before the axe. He wears his old gloves.
+static func _add_boxing(moves: Dictionary[String, Move]) -> void:
+	# Under the blow and out behind whoever threw it.
+	var weave := _boxing(moves, SLIP, "Weave")
+	weave.startup = [_box(0, 0, 2), _box(0, 1, 2), _box(0, 2, 4), _box(0, 3, 4), _box(0, 4, 2)]
+	weave.recovery = [_box(0, 5, 4), _box(0, 6, 8)]
+	weave.hit = null
+	weave.dodges = Vector2i(1, 15)
+	weave.glide = 26.0
+	weave.gets_behind = true
+	weave.counter = "slip_counter"
+
+	var hook := _boxing(moves, "slip_counter", "Spinning hook")
+	hook.startup = [_box(1, 0, 3), _box(1, 1, 1)]
+	hook.active = [_box(1, 1, 1), _box(1, 2, 3)]
+	hook.recovery = [_box(1, 2, 3), _box(1, 3, 6), _box(1, 4, 5), _box(1, 5, 3)]
+	hook.leap = Vector2(1.6, 0)
+	hook.dodges = Vector2i(0, 8)
+	hook.hit = _hit(Rect2(-4, -34, 28, 26), 14, 11, 54, 1.6)
+	hook.hit.spins = true
+	hook.hit.shake = 3.0
+
+	# Through the whole crowd. They only notice once he stands still.
+	var ghost := _boxing(moves, "ghost_counter", "Ghost walk")
+	ghost.finishes = SLIP
+	weave.finisher = ghost.id
+	ghost.startup = [_box(0, 0, 1), _box(0, 1, 2), _box(0, 2, 7), _box(0, 3, 7), _box(0, 4, 2), _box(0, 5, 5), _box(1, 5, 12)]
+	ghost.active = [_box(1, 5, 2)]
+	ghost.recovery = [_box(1, 5, 16)]
+	ghost.glide = 100.0
+	ghost.glide_ticks = 15
+	ghost.dodges = Vector2i(0, 37)
+	ghost.hit = _hit(Rect2(-112, -38, 124, 38), 18, 20, 0, 0.0)
+	ghost.hit.both_sides = true
+	ghost.hit.launch = Vector2(1.2, -5.0)
+	ghost.hit.shake = 6.0
+
+	_burst(_boxing(moves, "body_hook", "Flurry"), 3)
+	var flurry := moves["body_hook"]
+	flurry.last_hit.launch = Vector2(0.7, -4.2)
+	var liver := _boxing(moves, "liver_shot", "Liver shot")
+	liver.finishes = flurry.id
+	flurry.finisher = liver.id
+	_burst(liver, 6)
+	liver.hit.damage = 1
+	liver.last_hit.damage = 12
+	liver.last_hit.hitstop = 24
+	liver.last_hit.stun = 110
+	liver.last_hit.shake = 7.0
+
+	var charging := _boxing(moves, HAYMAKER, "Haymaker")
+	charging.startup = [_box(3, 0, 1)]
+	charging.hit = null
+	for level in 3:
+		var thrown := _thrown(moves, "haymaker_%d" % (level + 1), "Haymaker", level)
+		thrown.hit = _hit(Rect2(-2, -36, 32, 34), [14, 26, 42][level], [9, 14, 22][level], [36, 50, 60][level], [3.5, 6.5, 9.0][level])
+		thrown.hit.bowls = level > 0
+		thrown.hit.rebounds = level > 1
+		thrown.hit.shake = [2.0, 5.0, 9.0][level]
+	var knockout := _thrown(moves, KNOCKOUT, "Knockout", 2)
+	knockout.finishes = HAYMAKER
+	charging.finisher = knockout.id
+	knockout.hit = _hit(Rect2(-2, -38, 36, 38), Zombie.MAX_HEALTH, 30, 0, 9.0)
+	knockout.hit.kills = true
+	knockout.hit.one_target = true
+	knockout.hit.bowls = true
+	knockout.hit.rebounds = true
+	knockout.hit.launch = Vector2(7.0, -3.4)
+	knockout.hit.shake = 10.0
+
+
+## Left, right, left, right, and one from the floor.
+static func _burst(move: Move, pairs: int) -> void:
+	move.startup = [_box(2, 0, 3)]
+	for pair in pairs:
+		move.beats.append_array([pair * 8, pair * 8 + 4])
+		move.active.append_array([_box(2, 1, 4), _box(2, 2, 4)])
+	move.loop_ticks = 8
+	move.loop_end = move.startup_ticks() + pairs * 8
+	move.beats.append(pairs * 8 + 6)
+	move.active.append_array([_box(2, 3, 6), _box(2, 4, 3)])
+	move.recovery = [_box(2, 4, 2), _box(2, 5, 8), _box(2, 6, 5)]
+	move.leap = Vector2(1.8, 0)
+	move.hit = _hit(Rect2(0, -26, 26, 22), 3, 2, 26, 0.0)
+	move.hit.low = true
+	move.last_hit = _hit(Rect2(0, -32, 27, 30), 9, 13, 30, 0.0)
+	move.last_hit.low = true
+	move.last_hit.shake = 4.0
+
+
+static func _thrown(moves: Dictionary[String, Move], id: String, title: String, level: int) -> Move:
+	var move := _boxing(moves, id, title)
+	var row := 6 + level
+	move.startup = [_box(row, 0, 5), _box(row, 1, 2)]
+	move.active = [_box(row, 1, 2), _box(row, 2, 3)]
+	move.recovery = [_box(row, 2, 4), _box(row, 3, 13), _box(row, 4, 8), _box(1, 5, 4)]
+	move.leap = Vector2(3.4 + level, 0)
+	return move
+
+
+## Winding up: faster and with a bigger glove the longer he holds it.
+static func winding_up(level: int, tick: int) -> Cel:
+	return _box(3 + level, tick / (4 - level) % 6, 1)
+
+
+static func _boxing(moves: Dictionary[String, Move], id: String, title: String) -> Move:
+	var move := _move(moves, id, title, true)
+	move.bare_hands = true
+	return move
+
+
+static func _box(row: int, column: int, ticks: int) -> Cel:
+	var cel := Cel.new(BOXING, row, column, ticks)
+	cel.size = BOXING_SIZE
+	cel.middle = BOXING_SIZE / 2
+	return cel
 
 
 ## With the axe in hand. They never stick, and leave the axe clean.

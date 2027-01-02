@@ -6,9 +6,11 @@ extends RefCounted
 
 signal beat_started(beat: String)
 
-## A line can be tapped away after this long. Long enough that buttons still
-## being mashed from the last fight don't rush through the scene.
+## A line can be tapped away after this long.
 const READ_TICKS := 75
+## A tap only counts after this long without another press, so buttons still
+## being mashed from the last fight don't rush through the scene.
+const CALM_TICKS := 30
 const HERO_SPEED := 1.75
 
 var beat := ""
@@ -19,6 +21,7 @@ var beats: Array[Array] = []
 ## Who says what, by beat.
 var lines: Dictionary[String, Array] = {}
 var _index := -1
+var _calm := 0
 var _hero: Hero
 
 
@@ -34,7 +37,9 @@ func progress() -> float:
 ## Returns true once it is over, or the player held the button to skip it.
 func step(frame: InputFrame) -> bool:
 	beat_tick += 1
-	var tapped := lines.has(beat) and beat_tick > READ_TICKS and SkipHold.is_tap(frame)
+	var is_tap := SkipHold.is_tap(frame)
+	var tapped := lines.has(beat) and beat_tick > READ_TICKS and is_tap and _calm >= CALM_TICKS
+	_calm = 0 if is_tap else _calm + 1
 	if _index < 0 or tapped or beat_tick >= beats[_index][1]:
 		if _index == beats.size() - 1:
 			_finish()

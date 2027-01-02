@@ -1,17 +1,20 @@
 class_name MoveListScreen
 extends MenuScreen
-## The move list: four pages of moves, and one more for Sparda's Sword, each played by the hero next to its keys.
+## The move list: five pages of moves, and one more for Sparda's Sword, each played by the hero next to its keys.
 
-const PAGES: Array[String] = ["MOVES", "COMBOS", "WITH THE AXE", "WITH A GUN", "SPARDA'S SWORD"]
+const PAGES: Array[String] = ["MOVES", "COMBOS", "BOXING", "AXE", "GUNS", "SPARDA'S SWORD"]
 const HINTS: Array[String] = [
 	"Hold down to crouch. Grabbed? Mash any button to break free.",
 	"Zombies shrug off repeats and loose hits. Do chains and specials.",
+	"Bare hands only: put the axe or gun away first.",
 	"It breaks after 10 hits. Dripping blood? The next hit sticks: kick.",
 	"Shots alone won't save you: mix them into combos.",
 	"The buttons pick its form. End any combo with a finisher. No other weapons and no armor."]
-const AXE_PAGE := 2
-const LAST_PAGE := 3
-const SPARDA_PAGE := 4
+const BOXING_PAGE := 2
+const AXE_PAGE := 3
+const GUN_PAGE := 4
+const LAST_PAGE := GUN_PAGE
+const SPARDA_PAGE := 5
 const POWER: Array[Array] = [["2 hits", 0.66, "x2"], ["3 hits", 0.83, "x2.5"], ["4 hits", 1.0, "x3"]]
 const TAB_COLOR := Color("d63030")
 ## Skips most of the first rest, so something moves right away.
@@ -81,10 +84,12 @@ func _draw_page() -> void:
 			_draw_special_action(MoveList.SPECIAL_KILL, SpecialKill.hero_cels(SpecialKill.ALL[0]), half)
 		1:
 			_draw_combos()
-		2:
+		BOXING_PAGE:
+			_draw_boxing()
+		AXE_PAGE:
 			_draw_axe()
 			_lock_page(Skills.AXE, "Pick up an axe to learn these")
-		3:
+		GUN_PAGE:
 			_draw_guns()
 			_lock_page(Skills.GUN, "Pick up a gun to learn these")
 		SPARDA_PAGE:
@@ -121,7 +126,7 @@ func _draw_footer() -> void:
 	x = maxf(x, 1052.0) if KeyIcons.for_gamepad else x + 14.0
 	x += KeyIcons.draw_key(_canvas, "TAB", Vector2(x, 652), 34) + 8.0
 	_write("open / close", Vector2(x, 676), 18, SOFT)
-	_write("For testing: P goes to the pizza trader, O to the Chief, and L to a slot machine with 5,000 points.", Vector2(LEFT, 708), 16, SOFT, ThemeDB.fallback_font)
+	_write("For testing: P goes to the pizza trader, O to the Chief, G to the gym's gate, K to Daniel, and L to a slot machine with 5,000 points.", Vector2(LEFT, 708), 16, SOFT, ThemeDB.fallback_font)
 
 
 func _draw_special_action(entry: Dictionary, cels: Array[Cel], card: Rect2) -> void:
@@ -151,6 +156,12 @@ func _draw_combos() -> void:
 	_draw_grid(MoveList.FINISHERS, Rect2(340, 172, 900, 140), 2, true)
 	_write("or a quick ending", Vector2(340, 494), 20, SOFT)
 	_draw_grid(MoveList.QUICK_ENDINGS, Rect2(340, 508, 900, 104), 3)
+
+
+func _draw_boxing() -> void:
+	_draw_grid(MoveList.BOXING, Rect2(LEFT, TOP, WIDE, 200), 3)
+	_write("Finishers: land two hits first", Vector2(LEFT, 374), 20, SOFT)
+	_draw_grid(MoveList.BOXING_FINISHERS, Rect2(LEFT, 392, WIDE, 200), 3, true)
 
 
 func _draw_axe() -> void:
@@ -271,14 +282,16 @@ func _draw_card(entry: Dictionary, card: Rect2, gold: bool) -> void:
 func _missing(move_id: String) -> String:
 	var move := HeroMoves.named(move_id)
 	var special := move.finishes if move.finishes != "" else move_id
-	if _skills == null or special not in Skills.SPECIALS or _skills.allows(special, move):
+	if _skills == null or special not in Skills.SPECIALS + Skills.BOXING or _skills.allows(special, move):
 		return ""
 	return special
 
 
 func _wave_for(special: String) -> String:
 	var wave: Variant = _level.lessons.find_key(special) if _level else null
-	return "Learn it after wave %d" % wave if wave != null else "Not learned yet"
+	if wave == null:
+		return "Learn it in the Old Gym" if special in Skills.BOXING else "Not learned yet"
+	return "Learn it after wave %d" % wave
 
 
 func _cover(box: Rect2, text: String, size: int) -> void:

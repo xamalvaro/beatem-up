@@ -22,6 +22,7 @@ const NOT_OPEN := "Wait until his fist is stuck in the ground"
 const SPIKES_Y := 54.0
 const SPIKES := "Spikes! Parry them, jumping won't help"
 const AXE_BROKE := "The axe broke!"
+const GLOVES_TORE := "The gloves tore!"
 
 var _combo := _label(Vector2(8, 20), 14, Color(1.0, 0.84, 0.35))
 var _damage := _label(Vector2(8, 64), 7, Color.WHITE)
@@ -31,6 +32,7 @@ var _move := _label(Vector2(8, 74), 7, MOVE_COLOR)
 var _lines: Dictionary[Label, float] = {_combo: 20.0, _damage: 64.0, _move: 74.0, _warning: 84.0}
 var _inputs := InputDisplay.new()
 var _axe := AxeMeter.new()
+var _gloves := GloveMeter.new()
 var _bullets := BulletMeter.new()
 var _boss := BossMeter.new()
 var _rival := RivalMeter.new()
@@ -64,6 +66,8 @@ func _init() -> void:
 	add_child(_health)
 	_axe.position = Vector2(10, 18)
 	add_child(_axe)
+	_gloves.position = Vector2(9, 142)
+	add_child(_gloves)
 	_bullets.position = Vector2(8, 17)
 	add_child(_bullets)
 	_boss.position = Vector2(36, 149)
@@ -169,6 +173,14 @@ func show_pot(pot: ComboPot) -> void:
 
 func show_axe(hits_left: int) -> void:
 	_axe.show_hits(hits_left)
+
+
+func show_gloves(uses_left: int) -> void:
+	_gloves.show_uses(uses_left)
+
+
+func show_gloves_tore() -> void:
+	_warn(GLOVES_TORE)
 
 
 func show_bullets(gun: Gun) -> void:

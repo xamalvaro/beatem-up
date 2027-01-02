@@ -48,6 +48,8 @@ static func name_of(key: String, gamepad := for_gamepad) -> String:
 static func width_of(key: String, height: float, gamepad := for_gamepad) -> float:
 	if key in ["+", "/", ">"]:
 		return height * 0.55
+	if key == "hold":
+		return height * 1.45
 	var letters := 1 if key in ARROWS else name_of(key, gamepad).length()
 	return height * (1.0 if letters < 2 else 0.55 + 0.27 * letters)
 
@@ -64,6 +66,9 @@ static func draw_key(canvas: CanvasItem, key: String, at: Vector2, height: float
 	var wide := width_of(key, height, gamepad)
 	if key == "+" or key == "/":
 		_text(canvas, key, Rect2(at, Vector2(wide, height)), height * 0.6, QUIET)
+		return wide
+	if key == "hold":
+		_text(canvas, "HOLD", Rect2(at, Vector2(wide, height)), height * 0.5, QUIET)
 		return wide
 	if key == ">":
 		var tip := at + Vector2(height * 0.42, height * 0.5)

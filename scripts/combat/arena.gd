@@ -18,9 +18,13 @@ signal special_kill_landed(at: Vector2)
 signal hit_bounced_off(at: Vector2)
 ## A punch met a raised guard.
 signal hit_blocked(at: Vector2)
+## A zombie flew into the edge of the screen and comes back.
+signal hit_edge(at: Vector2)
 
 ## Fighters stay this far inside the edges of the screen or street.
 const EDGE := 12.0
+## Share of its speed a zombie keeps when it bounces off the edge.
+const BOUNCE := 0.85
 ## Each hit after the second does 10% less, down to 40%.
 const DAMAGE_FALLOFF := 0.1
 const MIN_DAMAGE_SCALE := 0.4
@@ -165,6 +169,7 @@ func add_armor(id: String, x: float) -> ArmorPickup:
 func step(frame: InputFrame) -> void:
 	_glow_wait = maxi(_glow_wait - 1, 0)
 	hero.prey = _find_prey()
+	hero.in_reach = _find_in_reach()
 	_offer_weapon()
 	hero.tick(frame)
 	_tick_zombies()
@@ -182,6 +187,7 @@ func step(frame: InputFrame) -> void:
 	_land_zombie_strikes()
 	_fly_acid()
 	_raise_spikes()
+	_strike_back()
 	_burn()
 	_clear_the_dead()
 	if combo_hits > 0 and not zombies.any(func(zombie: Zombie) -> bool: return zombie.is_reeling()):
@@ -206,6 +212,21 @@ func glowing_zombie() -> Zombie:
 		if zombie.is_glowing():
 			return zombie
 	return null
+
+
+func _find_in_reach() -> Zombie:
+	var best: Zombie = null
+	var best_gap := INF
+	for zombie in zombies:
+		var gap := (zombie.position.x - hero.position.x) * hero.facing
+		if not zombie.is_alive() or not zombie.on_street or absf(gap) > Hero.WEAVE_REACH:
+			continue
+		# Anyone in front comes before anyone behind.
+		var far := gap if gap > 0.0 else Hero.WEAVE_REACH - gap
+		if far < best_gap:
+			best = zombie
+			best_gap = far
+	return best
 
 
 func _find_prey() -> Zombie:
@@ -403,6 +424,15 @@ func _on_axe_thrown() -> void:
 	add_child(axe)
 
 
+## With gloves on, a parry also hits whoever it stopped.
+func _strike_back() -> void:
+	for zombie in zombies:
+		if zombie.was_parried and hero.strikes_back and zombie.is_alive():
+			_apply(HeroMoves.glove_hit, zombie, zombie.facing * -1)
+		zombie.was_parried = false
+	hero.strikes_back = false
+
+
 func _on_axe_picked_up() -> void:
 	for axe in axes:
 		if axe.in_reach:
@@ -416,6 +446,8 @@ func _land_zombie_strikes() -> void:
 		if zombie.is_striking() and zombie.strike_box().intersects(hero.body_box()):
 			if hero.try_parry(zombie.position.x):
 				zombie.get_parried(-zombie.facing)
+			elif hero.try_slip(zombie):
+				zombie.stumble()
 			elif zombie.strike(hero, STRIKE_FREEZE):
 				zombie.on_strike_landed(STRIKE_FREEZE)
 				hero_hurt.emit(hero.position + Vector2(0, -18))
@@ -490,6 +522,8 @@ func _fly_acid() -> void:
 		elif not acid.is_splashing and acid.box().intersects(hero.body_box()):
 			if hero.try_parry(acid.position.x - acid.direction * 20.0):
 				acid.send_back(hero.facing)
+			elif hero.try_slip(acid):
+				continue
 			elif hero.take_hit(Acid.DAMAGE, acid.direction, STRIKE_FREEZE):
 				acid.splash()
 				hero_hurt.emit(acid.position)
@@ -535,7 +569,7 @@ func _spread_out_crowd() -> void:
 func _land_hero_hits() -> void:
 	if not hero.is_hitting():
 		return
-	var hit := hero.move.hit
+	var hit := hero.current_hit()
 	var box := hero.hit_box()
 	var reached := zombies.filter(func(zombie: Zombie) -> bool: return zombie.can_be_hit() and box.intersects(zombie.body_box()))
 	reached.sort_custom(func(a: Zombie, b: Zombie) -> bool: return _distance(a) < _distance(b))
@@ -633,7 +667,7 @@ func _shrug_off(zombie: Zombie, away: int) -> void:
 func _push_bodies_apart() -> void:
 	var hero_push_left := PUSH_HERO
 	for zombie in zombies:
-		var solid := hero.on_ground() and zombie.is_standing() and zombie.on_street and hero.hitstop == 0 and hero.state not in [Hero.State.GRABBED, Hero.State.SPECIAL_KILL]
+		var solid := hero.on_ground() and not hero.is_gliding() and zombie.is_standing() and zombie.on_street and hero.hitstop == 0 and hero.state not in [Hero.State.GRABBED, Hero.State.SPECIAL_KILL]
 		if solid:
 			var gap := zombie.position.x - hero.position.x
 			var side := signf(gap) if gap != 0.0 else float(hero.facing)
@@ -642,8 +676,25 @@ func _push_bodies_apart() -> void:
 			var hero_push := minf(_overlap(zombie), hero_push_left)
 			hero.position.x -= side * hero_push
 			hero_push_left -= hero_push
+		_bounce_off_edge(zombie)
 		_keep_on_street(zombie)
 	hero.position.x = clampf(hero.position.x, left_wall, right_wall)
+
+
+## A full haymaker sends a zombie into the edge of the screen and back.
+func _bounce_off_edge(zombie: Zombie) -> void:
+	if not zombie.rebounds or zombie.hitstop > 0:
+		return
+	var left := maxf(left_wall, view_left + 6.0)
+	var right := minf(right_wall, view_right - 6.0)
+	var inside := clampf(zombie.position.x, left, right)
+	if zombie.position.x == inside or signf(zombie.velocity.x) != signf(zombie.position.x - inside):
+		return
+	zombie.position.x = inside
+	zombie.velocity.x *= -BOUNCE
+	zombie.rebounds = false
+	zombie.bowled_over.clear()
+	hit_edge.emit(zombie.position + Vector2(0, -16))
 
 
 func _keep_on_street(zombie: Zombie) -> void:

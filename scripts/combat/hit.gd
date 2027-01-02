@@ -27,6 +27,10 @@ var bowls := false
 var low := false
 ## A raised guard stops it.
 var is_punch := false
+## Whirls the target around on the spot.
+var spins := false
+## The target bounces back off the edge of the screen.
+var rebounds := false
 var shake := 0.0
 ## A zombie it kills turns to water.
 var washes := false

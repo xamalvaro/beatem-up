@@ -2,14 +2,41 @@
 
 ## Now
 - Runs in: Claude Projects
-- In progress: level 1 with its story, waiting for Alvaro to see the video and merge
+- In progress: the Old Gym. Next: level 3, the Hospital
 - Not picked yet from the QA sweep: KICK! prompt without a button
 - Later, not started: a point counter and slot machine (mock-ups first), puzzles, and training, endless and story modes
-- Test shortcuts to remove before a release: P (`test_trader`) and O (`test_chief`)
+- Test shortcuts to remove before a release: P (`test_trader`), O (`test_chief`), G (`test_gate`), K (`test_rival`) and L (slot machine)
 - Final polish: not yet
 - Scope: https://claude.ai/artifact/Q39274NZE4pncKSpULsE9Y
 
 ## Log (newest first)
+### 2027-01-01: Rooms, slot machines and boxing gloves in the Old Gym
+- Done: three rooms (showers, juice bar, the Doc's office), slot machines in the last two, and boxing gloves he wears. At the locked gate he says that the Doc's notes must still be in the gym. K and G keep the gear and points he has.
+- Decided by Alvaro: rooms, slot machines and the gloves; gloves that make parries better, from three options, with "durability of 7 uses"; a story hint about the notes. Approved on video: "looks good to me".
+- Chosen by Claude: the three rooms, the gloves always in one of them, 20 damage for each parry, a parry window of 16 ticks instead of 10, and the lines at the gate. The search spot beside the office door moved to a bin.
+- Evidence: `tools/test.sh`, 3025 checks, 0 failed. Random pressing with parries won 4 of 24 against a crowd with the gloves and 3 of 24 without, and 0 and 1 of 24 against Daniel.
+- Not done: a hand-played run, a real gamepad.
+- Merge danger: two-way door.
+### 2027-01-01: The Doc calls after Daniel
+- Done: once Daniel is gone, the phone by the ring rings. The Doc says every fighter was a test and that he is at the Hospital. It can be tapped through or skipped. In every scene inside a level, a tap now only counts after half a second without presses, so mashing on from the fight no longer rushes the lines. Then the level ends.
+- Decided by Alvaro: the call, from three ideas, as "just a text bubble". Approved on video: "add it please". The lines are Claude's.
+- Evidence: `tools/test.sh`, 2944 checks, 0 failed.
+- Merge danger: two-way door.
+- Not done: a hand-played run, a real gamepad.
+### 2027-01-01: The Doc's torn chart opens the gate
+- Done: after the last wave of the Old Gym a gate closes off the ring. He finds both halves of the Doc's training chart, then hangs up the plates it shows for him and for Daniel. The chart is also the record of the Doc's vitamin test. For testing, G goes straight to the gate.
+- Decided by Alvaro: a puzzle with weights that lift a gate. A first version, three plates that add up to a number, was built and rejected on video. The chart replaced it, then had to be "a bit more difficult to find". Approved on video: "yes add it".
+- Chosen by Claude: the twelve spots and their clues, two plates for each name, wrong plates fall off and bring two zombies, two spots with a zombie, a glow after 90 seconds, and the Doc's notes.
+- Evidence: `tools/test.sh` searches every spot, and plays right, wrong and interrupted tries.
+- Not done: a hand-played run, a real gamepad.
+- Merge danger: two-way door.
+### 2027-01-01: His old boxing moves
+- Done: the Weave, the Flurry and the Haymaker, each with a finisher, all with new drawings and old red gloves. The first three waves of the Old Gym teach one each, and the fourth is for trying them before Daniel. They have a page in the move list and stay with him on another try and in later levels.
+- Decided by Alvaro: old boxing moves, from three options. The first version was "a little too similar to the ones we have previously", so each one now does something brand new, also from three options. Approved on video: "i like it, add it to the game".
+- Chosen by Claude: the buttons, bare hands only, the order they are taught in, and the coach's lines on the cards.
+- Evidence: `tools/test.sh`. In simulated fights with a hard crowd, pressing at random won 2 of 48 with them and 6 of 48 without. Repeating any one of them won 0 of 12.
+- Not done: a hand-played run, a real gamepad.
+- Merge danger: two-way door.
 ### 2027-01-01: Old Gym, first part (not finished)
 - Done: the gym, the Boxer zombie with his guard up, and the rival who reads the hero's habits. `Level.old_gym()` plays from the lockers to the ring. Winning level 1 leads there, with everything he carries, his points and his specials. For testing, K goes straight to Daniel from anywhere.
 - Decided by Alvaro: the rival, the Boxer, a puzzle with weights that lift a gate, and his old boxing moves as the new moves, each from three options.

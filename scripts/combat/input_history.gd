@@ -106,6 +106,27 @@ func match_motion(motion: String, press: Press) -> MotionMatch:
 	return null
 
 
+## Down twice, with no other attack in between: two sweeps in a row aren't it.
+func match_double_down(press: Press) -> bool:
+	if not held_down_at(press.tick) and not held_down_at(press.tick - 1):
+		return false
+	var steps := 0
+	var since := 0
+	for tick in range(press.tick, press.tick - 2 * STEP_GAP, -1):
+		if tick != press.tick and _index_of(tick) >= 0 and _press_counts[_index_of(tick)] > 0:
+			return false
+		var is_down := _direction_at(tick) == Vector2i.DOWN
+		if is_down == (steps % 2 == 0):
+			steps += 1
+			since = 0
+			if steps == 3:
+				return not _down_was_used(tick)
+		since += 1
+		if since > STEP_GAP:
+			return false
+	return false
+
+
 ## Same, but lets a quarter circle point away from where the hero was looking.
 func match_motion_either_way(motion: String, press: Press) -> MotionMatch:
 	for facing: int in [1, -1]:
@@ -117,7 +138,7 @@ func match_motion_either_way(motion: String, press: Press) -> MotionMatch:
 ## The tick of the motion's "down" step, or 0 if the motion wasn't made.
 func _find_down_step(motion: String, press_tick: int, facing: int) -> int:
 	var down_tick := _find_motion(motion, press_tick, facing)
-	if down_tick == 0 and motion.begins_with("2"):
+	if down_tick == 0 and motion.begins_with("2") and not motion.ends_with("2"):
 		down_tick = _find_quick_roll(motion[-1], press_tick, facing)
 	return 0 if _walked_off(down_tick, press_tick) else down_tick
 

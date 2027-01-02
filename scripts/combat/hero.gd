@@ -26,6 +26,28 @@ const CHAIN_GRACE := 12
 const UPGRADE_TICKS := 5
 ## Two buttons this close together count as pressed at once.
 const TOGETHER_TICKS := 3
+## Holding the punch button this long throws a haymaker.
+const HOLD_TICKS := 16
+## The haymaker winds up at least this long, then grows at each of these.
+const LEAST_CHARGE := 10
+const CHARGE_LEVELS: Array[int] = [28, 62]
+const MOST_CHARGE := 120
+## At the end of a chain it charges itself, this fast.
+const KNOCKOUT_CHARGE := 3
+const CHARGE_WALK := 0.6
+## Presses during a flurry add this many more pairs of punches.
+const MORE_PUNCHES := 3
+## A slip turns into its counter from this tick on.
+const COUNTER_FROM := 14
+## A counter hits this much harder after a blow went past him.
+const COUNTER_POWER := 2.2
+const SLIP_FREEZE := 7
+## How close a zombie has to be for him to weave behind it, and where he comes up.
+const WEAVE_REACH := 54.0
+const BEHIND := 19.0
+const GLIDE_FROM := 3
+const FASTEST_GLIDE := 6.8
+const ECHOES := 5
 
 const MAX_HEALTH := 100
 ## This many axe hits in a row are clean, and the next one gets stuck.
@@ -87,6 +109,10 @@ const BANDAGE_TICKS := 60
 const HEAL := 35
 const JACKET := "jacket"
 const PANTS := "pants"
+## Boxing gloves make a parry easier, and it hits back. They tear after this many.
+const GLOVES := "gloves"
+const GLOVE_LIFE := 7
+const GLOVE_WINDOW := 16
 const JACKET_SHARE := 0.75
 const SMALL_ROOM := 2
 ## The utility pants have room for this many more small weapons.
@@ -124,6 +150,10 @@ signal axe_stowed
 signal shot_fired(gun: Gun, from: Vector2, direction: Vector2)
 signal bullets_changed(gun: Gun)
 signal parried(at: Vector2)
+signal gloves_worn(left: int)
+signal gloves_torn
+## A blow went past him during a slip.
+signal slipped(at: Vector2)
 signal special_kill_started(zombie: Zombie)
 signal bandage_earned
 signal sparda_taken
@@ -136,6 +166,8 @@ var parry_cooldown := 0
 var _free_parry_ticks := 0
 var has_axe := false
 var skills := Skills.everything()
+## Below 1 while he carries something heavy.
+var walk_share := 1.0
 ## He is Dante, with Sparda's Sword in both hands: no other weapon and no armor.
 var has_sparda := false
 var _sparda_ready_ticks := 0
@@ -151,6 +183,10 @@ var _slot := 0
 var bandages := 0
 var bag_bullets := 0
 var armor: Array[String] = []
+## Parries left in the gloves.
+var glove_uses := 0
+## His last parry hits whoever it stopped. The Arena lands it.
+var strikes_back := false
 ## Damage smaller than one point, kept for the next hit.
 var _owed_damage := 0.0
 ## What he swaps to. Null leaves his hands empty.
@@ -175,6 +211,23 @@ var _state_tick := 0
 var _contact := false
 var _contact_tick := 0
 var _hit_targets: Array[Fighter] = []
+## Whose blows went past him during this slip and its counter.
+var _slipped_past: Array[Node] = []
+var _hold_ticks := 0
+var _charge := 0
+var _charge_level := 0
+var _is_knockout := false
+var _more_punches := 0
+var _pairs_added := 0
+var _beat := 0
+## Set by the Arena: the nearest zombie he could weave behind, or null. One in
+## front of him comes first.
+var in_reach: Zombie
+var _picked_way := false
+var _glide_speed := 0.0
+var _weaves_behind: Zombie
+## Where he was a moment ago, drawn as red shadows while he glides.
+var _echoes: Array[Dictionary] = []
 var _last_press: InputHistory.Press
 var _chain_from: Move
 var _chain_ticks := 0
@@ -215,6 +268,7 @@ func _init() -> void:
 func tick(frame: InputFrame) -> void:
 	_is_kneeling = frame.is_kneeling
 	history.record(frame, facing)
+	_hold_ticks = _hold_ticks + 1 if "attack_a" in frame.held and state != State.AIM else 0
 	if state == State.STUCK and "attack_b" in frame.pressed:
 		_kick_wanted = true
 	if tick_hitstop():
@@ -256,9 +310,9 @@ func tick(frame: InputFrame) -> void:
 				_tick_free(frame)
 		State.PARRY:
 			_stand_or_fall()
-			if _state_tick == PARRY_WINDOW and _free_parry_ticks == 0:
+			if _state_tick == parry_window() and _free_parry_ticks == 0:
 				parry_cooldown = PARRY_COOLDOWN
-			if _state_tick >= PARRY_WINDOW + PARRY_MISS_TICKS:
+			if _state_tick >= parry_window() + PARRY_MISS_TICKS:
 				_end_parry(frame)
 		State.PARRIED:
 			if _state_tick == 1:
@@ -361,11 +415,26 @@ func stick_axe_in(zombie: Zombie) -> void:
 	_stuck_in = zombie
 
 
+func parry_window() -> int:
+	return GLOVE_WINDOW if GLOVES in armor else PARRY_WINDOW
+
+
+func _wear_gloves_out() -> void:
+	strikes_back = true
+	glove_uses -= 1
+	if glove_uses <= 0:
+		armor.erase(GLOVES)
+		gloves_torn.emit()
+	gloves_worn.emit(glove_uses)
+
+
 ## Knocks an attack aside if the timing is right, whichever side it comes from.
 ## One good parry also stops the other attacks that land right after it.
 func try_parry(from_x: float) -> bool:
-	if state != State.PARRIED and (state != State.PARRY or _state_tick >= PARRY_WINDOW):
+	if state != State.PARRIED and (state != State.PARRY or _state_tick >= parry_window()):
 		return false
+	if state == State.PARRY and GLOVES in armor:
+		_wear_gloves_out()
 	if from_x != position.x:
 		facing = 1 if from_x > position.x else -1
 	hitstop = PARRY_FREEZE
@@ -386,6 +455,25 @@ func get_parried(away: int) -> void:
 	hitstop = RECOIL_FREEZE
 	velocity = Vector2(1.5 * away, 0.0 if on_ground() else -1.2)
 	_enter(State.RECOIL)
+
+
+## Lets a blow or a throw go past him while he slips. Not fire or spikes.
+func try_slip(from: Node) -> bool:
+	if state != State.ATTACK or move.dodges == Vector2i.ZERO:
+		return false
+	# The same blow can't come back at him while he answers it.
+	if from in _slipped_past:
+		return true
+	var is_countering := move.finishes == "" and move.hit != null
+	if move_tick < move.dodges.x or move_tick >= move.dodges.y or is_countering and _slipped_past.is_empty():
+		return false
+	if _slipped_past.is_empty():
+		hitstop = SLIP_FREEZE
+		if move.finishes != "":
+			power += 1.0
+		slipped.emit(position + Vector2(0, -30))
+	_slipped_past.append(from)
+	return true
 
 
 func _start_parry(frame: InputFrame) -> bool:
@@ -535,12 +623,19 @@ func lose_health(amount: int) -> void:
 		_enter(State.KNOCKED_OUT)
 
 
+## The blow that is landing now. A burst ends with a different one.
+func current_hit() -> Hit:
+	return move.last_hit if move.last_hit and _beat == move.beats.size() - 1 else move.hit
+
+
 func is_hitting() -> bool:
+	if state == State.ATTACK and not move.beats.is_empty() and move.beat_at(move_tick) < 0:
+		return false
 	return state == State.ATTACK and hitstop == 0 and move.hit != null and move.is_active_at(move_tick)
 
 
 func hit_box() -> Rect2:
-	var box := move.hit.box
+	var box := current_hit().box
 	if facing < 0:
 		box.position.x = -box.end.x
 	box.position += position
@@ -581,7 +676,7 @@ func on_hit_landed(target: Fighter) -> void:
 			_chain_hits += 1
 	_contact = true
 	_contact_tick = move_tick
-	hitstop = Zombie.SHRUG_FREEZE if _is_stale else move.hit.hitstop
+	hitstop = Zombie.SHRUG_FREEZE if _is_stale else current_hit().hitstop
 	if move.rebound != Vector2.ZERO:
 		velocity = Vector2(-move.rebound.x * facing, move.rebound.y)
 
@@ -640,8 +735,13 @@ func take_sparda() -> void:
 
 
 func wear(id: String) -> void:
-	if id not in armor and not has_sparda:
+	if has_sparda:
+		return
+	if id not in armor:
 		armor.append(id)
+	if id == GLOVES:
+		glove_uses = GLOVE_LIFE
+		gloves_worn.emit(glove_uses)
 
 
 ## Puts the weapon in use away and takes this one. Null leaves his hands empty.
@@ -905,11 +1005,13 @@ func _tick_free(frame: InputFrame) -> void:
 	if _wants_to_aim(frame):
 		_start_aiming(frame)
 		return
+	if _start_haymaker(frame):
+		return
 	if _act(frame, BUFFER, _chain_from if _chain_ticks > 0 else null):
 		return
 	if frame.direction.x != 0:
 		facing = frame.direction.x
-	velocity.x = 0.0 if frame.direction.y > 0 else frame.direction.x * WALK_SPEED
+	velocity.x = 0.0 if frame.direction.y > 0 else frame.direction.x * WALK_SPEED * walk_share
 	move_body()
 
 
@@ -990,13 +1092,22 @@ func _tick_attack(frame: InputFrame) -> void:
 		_chain_ticks = AIM_RAISE_TICKS + CHAIN_GRACE
 		_start_aiming(frame)
 		return
-	if _contact and on_ground() and _act(frame, CANCEL_BUFFER, move):
+	if _start_counter(frame) or _start_haymaker(frame):
+		return
+	if move.id == HeroMoves.HAYMAKER:
+		_tick_charge(frame)
+		return
+	if not move.beats.is_empty():
+		_tick_burst()
+	if _contact and on_ground() and _is_burst_over() and _act(frame, CANCEL_BUFFER, move):
 		return
 	if _upgrade_to_special():
 		return
 	move_tick += 1
 	if move_tick == move.startup_ticks():
 		velocity = Vector2(move.leap.x * facing, move.leap.y)
+	if move.glide > 0.0:
+		_glide()
 	if move_tick == move.throw_tick:
 		has_axe = false
 		axe_thrown.emit()
@@ -1033,6 +1144,12 @@ func _act_on(press: InputHistory.Press, frame: InputFrame, from: Move) -> bool:
 			return false
 		facing = _aim(frame)
 		_enter(State.PRE_JUMP)
+		return true
+	if press.button == "parry" and _can_slip(press):
+		if cancelling and move.is_special:
+			return false
+		_start(HeroMoves.named(HeroMoves.SLIP), _aim(frame))
+		_picked_way = frame.direction.x != 0
 		return true
 	if press.button == "parry":
 		return not cancelling and _start_parry(frame)
@@ -1121,12 +1238,151 @@ func _start_axe_heavy(press: InputHistory.Press) -> bool:
 	return true
 
 
+func _tick_charge(frame: InputFrame) -> void:
+	_charge += KNOCKOUT_CHARGE if _is_knockout else 1
+	var level := 0
+	for from in CHARGE_LEVELS:
+		level += int(_charge >= from)
+	if level > _charge_level:
+		_charge_level = level
+		flash(Color(3, 1.4, 1.2))
+	if frame.direction.x != 0:
+		facing = frame.direction.x
+	velocity.x = frame.direction.x * CHARGE_WALK
+	move_body()
+	var lets_go := "attack_a" not in frame.held and _charge >= LEAST_CHARGE
+	if _is_knockout:
+		lets_go = _charge_level == CHARGE_LEVELS.size()
+	if not lets_go and _charge < MOST_CHARGE:
+		return
+	var chain := _chain_hits
+	var harder := power
+	_start(HeroMoves.named(HeroMoves.KNOCKOUT if _is_knockout else "haymaker_%d" % (_charge_level + 1)), facing)
+	_command = HeroMoves.HAYMAKER
+	_chain_hits = chain
+	power = harder
+
+
+## Every punch of a burst can hit again, and pressing S keeps it going.
+func _tick_burst() -> void:
+	for press in history.waiting_presses(BUFFER):
+		if press.button == "attack_a" and move_tick < move.loop_end and press.tick > history.now - move_tick - 1:
+			history.consume(press)
+			_more_punches = mini(_more_punches + 1, MORE_PUNCHES)
+			break
+	if move_tick == move.loop_end - 1 and _more_punches > 0 and _contact and not _is_stale and _pairs_added < MORE_PUNCHES:
+		_more_punches -= 1
+		_pairs_added += 1
+		move_tick -= move.loop_ticks
+	var beat := move.beat_at(move_tick + 1)
+	if beat >= 0:
+		_beat = beat
+		_hit_targets.clear()
+
+
+func _is_burst_over() -> bool:
+	return move.beats.is_empty() or move_tick >= move.startup_ticks() + move.beats[-1]
+
+
+## Low and fast along the ground, through whoever stands there.
+func _glide() -> void:
+	if move_tick == GLIDE_FROM:
+		_weaves_behind = in_reach if move.gets_behind else null
+		if _weaves_behind and (_weaves_behind.position.x - position.x) * facing < 0.0:
+			# Nobody in front, so he goes for the one behind him, unless the
+			# player is steering him away.
+			if _picked_way:
+				_weaves_behind = null
+			else:
+				facing = -facing
+		_glide_speed = move.glide / move.glide_ticks
+	var is_gliding := move_tick >= GLIDE_FROM and move_tick < GLIDE_FROM + move.glide_ticks
+	if is_gliding and _weaves_behind:
+		# Zombies step forward with a punch, so he keeps an eye on where it is.
+		var left := (_weaves_behind.position.x - position.x) * facing + BEHIND
+		_glide_speed = clampf(left / (GLIDE_FROM + move.glide_ticks - move_tick), 0.0, FASTEST_GLIDE)
+	velocity.x = _glide_speed * facing if is_gliding else 0.0
+	if is_gliding:
+		_echoes.push_front({"at": position, "cel": move.cel_at(move_tick), "facing": facing})
+		if _echoes.size() > ECHOES:
+			_echoes.pop_back()
+	if move_tick == GLIDE_FROM + move.glide_ticks and _weaves_behind and (_weaves_behind.position.x - position.x) * facing < 0.0:
+		facing = -facing
+
+
+func is_gliding() -> bool:
+	return state == State.ATTACK and move.glide > 0.0 and move_tick < GLIDE_FROM + move.glide_ticks + 2
+
+
+func _draw() -> void:
+	if state != State.ATTACK or move.glide == 0.0:
+		_echoes.clear()
+	for i in _echoes.size():
+		var echo := _echoes[i]
+		draw_set_transform(echo["at"] - position, 0.0, Vector2(echo["facing"], 1))
+		var cel: Cel = echo["cel"]
+		var size := Vector2(cel.size, cel.size)
+		draw_texture_rect_region(cel.sheet, Rect2(Vector2(-cel.middle, -cel.size), size), Rect2(Vector2(cel.column, cel.row) * cel.size, size), Color(2.2, 0.5, 0.5, 0.55 - i * 0.1))
+	super()
+
+
+func _can_slip(press: InputHistory.Press) -> bool:
+	# Letting go of Down a moment before the button still counts.
+	var is_ducking := range(4).any(func(ago: int) -> bool: return history.held_down_at(press.tick - ago))
+	return is_ducking and HeroMoves.SLIP in skills.specials and _has_bare_hands() and on_ground()
+
+
+func _has_bare_hands() -> bool:
+	return not has_sparda and not _can_swing()
+
+
+## Holding the punch button, at once or after the punch it started.
+func _start_haymaker(frame: InputFrame) -> bool:
+	if _hold_ticks < HOLD_TICKS or not _has_bare_hands() or not HeroMoves.HAYMAKER in skills.specials or not on_ground():
+		return false
+	if state == State.ATTACK and (move.is_special or move_tick < move.startup_ticks() + Cel.length_of(move.active)):
+		return false
+	# Once for each time he holds it.
+	_hold_ticks = -100000
+	history.forget_button("attack_a")
+	var ends_chain := _chain_hits >= FINISHER_CHAIN
+	_start(HeroMoves.named(HeroMoves.HAYMAKER), _aim(frame))
+	_is_knockout = ends_chain
+	if ends_chain:
+		power += FINISHER_POWER * mini(_chain_hits, FINISHER_MAX_CHAIN)
+	return true
+
+
+func _start_counter(frame: InputFrame) -> bool:
+	if move.counter == "" or move_tick < COUNTER_FROM:
+		return false
+	for press in history.waiting_presses(CANCEL_BUFFER):
+		if press.button != "attack_a":
+			continue
+		history.consume(press)
+		var past := _slipped_past.duplicate()
+		var way := _aim(frame)
+		if _weaves_behind:
+			way = facing
+		# A lunge carries the zombie past him, so he turns to where it went.
+		if not past.is_empty() and past[-1] is Zombie and past[-1].position.x != position.x:
+			way = 1 if past[-1].position.x > position.x else -1
+		_start(HeroMoves.named(move.counter), way)
+		_slipped_past = past
+		if not past.is_empty():
+			power = COUNTER_POWER
+		return true
+	return false
+
+
 func _start_special(press: InputHistory.Press) -> bool:
 	for special in HeroMoves.SPECIALS:
-		if special["button"] != press.button:
+		if special["button"] != press.button or HeroMoves.named(special["move"]).bare_hands and not _has_bare_hands():
 			continue
 		var found: InputHistory.MotionMatch
-		if special.get("either_way", false):
+		if special["motion"] == "252":
+			found = InputHistory.MotionMatch.new(facing) if history.match_double_down(press) else null
+		elif special.get("either_way", false):
 			found = history.match_motion_either_way(special["motion"], press)
 		else:
 			found = history.match_motion(special["motion"], press)
@@ -1136,9 +1392,10 @@ func _start_special(press: InputHistory.Press) -> bool:
 	return false
 
 
-## What this special turns into after a chain, or the special itself.
+## What this special turns into after a chain, or the special itself. The
+## haymaker has to charge first.
 func _with_finisher(special: Move) -> Move:
-	if special.finisher == "" or _chain_hits < FINISHER_CHAIN:
+	if special.finisher == "" or special.id == HeroMoves.HAYMAKER or _chain_hits < FINISHER_CHAIN:
 		return special
 	if has_sparda and special.sword_finisher != "":
 		return HeroMoves.named(special.sword_finisher)
@@ -1164,6 +1421,13 @@ func _start(new_move: Move, new_facing: int) -> void:
 	facing = new_facing
 	_contact = false
 	_hit_targets.clear()
+	_slipped_past.clear()
+	_charge = 0
+	_charge_level = 0
+	_is_knockout = false
+	_more_punches = 0
+	_pairs_added = 0
+	_beat = 0
 	if new_move.is_special or new_move.throws_axe():
 		_last_press = null
 	if not new_move.is_air:
@@ -1220,7 +1484,7 @@ func _show() -> void:
 		State.DOWN:
 			_show_body(Cel.at(HeroMoves.get_up, _state_tick))
 		State.PARRY:
-			var missed_for := _state_tick - PARRY_WINDOW
+			var missed_for := _state_tick - parry_window()
 			if missed_for < 0:
 				_show_body(Cel.at(HeroMoves.parry if on_ground() else HeroMoves.parry_in_air, _state_tick))
 			else:
@@ -1263,6 +1527,10 @@ func _show_swap() -> void:
 
 
 func _show_attack() -> void:
+	if move.id == HeroMoves.HAYMAKER:
+		_jitter = float(_charge / 2 % 2) if _charge_level == CHARGE_LEVELS.size() else 0.0
+		_show_body(HeroMoves.winding_up(_charge_level, _charge))
+		return
 	if move_tick < _axe_draw_ticks / 2:
 		show_cel(HeroMoves.axe_reach, _on_body(HeroMoves.axe_reach, false))
 	elif move_tick < _axe_draw_ticks:

@@ -21,6 +21,25 @@ var sword_finisher := ""
 var finishes := ""
 ## A hit lets the player jump straight out of this move.
 var jump_cancel := false
+## Only with empty hands or a gun on his hip, never with the axe or the sword.
+var bare_hands := false
+## From this tick up to that one, attacks go past him.
+var dodges := Vector2i.ZERO
+## Pressing the button again during this move throws that one. It hits harder
+## if an attack went past him first.
+var counter := ""
+## Carries him this far from tick 3 on, through anyone in the way.
+var glide := 0.0
+var glide_ticks := 10
+## Stops right behind the nearest zombie instead, and turns to it.
+var gets_behind := false
+## For a burst of punches: the active ticks on which each one lands.
+var beats: Array[int] = []
+## The last punch of the burst.
+var last_hit: Hit
+## Pressing the button repeats this many ticks of the burst, ending at loop_end.
+var loop_ticks := 0
+var loop_end := 0
 ## Speed given to the hero when the move becomes active.
 var leap := Vector2.ZERO
 var is_air := false
@@ -60,6 +79,11 @@ func reaches(is_behind: bool, tick: int) -> bool:
 
 func total_ticks() -> int:
 	return startup_ticks() + Cel.length_of(active) + Cel.length_of(recovery)
+
+
+## Which punch of the burst lands on this tick, or -1.
+func beat_at(tick: int) -> int:
+	return beats.find(tick - startup_ticks())
 
 
 func is_active_at(tick: int) -> bool:

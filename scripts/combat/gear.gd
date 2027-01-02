@@ -7,6 +7,7 @@ var _weapons: Array[CarriedWeapon] = []
 var _loaded: Array[int] = []
 var _has_weapon_in_use := false
 var _armor: Array[String] = []
+var _glove_uses := 0
 var _bandages := 0
 var _bag_bullets := 0
 var has_sparda := false
@@ -24,6 +25,7 @@ static func of(hero: Hero) -> Gear:
 		gear._loaded.append(weapon.gun.bullets if weapon.gun else 0)
 	gear._has_weapon_in_use = hero.held_weapon() != null
 	gear._armor = hero.armor.duplicate()
+	gear._glove_uses = hero.glove_uses
 	gear._bandages = hero.bandages
 	gear._bag_bullets = hero.bag_bullets
 	gear.has_sparda = hero.has_sparda
@@ -37,6 +39,7 @@ func give_to(hero: Hero) -> void:
 	if has_sparda:
 		hero.take_sparda()
 	hero.armor = _armor.duplicate()
+	hero.glove_uses = _glove_uses
 	hero.bandages = _bandages
 	hero.bag_bullets = _bag_bullets
 	for i in _weapons.size():

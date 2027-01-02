@@ -109,7 +109,7 @@ func can_play() -> bool:
 
 
 func slots_x() -> float:
-	return room.left + Room.SLOTS_AT[room.id]
+	return room.left + room.slots_at()
 
 
 ## He holds up, as at a door.
@@ -202,6 +202,8 @@ func _open(found: Room.Piece) -> void:
 			_arena.add_axe(x)
 		Room.Loot.HANDGUN:
 			_arena.add_gun(Gun.handgun(), x)
+		Room.Loot.GLOVES:
+			_arena.add_armor(Hero.GLOVES, x)
 		Room.Loot.BANDAGE:
 			_arena.hero.earn_bandage()
 	searched.emit(found)

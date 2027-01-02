@@ -16,7 +16,9 @@ func _init(rooms: Array[Room]) -> void:
 
 func _draw() -> void:
 	for room in _rooms:
-		draw_rect(Rect2(room.door - 5, 92, 10, 13), GLASS)
+		# The gym's own doors are painted with the light on.
+		if room.id not in Room.GYM:
+			draw_rect(Rect2(room.door - 5, 92, 10, 13), GLASS)
 		for reach: float in [22.0, 27.0]:
 			draw_colored_polygon(PackedVector2Array([
 				Vector2(room.door - 8, WALL_BOTTOM), Vector2(room.door + 8, WALL_BOTTOM),
