@@ -92,6 +92,10 @@ func _init(luck_seed := 0, p_level := Level.long_night()) -> void:
 	fate.seed = hash([luck_seed, "trader"])
 	for room in rooms:
 		room.roll_trader(fate)
+	var care := RandomNumberGenerator.new()
+	care.seed = hash([luck_seed, "bandages"])
+	for room in rooms:
+		room.stock_bandages(care)
 	_slot_luck.seed = hash([luck_seed, "slots"])
 	for block in level.blocks:
 		Room.place_slots(rooms.slice(block * Room.GROUPS.size(), (block + 1) * Room.GROUPS.size()), _slot_luck)

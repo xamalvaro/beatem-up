@@ -24,6 +24,11 @@
 - Parry: a stagger of 34 ticks (50 with the hose) instead of a stun of 60 to 150. Alvaro picked "Make him run into the wall": a charge that misses ends at the wall and stuns him for 110 ticks, the only opening for one-hit kills.
 - Simulated, 12 fights each: random pressing and S S D never win, a player who answers 60% of his attacks wins 11, 90% wins 12. The fight takes about 70 to 95 seconds.
 - Merge danger: two-way door, numbers in `chief.gd`.
+### 2027-01-01: Bandages in the drugstore
+- Done: the first piece he searches in the drugstore always holds a bandage, and each of the others has a 5% chance of one. It goes straight into the bag.
+- Decided by Alvaro, who called it the hospital building. Claude's reading: the drugstore, with the green cross. It is open in about half of the blocks.
+- Evidence: a test starts with each of the three pieces, and counts the 5% over 2,000 runs. In 24 simulated runs of level 1, random pressing still won 0, and S S D won 11 (9 before).
+- Merge danger: two-way door, only the game.
 
 ### 2027-01-01: Every weapon keeps its own slot
 - Done: the bar and the bag listed the weapon in use first, so only two slots ever lit up and guns moved around while he swapped (found by Alvaro). Each weapon now stays in its slot until it is dropped, and Q goes through the slots from left to right.
