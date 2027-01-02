@@ -10,6 +10,13 @@
 - Scope: https://claude.ai/artifact/Q39274NZE4pncKSpULsE9Y
 
 ## Log (newest first)
+### 2027-01-01: The Doc enters the story
+- Decided by Alvaro: the villain of the whole story is the hero's old boxing doctor, whose "vitamins" made the hero immune.
+- Intro: the Doc hands him a green vial before the fight, watches it with his notes, and walks out calmly while the ring burns.
+- Ending of level 1: after the Chief, the hero finds a vial with the label "Doc's Vitamins". The words and the look are Claude's, approved by Alvaro on video.
+- Scenes inside a level share `StreetScene`. `ChiefEntrance` and `VialScene` are built on it.
+- Merge danger: two-way door, only scenes.
+
 ### 2027-01-01: Chief fight fixes
 - Reported by Alvaro after a full game: the entrance scene was skipped, the hose animation got cut off, and "make the parry only stagger the boss".
 - Entrance: it always played on the first meeting, in full games with real button presses, but not on another try after a loss, and mashing rushed through its lines. Now it plays on every try, a line stays for over a second, and skipping takes a longer hold. Which of these Alvaro hit isn't known.

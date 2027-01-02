@@ -66,6 +66,7 @@ var _lessons: Array[String] = []
 var _knows_basics := false
 var _speech := SpeechBox.new()
 var _entrance: ChiefEntranceView
+var _ending: VialSceneView
 
 
 func _ready() -> void:
@@ -118,7 +119,7 @@ func _on_gamepad_changed(_device: int, is_connected_now: bool) -> void:
 
 func _physics_process(_delta: float) -> void:
 	var is_reading := _move_list.visible or _bag.visible or _pause.visible or _lesson.visible
-	var is_watching := run.entrance != null
+	var is_watching := run.is_in_scene()
 	_restart.visible = not is_reading and not is_watching and not KeyIcons.for_gamepad
 	_pause_button.visible = not is_reading and not is_watching
 	_pause_button.tick()
@@ -155,7 +156,7 @@ func _physics_process(_delta: float) -> void:
 		return
 	if _shows_lesson():
 		return
-	var is_busy := run.entrance != null or run.visit != null and run.visit.is_busy()
+	var is_busy := is_watching or run.visit != null and run.visit.is_busy()
 	if Input.is_action_just_pressed("open_bag") and _ended_for == 0 and not is_busy:
 		_bag.open(run.arena.hero)
 		return
@@ -181,7 +182,9 @@ func _physics_process(_delta: float) -> void:
 	_shake = maxf(_shake, _sword_scene.shake)
 	_entrance.tick()
 	_shake = maxf(_shake, _entrance.shake)
-	_hud.visible = run.entrance == null
+	_ending.tick()
+	_speech.tick(run.skip_share())
+	_hud.visible = not run.is_in_scene()
 	_backdrop.modulate = _sparda_effects.light()
 	_room_backdrop.modulate = _sparda_effects.light() * _sword_scene.light
 	_struggle.tick()
@@ -215,6 +218,9 @@ func _physics_process(_delta: float) -> void:
 ## Zooms in on a heavy hit of the sword, and on the scene it comes from. The camera is held by its top left
 ## corner, so it also moves to keep that spot where it is on the screen.
 func _move_closer() -> void:
+	if _ending.closeness > 0.0:
+		_zoom(1.0 + _ending.closeness, _ending.close_to())
+		return
 	if _entrance.closeness > 0.0:
 		_zoom(1.0 + _entrance.closeness, _entrance.close_to())
 		return
@@ -308,6 +314,7 @@ func _start_run() -> void:
 	if run:
 		run.arena.queue_free()
 		_entrance.queue_free()
+		_ending.queue_free()
 		_open_doors.queue_free()
 		_hydrant.queue_free()
 		_hud.queue_free()
@@ -335,6 +342,9 @@ func _start_run() -> void:
 	var arena := run.arena
 	arena.position.y = GROUND_Y
 	add_child(arena)
+	_ending = VialSceneView.new(run, _speech)
+	_ending.position.y = GROUND_Y
+	add_child(_ending)
 	_blood = Blood.new()
 	_blood.z_index = 1
 	arena.add_child(_blood)

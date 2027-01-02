@@ -58,7 +58,8 @@
 - **Level**: one street: its length, its waves, what he learns, and how the boss arrives. Level 1 has four waves. The long night has twelve, with every combo from the start; only the tests use it now.
 - **Basics**: what he knows at the start: punches, kicks, their chains, the jump, the drop kick and the parry.
 - **Lesson**: the special he learns when a wave is cleared. Its finisher comes with it. A weapon's own combos work as soon as he holds it.
-- **Intro**: the story before level 1. **Entrance**: the scene in which the Chief arrives. In both, a tap goes to the next line and holding jump skips everything.
+- **Intro**: the story before level 1. **Entrance**: the scene in which the Chief arrives. **Vial scene**: the end of level 1, where the hero finds the Doc's "vitamins" on the street. In all three, a tap goes to the next line and holding jump skips everything.
+- **The Doc**: the hero's old boxing doctor, who started the virus. His "vitamins" are why the hero is immune.
 - **Chief**: the boss at the end of the street, after the last wave. Hits hurt him but never stop him. He chops, swings low and charges, always in the same order.
 - **Stunned Chief**: what a parry does to him, longest for the charge. Only then does a one-hit kill hurt him, for an eighth of his health. Otherwise it bounces off.
 - **On fire**: the Chief from half health on. He is faster, and his chop and charge leave flames on the ground for about three seconds.

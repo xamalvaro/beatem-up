@@ -54,7 +54,6 @@ func tick() -> void:
 		spark.speed.y += 0.16
 		spark.at += spark.speed
 	_sparks = _sparks.filter(func(spark: Dictionary) -> bool: return spark.age < 26 and spark.at.y < 2.0)
-	_speech.tick(entrance.skip.share() if entrance else 0.0)
 	queue_redraw()
 	_front.queue_redraw()
 
