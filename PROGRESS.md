@@ -11,7 +11,7 @@
 
 ## Log (newest first)
 ### 2027-01-01: Old Gym, first part (not finished)
-- Done: the gym, the Boxer zombie with his guard up, and the rival who reads the hero's habits. `Level.old_gym()` plays from the lockers to the ring. The game doesn't lead there yet.
+- Done: the gym, the Boxer zombie with his guard up, and the rival who reads the hero's habits. `Level.old_gym()` plays from the lockers to the ring. Winning level 1 leads there, with everything he carries, his points and his specials. For testing, K goes straight to Daniel from anywhere.
 - Decided by Alvaro: the rival, the Boxer, a puzzle with weights that lift a gate, and his old boxing moves as the new moves, each from three options.
 - Decided by Alvaro: the rival is called Daniel, looks like a mutant, parries moves he knows, only staggers when parried, and has an earthquake attack that only a parry stops. They talk before the fight.
 - Chosen by Claude: he reads a move after 2 hits in his last 7, the earthquake comes at each quarter of health lost and in his normal order, one-hit kills work only while his fist is stuck, and he gets faster at half health.

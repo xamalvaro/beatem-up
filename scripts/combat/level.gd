@@ -28,6 +28,8 @@ var lessons: Dictionary[int, String] = {}
 var has_entrance := false
 ## After him, the hero finds the vial.
 var has_ending := false
+## Winning it goes on to the Old Gym instead of the start screen.
+var leads_on := false
 
 
 ## Level 1 of the story: four waves, a new special after each, then the Chief.
@@ -43,6 +45,7 @@ static func first() -> Level:
 	level.lessons = {1: "shove", 2: "spin_sweep", 3: "flying_kick", 4: "uppercut"}
 	level.has_entrance = true
 	level.has_ending = true
+	level.leads_on = true
 	return level
 
 

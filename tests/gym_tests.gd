@@ -24,6 +24,8 @@ func run() -> void:
 		_his_fist_gets_stuck(side)
 		_he_finishes_a_punch_up_close(side)
 	_the_gym_can_be_won()
+	_level_one_leads_to_the_gym()
+	_the_test_key_leads_to_daniel()
 
 
 func _gloves_stop_punches(side: int) -> void:
@@ -196,6 +198,49 @@ func _the_gym_can_be_won() -> void:
 	for wave in run.waves:
 		_check.call(wave.arrivals.any(func(one: Wave.Arrival) -> bool: return one.spits) and wave.arrivals.any(func(one: Wave.Arrival) -> bool: return not one.spits and not one.boxes), "every wave has Spitters and common zombies too")
 	run.arena.free()
+
+
+func _level_one_leads_to_the_gym() -> void:
+	var street: Node2D = load("res://scenes/street.tscn").instantiate()
+	street._ready()
+	street._lessons.clear()
+	var brought: Array = []
+	street.went_on.connect(func(gear: Gear, points: int) -> void: brought.append_array([gear, points]))
+	street.run.arena.hero.wear(Hero.JACKET)
+	street.run.arena.hero.bag_bullets = 7
+	street.run.arena.hero.skills.learn("shove")
+	street.run.pot.points = 1234
+	street.run._end(StreetRun.State.WON)
+	street._ended_for = street.RESTART_DELAY
+	street._button_pressed = true
+	street._physics_process(0.0)
+	_check.call(brought.size() == 2, "winning level 1 goes on")
+	street.free()
+	var gym: Node2D = load("res://scenes/street.tscn").instantiate()
+	gym.make_level = Level.old_gym
+	gym.start_gear = brought[0]
+	gym.start_points = brought[1]
+	gym._ready()
+	for again: bool in [false, true]:
+		if again:
+			gym._start_run()
+		var hero: Hero = gym.run.arena.hero
+		_check.call(hero.armor == [Hero.JACKET] and hero.bag_bullets == 7 and gym.run.pot.points == 1234, "he brings his things and points")
+		_check.call("shove" in hero.skills.specials and hero.health == Hero.MAX_HEALTH, "he still knows his specials, and is well again")
+	_check.call(not gym._move_list.visible, "the gym starts without the move list")
+	gym.free()
+
+
+func _the_test_key_leads_to_daniel() -> void:
+	var gym: Node2D = load("res://scenes/street.tscn").instantiate()
+	gym.make_level = Level.old_gym
+	gym.starts_at_boss = true
+	gym._ready()
+	var run: StreetRun = gym.run
+	for i in 240:
+		run.step(InputFrame.create(Vector2i.RIGHT, []))
+	_check.call(run.rival_entrance != null, "the test key leads to Daniel's scene")
+	gym.free()
 
 
 func _arena(side: int) -> Arena:

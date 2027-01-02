@@ -3,6 +3,8 @@ extends Node2D
 
 ## Back to the start screen.
 signal quit
+## On to the next level, with what he carries and his points.
+signal went_on(gear: Gear, points: int)
 
 const GROUND_Y := 142.0
 ## A little behind the fighters.
@@ -28,6 +30,11 @@ const TEST_POINTS := 5000
 var run: StreetRun
 ## Makes the level for every new run.
 var make_level := Level.first
+## What he brings from the level before, on every new run of this one.
+var start_gear: Gear
+var start_points := 0
+## For testing: the first run starts right before the boss.
+var starts_at_boss := false
 var _camera := Camera2D.new()
 var _backdrop: StreetBackdrop
 var _room_backdrop := RoomBackdrop.new()
@@ -99,8 +106,12 @@ func _ready() -> void:
 	add_child(_pause_button)
 	_pause_button.pressed.connect(_open_pause)
 	Input.joy_connection_changed.connect(_on_gamepad_changed)
-	_move_list.visible = make_level.call().lessons.is_empty()
+	var level: Level = make_level.call()
+	_move_list.visible = level.lessons.is_empty() and not level.is_gym
 	_start_run()
+	if starts_at_boss:
+		run.skip_to_chief()
+		_show_place()
 
 
 func _input(event: InputEvent) -> void:
@@ -216,7 +227,10 @@ func _physics_process(_delta: float) -> void:
 		_ended_for += 1
 		if _ended_for > RESTART_DELAY and _button_pressed:
 			if run.state == StreetRun.State.WON:
-				quit.emit()
+				if run.level.leads_on:
+					went_on.emit(Gear.of(run.arena.hero), run.pot.points)
+				else:
+					quit.emit()
 				return
 			_try_again()
 	_button_pressed = false
@@ -313,13 +327,14 @@ func _tick_bag() -> void:
 ## always goes back to the start of the street.
 func _try_again() -> void:
 	var lost := run if run.can_retry() else null
-	_start_run()
+	_start_run(lost == null)
 	if lost:
 		run.retry(lost)
 		_show_place()
 
 
-func _start_run() -> void:
+## `brings_gear` is off when he goes on from a later wave, with the gear he had there.
+func _start_run(brings_gear := true) -> void:
 	_restart.wait_for_release()
 	if run:
 		run.arena.queue_free()
@@ -420,6 +435,9 @@ func _start_run() -> void:
 	run.wave_started.connect(_on_wave_started)
 	run.wave_cleared.connect(_on_wave_cleared)
 	run.ended.connect(_on_ended)
+	if start_gear and brings_gear:
+		start_gear.give_to(run.arena.hero)
+		run.pot.points = start_points
 	_show_place()
 	_dark.modulate.a = 0.0
 
@@ -473,7 +491,7 @@ func _on_wave_cleared(_number: int) -> void:
 
 ## He can use it at once. The card with the buttons waits until the fight is over.
 func _on_weapon_found(kind: String) -> void:
-	if run.level.lessons.is_empty():
+	if run.level.lessons.is_empty() and not run.level.is_gym:
 		return
 	_lessons.append(kind)
 	_hud.show_big("AXE COMBOS!" if kind == Skills.AXE else "GUN COMBOS!")
@@ -588,7 +606,7 @@ func _on_ended(won: bool) -> void:
 	var seconds := run.ticks / 60
 	var next := "Press any button to try again"
 	if won:
-		next = "Press any button for the start screen"
+		next = "Press any button for level 2" if run.level.leads_on else "Press any button for the start screen"
 	elif run.can_retry():
 		next = "Press any button to try again from wave %d" % run.level.retry_wave
 	_hud.show_end(
