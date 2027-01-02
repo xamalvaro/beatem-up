@@ -30,7 +30,7 @@
 - **Wave**: one group of zombies. The screen is locked until all of them are dead.
 - **Glow**: a real combo that leaves a zombie weak gives it a gold outline for 4 seconds. One zombie at a time, and none for 10 seconds after a special kill.
 - **Special kill**: E next to a glowing zombie. One of five animations, during which nothing can hurt him. It earns a bandage.
-- **Bandage**: earned with a special kill, and kept in the bag. Using it from the bag takes a second and heals 35. A hit interrupts it, and the bandage isn't lost.
+- **Bandage**: earned with a special kill or found in the drugstore, and kept in the bag. Using it from the bag takes a second and heals 35. A hit interrupts it, and the bandage isn't lost.
 - **Drop kick**: the attack from a jump. It flies far forward, kills the nearest zombie in one hit, then leaves the hero down, hit or miss.
 - **Flying kick**: the special with down, down-forward, forward + D. A short hop that kills the nearest zombie, bounces off it, then leaves the hero down, hit or miss. As a finisher it is the Rocket kick, which kills everyone in front and also leaves him down. Zombies never shrug off a drop kick, a flying kick or a Rocket kick.
 - **Down**: the hero is on the ground after a drop kick, a flying kick or a Rocket kick, can't act, and can be hurt or grabbed.
@@ -51,7 +51,7 @@
 - **Input display**: the row at the top of the screen with the player's last inputs and how many ticks each was held.
 - **Block**: one length of the street, with the same buildings each time. The street has four.
 - **Room**: the inside of a building. Three are open in each block, and which ones changes every run.
-- **Piece**: a cupboard, box or machine in a room that he can search. It is empty more often than not.
+- **Piece**: a cupboard, box or machine in a room that he can search. It is empty more often than not. In the drugstore, the first piece he searches always holds a bandage, and each of the others has a 5% chance of one.
 - **Ambush**: two zombies that come from both sides of a room. He can't search or leave until they are dead.
 - **Sparda's Sword**: the reward for trading with the pizza trader. The buttons of the combo pick its form: sword, scythe or whip. While he has it he is Dante, and can't use other weapons or wear armor.
 - **Pull**: a hit that brings a zombie to a set distance from him instead of pushing it away.
