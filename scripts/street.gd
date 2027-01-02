@@ -3,6 +3,8 @@ extends Node2D
 
 ## Back to the start screen.
 signal quit
+## On to the next level, with what he carries and his points.
+signal went_on(gear: Gear, points: int)
 
 const GROUND_Y := 142.0
 ## A little behind the fighters.
@@ -17,6 +19,7 @@ const BLAST_SHAKE := 9.0
 const KILL_SHAKE := 4.0
 const CHOP_SHAKE := 5.0
 const ROAR_SHAKE := 7.0
+const RUMBLE_SHAKE := 1.6
 ## Mashing at the end of a fight must not skip the end screen.
 const RESTART_DELAY := 70
 ## How long the dark after a door takes to clear.
@@ -27,8 +30,13 @@ const TEST_POINTS := 5000
 var run: StreetRun
 ## Makes the level for every new run.
 var make_level := Level.first
+## What he brings from the level before, on every new run of this one.
+var start_gear: Gear
+var start_points := 0
+## For testing: the first run starts right before the boss.
+var starts_at_boss := false
 var _camera := Camera2D.new()
-var _backdrop := StreetBackdrop.new()
+var _backdrop: StreetBackdrop
 var _room_backdrop := RoomBackdrop.new()
 var _open_doors: OpenDoors
 var _hydrant: Hydrant
@@ -66,12 +74,14 @@ var _lessons: Array[String] = []
 var _knows_basics := false
 var _speech := SpeechBox.new()
 var _entrance: ChiefEntranceView
+var _rival_entrance: RivalEntranceView
 var _ending: VialSceneView
 
 
 func _ready() -> void:
 	# Read each key the moment it changes instead of once per drawn frame.
 	Input.use_accumulated_input = false
+	_backdrop = GymBackdrop.new() if make_level.call().is_gym else StreetBackdrop.new()
 	add_child(_backdrop)
 	add_child(_room_backdrop)
 	var dark_layer := CanvasLayer.new()
@@ -96,8 +106,12 @@ func _ready() -> void:
 	add_child(_pause_button)
 	_pause_button.pressed.connect(_open_pause)
 	Input.joy_connection_changed.connect(_on_gamepad_changed)
-	_move_list.visible = make_level.call().lessons.is_empty()
+	var level: Level = make_level.call()
+	_move_list.visible = level.lessons.is_empty() and not level.is_gym
 	_start_run()
+	if starts_at_boss:
+		run.skip_to_chief()
+		_show_place()
 
 
 func _input(event: InputEvent) -> void:
@@ -182,6 +196,10 @@ func _physics_process(_delta: float) -> void:
 	_shake = maxf(_shake, _sword_scene.shake)
 	_entrance.tick()
 	_shake = maxf(_shake, _entrance.shake)
+	_rival_entrance.tick()
+	_shake = maxf(_shake, _rival_entrance.shake)
+	if run.arena.spikes.any(func(wave: SpikeWave) -> bool: return wave.is_running()):
+		_shake = maxf(_shake, RUMBLE_SHAKE)
 	_ending.tick()
 	_speech.tick(run.skip_share())
 	_hud.visible = not run.is_in_scene()
@@ -209,7 +227,10 @@ func _physics_process(_delta: float) -> void:
 		_ended_for += 1
 		if _ended_for > RESTART_DELAY and _button_pressed:
 			if run.state == StreetRun.State.WON:
-				quit.emit()
+				if run.level.leads_on:
+					went_on.emit(Gear.of(run.arena.hero), run.pot.points)
+				else:
+					quit.emit()
 				return
 			_try_again()
 	_button_pressed = false
@@ -223,6 +244,9 @@ func _move_closer() -> void:
 		return
 	if _entrance.closeness > 0.0:
 		_zoom(1.0 + _entrance.closeness, _entrance.close_to())
+		return
+	if _rival_entrance.closeness > 0.0:
+		_zoom(1.0 + _rival_entrance.closeness, _rival_entrance.close_to())
 		return
 	var in_scene := _sword_scene.closeness > 0.0
 	var zoom := 1.0 + (_sword_scene.closeness if in_scene else _sparda_effects.closeness)
@@ -303,17 +327,19 @@ func _tick_bag() -> void:
 ## always goes back to the start of the street.
 func _try_again() -> void:
 	var lost := run if run.can_retry() else null
-	_start_run()
+	_start_run(lost == null)
 	if lost:
 		run.retry(lost)
 		_show_place()
 
 
-func _start_run() -> void:
+## `brings_gear` is off when he goes on from a later wave, with the gear he had there.
+func _start_run(brings_gear := true) -> void:
 	_restart.wait_for_release()
 	if run:
 		run.arena.queue_free()
 		_entrance.queue_free()
+		_rival_entrance.queue_free()
 		_ending.queue_free()
 		_open_doors.queue_free()
 		_hydrant.queue_free()
@@ -326,6 +352,9 @@ func _start_run() -> void:
 	_entrance = ChiefEntranceView.new(run, _speech)
 	_entrance.position.y = GROUND_Y
 	add_child(_entrance)
+	_rival_entrance = RivalEntranceView.new(run, _speech)
+	_rival_entrance.position.y = GROUND_Y
+	add_child(_rival_entrance)
 	if not _knows_basics and not run.level.lessons.is_empty():
 		_lessons.append(LessonScreen.BASICS)
 		_knows_basics = true
@@ -335,6 +364,7 @@ func _start_run() -> void:
 	_backdrop.add_child(_open_doors)
 	_hydrant = Hydrant.new()
 	_hydrant.position = Vector2(run.level.hydrant_at(), HYDRANT_Y)
+	_hydrant.visible = not run.level.is_gym
 	_backdrop.add_child(_hydrant)
 	_hud = CombatHud.new()
 	_hud.show_pot(run.pot)
@@ -387,7 +417,9 @@ func _start_run() -> void:
 	arena.hero_hurt.connect(_on_hero_hurt)
 	arena.hit_shrugged_off.connect(_on_hit_shrugged_off)
 	arena.hit_bounced_off.connect(_on_hit_bounced_off)
+	arena.hit_blocked.connect(_on_hit_blocked)
 	run.chief_arrived.connect(_on_chief_arrived)
+	run.rival_arrived.connect(_on_rival_arrived)
 	arena.hero.parried.connect(_on_parried)
 	arena.zombie_cut.connect(_on_zombie_cut)
 	arena.axe_stuck.connect(func(at: Vector2) -> void: _blood.spray(at, arena.hero.facing, 26, 2.6))
@@ -403,6 +435,9 @@ func _start_run() -> void:
 	run.wave_started.connect(_on_wave_started)
 	run.wave_cleared.connect(_on_wave_cleared)
 	run.ended.connect(_on_ended)
+	if start_gear and brings_gear:
+		start_gear.give_to(run.arena.hero)
+		run.pot.points = start_points
 	_show_place()
 	_dark.modulate.a = 0.0
 
@@ -456,7 +491,7 @@ func _on_wave_cleared(_number: int) -> void:
 
 ## He can use it at once. The card with the buttons waits until the fight is over.
 func _on_weapon_found(kind: String) -> void:
-	if run.level.lessons.is_empty():
+	if run.level.lessons.is_empty() and not run.level.is_gym:
 		return
 	_lessons.append(kind)
 	_hud.show_big("AXE COMBOS!" if kind == Skills.AXE else "GUN COMBOS!")
@@ -476,9 +511,33 @@ func _on_chief_arrived(chief: Chief) -> void:
 	chief.fell_to_his_knees.connect(func() -> void: _shake = ROAR_SHAKE)
 
 
+func _on_rival_arrived(rival: Rival) -> void:
+	_speech.close()
+	_hud.show_banner("DANIEL", false)
+	_hud.show_rival(rival)
+	rival.slipped.connect(func(_at: Vector2) -> void: _hud.show_slipped())
+	rival.swatted.connect(func(at: Vector2) -> void:
+		_sparks.ring(at)
+		_shake = maxf(_shake, PARRY_SHAKE)
+		_hud.show_swatted())
+	rival.quake_warned.connect(_hud.show_spikes)
+	rival.struck_ground.connect(func(at: Vector2, direction: int) -> void:
+		_sparks.burst(at + Vector2(Rival.FIST_AT * direction, -3), true)
+		_shake = BLAST_SHAKE)
+	rival.went_down.connect(func() -> void: _shake = ROAR_SHAKE)
+
+
+func _on_hit_blocked(at: Vector2) -> void:
+	_sparks.burst(at, false)
+	_hud.show_blocked()
+
+
 func _on_hit_bounced_off(at: Vector2) -> void:
 	_sparks.burst(at, false)
-	_hud.show_bounced_off()
+	if run.rival:
+		_hud.show_not_open()
+	else:
+		_hud.show_bounced_off()
 
 
 func _on_restart_asked() -> void:
@@ -547,7 +606,7 @@ func _on_ended(won: bool) -> void:
 	var seconds := run.ticks / 60
 	var next := "Press any button to try again"
 	if won:
-		next = "Press any button for the start screen"
+		next = "Press any button for level 2" if run.level.leads_on else "Press any button for the start screen"
 	elif run.can_retry():
 		next = "Press any button to try again from wave %d" % run.level.retry_wave
 	_hud.show_end(

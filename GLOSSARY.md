@@ -74,3 +74,8 @@
 - **Hydro ray**: the slot machine's rarest prize. Ten shots of water rings that wash away everyone in the line. It can't be loaded, and bounces off the Chief like any one-hit kill.
 - **Pizza trader**: the man with the shopping cart in one of a hundred rooms. He gives a slice of pizza for everything the hero carries and wears.
 - **Sword scene**: what happens after the trade, in named beats. The amulet and the delivery are the two kinds.
+- **Old Gym**: level 2, five screens long and indoors, with no doors or hydrant. The ring is its last screen.
+- **Boxer**: a zombie with his gloves up. They stop a jab, a cross and an empty gun from the front, never low hits, kicks, specials, the axe or bullets. He drops them to punch, and he never grabs or lunges.
+- **Rival**: Daniel, the boss of the Old Gym and the boxer the hero knocks out in the intro. He parries a move he has been hit with twice in his last 7 hits (10 below half health), then counters. A parry only makes him stagger. The screen shows what he reads.
+- **Earthquake**: the rival's special attack. He leaps away and slams the ground, and spikes run at the hero. Only a parry stops them. His fist is stuck afterward, the one time one-hit kills hurt him.
+- **Counter**: the punch right after he slips. A parry of it leaves him wide open, and he forgets what he read. A parry of any other punch only makes him stagger.

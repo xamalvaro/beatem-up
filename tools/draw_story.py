@@ -199,6 +199,38 @@ def glove(image, x, y, colour):
     draw.point([(x - 1, y - 1), (x, y - 1)], fill=light)
 
 
+# The rival's blond quiff, the same one he still has as a boss.
+QUIFF = ("..####..", ".#LLHH#.", "#LHHHHH#", "#HHHHH#.", "#HH#....", ".##.....")
+# Where it goes when he's falling or flat on his back, turned to the side.
+QUIFF_DOWN = {11: (6, 7), 12: (3, 23), 13: (3, 24)}
+
+
+def quiff(image, drawing, hair):
+    light = tuple(min(255, c + 44) for c in hair[:3]) + (255,)
+    colours = {"#": BLACK, "H": hair, "L": light}
+    sheet = Image.new("RGBA", (8, 6))
+    for y, line in enumerate(QUIFF):
+        for x, mark in enumerate(line):
+            if mark != ".":
+                sheet.putpixel((x, y), colours[mark])
+    if drawing in QUIFF_DOWN:
+        image.alpha_composite(sheet.rotate(90, expand=True), QUIFF_DOWN[drawing])
+        return
+    data = image.load()
+    top, left = next((y, x) for y in range(32) for x in range(20) if data[x, y] == BLACK and data[x + 2, y] == BLACK)
+    image.alpha_composite(sheet, (left - 1, max(top - 1, 0)))
+
+
+def belt(image, shorts):
+    """A gold waistband along the top edge of his trunks."""
+    data = image.load()
+    rows = [y for y in range(32) if sum(data[x, y] == shorts for x in range(BOXER_CELL)) >= 4]
+    if rows and rows[-1] - rows[0] >= 6:
+        for x in range(BOXER_CELL):
+            if data[x, rows[0]] == shorts:
+                data[x, rows[0]] = (232, 190, 84, 255)
+
+
 def boxer(sheets, hair, skin, shorts, gloves):
     row = Image.new("RGBA", (BOXER_CELL * len(BOXING), 32))
     for i, (sheet, line, column, hands) in enumerate(BOXING):
@@ -211,11 +243,11 @@ def boxer(sheets, hair, skin, shorts, gloves):
                     data[x, y] = shorts if 16 <= far <= 23 else skin
                 elif data[x, y] == SKIN:
                     data[x, y] = skin
-                elif data[x, y] == BLACK and hair and y < 4 and any(0 <= x + d < 32 and data[x + d, y] == BLACK for d in (-1, 1)) and (line, column) not in LYING:
-                    edge = y == 1 or data[x, y - 1][3] == 0 or data[x - 1, y][3] == 0 or data[x + 1, y][3] == 0
-                    data[x, y] = BLACK if edge else hair
         padded = Image.new("RGBA", (BOXER_CELL, 32))
         padded.alpha_composite(body, (4, 0))
+        if hair:
+            quiff(padded, i, hair)
+            belt(padded, shorts)
         for x, y in hands:
             glove(padded, x + 4, y, gloves)
         row.alpha_composite(padded, (i * BOXER_CELL, 0))
@@ -225,7 +257,7 @@ def boxer(sheets, hair, skin, shorts, gloves):
 def boxers(sheets):
     both = Image.new("RGBA", (BOXER_CELL * len(BOXING), 64))
     both.alpha_composite(boxer(sheets, None, SKIN, SHIRT, (206, 40, 44, 255)))
-    both.alpha_composite(boxer(sheets, (196, 148, 60, 255), (0xA8, 0x78, 0x58, 255), (176, 38, 46, 255), (66, 92, 190, 255)), (0, 32))
+    both.alpha_composite(boxer(sheets, (226, 168, 62, 255), (0xA8, 0x78, 0x58, 255), (176, 38, 46, 255), (66, 92, 190, 255)), (0, 32))
     return both
 
 

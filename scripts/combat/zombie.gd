@@ -12,6 +12,8 @@ enum State {
 	SPECIAL_KILL,
 	CHOP, SWING, CHARGE_WINDUP, CHARGE, SKID, IGNITING, KNEELING,
 	FETCHING_HOSE, TAKING_HOSE, HIGH_LASH, LOW_LASH, LASSO, HAULING, PUNCH,
+	BLOCK, PUNCH_WINDUP, STRAIGHT,
+	SLIP, HOP, TAUNT, JAB, CROSS, BODY_BLOW, UPPERCUT, COUNTER, SWAT, LEAP, QUAKE,
 }
 
 const SHEET: Texture2D = preload("res://assets/Don's sprite animation/zombie1_1.png")
@@ -105,6 +107,8 @@ var full_health := MAX_HEALTH
 var standing_height := HEIGHT
 ## The hero can't push it aside by walking into it.
 var is_heavy := false
+## How much farther from the edges it stays than others, so all of it can be seen.
+var edge_room := 0.0
 ## True while it slides from a shove and knocks others over.
 var is_bowling := false
 var bowled_over: Array[Zombie] = []
@@ -320,6 +324,24 @@ func wash_away() -> void:
 	is_washed = true
 	velocity = Vector2.ZERO
 	_enter(State.DEAD)
+
+
+## Whether its guard stops a hit pushing toward `away`.
+func blocks(_hit: Hit, _away: int) -> bool:
+	return false
+
+
+func block(_away: int) -> void:
+	pass
+
+
+## Whether it gets out of the way of a hit.
+func slips(_hit: Hit) -> bool:
+	return false
+
+
+func slip(_hero: Hero, _hit: Hit) -> void:
+	pass
 
 
 ## What a hit really does to it. 0 means that it bounces off.

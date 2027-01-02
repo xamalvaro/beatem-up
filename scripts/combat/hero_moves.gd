@@ -49,6 +49,8 @@ const NORMALS: Dictionary[String, String] = {
 const WITH_AXE: Dictionary[String, String] = {
 	"jab": "axe_chop", "cross": "axe_rise", "front_kick": "axe_swing",
 }
+## What a boxer's raised gloves stop.
+const STOPPED_BY_GLOVES: Array[String] = ["jab", "cross", "gun_whip", "rifle_butt"]
 ## Both attack buttons at once, with the axe.
 const AXE_HEAVY := "axe_heavy"
 const AXE_THROW := "axe_throw"
@@ -225,6 +227,11 @@ static func _build() -> Dictionary[String, Move]:
 	_add_finishers(moves)
 	_add_axe_finishers(moves)
 	SpardaMoves.add_to(moves)
+	for move: Move in moves.values():
+		if move.hit:
+			move.hit.title = move.title
+	for id in STOPPED_BY_GLOVES:
+		moves[id].hit.is_punch = true
 	return moves
 
 
@@ -424,6 +431,7 @@ static func _hit(box: Rect2, damage: int, hitstop: int, stun: int, push: float) 
 
 static func _thrown_axe_hit() -> Hit:
 	var hit := _hit(Rect2(), Zombie.MAX_HEALTH, 12, 0, 0.0)
+	hit.title = "Thrown axe"
 	hit.kills = true
 	hit.launch = Vector2(2.4, -3.0)
 	hit.shake = 4.0

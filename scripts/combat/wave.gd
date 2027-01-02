@@ -6,6 +6,7 @@ class Arrival:
 	var tick: int
 	var from_right: bool
 	var spits: bool
+	var boxes := false
 
 	func _init(p_tick: int, p_from_right: bool, p_spits: bool) -> void:
 		tick = p_tick
@@ -22,12 +23,14 @@ var max_alive := 4
 
 
 ## `plan` has one entry per zombie: the tick it arrives, negative from the left.
-## `spitters` are the places in the plan taken by a Spitter.
-static func create(p_center: float, plan: Array[int], spitters: Array[int] = []) -> Wave:
+## `spitters` are the places in the plan taken by a Spitter,
+## and `boxers` those taken by a Boxer.
+static func create(p_center: float, plan: Array[int], spitters: Array[int] = [], boxers: Array[int] = []) -> Wave:
 	var wave := Wave.new()
 	wave.center = p_center
 	for i in plan.size():
 		wave.arrivals.append(Arrival.new(absi(plan[i]), plan[i] > 0, i in spitters))
+		wave.arrivals[-1].boxes = i in boxers
 	return wave
 
 

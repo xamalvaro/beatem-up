@@ -8,7 +8,7 @@ const BOTTOM := 128.0
 const SLIDE := 0.07
 const LETTERS_PER_TICK := 1.1
 const DARK := Color(0.02, 0.015, 0.05)
-const NAME_COLORS: Dictionary[String, Color] = {"ROOKIE": Color("7fb4ff"), "CHIEF": Color("ffd65a"), "THE CHIEF": Color("ff7a4d"), "THE DOC": Color("7be08a")}
+const NAME_COLORS: Dictionary[String, Color] = {"ROOKIE": Color("7fb4ff"), "CHIEF": Color("ffd65a"), "THE CHIEF": Color("ff7a4d"), "THE DOC": Color("7be08a"), "DANIEL": Color("b6ff6e")}
 
 var _canvas := Node2D.new()
 var _speaker := ""

@@ -2,7 +2,7 @@ class_name Hero
 extends Fighter
 ## The player's firefighter. Feed it one InputFrame per tick.
 
-enum State { FREE, PRE_JUMP, AIR, ATTACK, LAND, DOWN, STUCK, HURT, GRABBED, KNOCKED_OUT, PARRY, PARRIED, AIM, SWAP, BANDAGE, SPECIAL_KILL, SCENE }
+enum State { FREE, PRE_JUMP, AIR, ATTACK, LAND, DOWN, STUCK, HURT, GRABBED, KNOCKED_OUT, PARRY, PARRIED, AIM, SWAP, BANDAGE, SPECIAL_KILL, SCENE, RECOIL }
 
 const WALK_SPEED := 1.75
 const JUMP_SPEED := -5.2
@@ -66,6 +66,9 @@ const PARRY_MISS_TICKS := 24
 const PARRY_FREEZE := 10
 ## After a miss he can't parry again for this long, counted from the miss.
 const PARRY_COOLDOWN := 60
+## Someone parried him: no damage, but he can't act for this long.
+const RECOIL_TICKS := 15
+const RECOIL_FREEZE := 8
 ## A parry that works makes the next ones free of the cooldown for this long.
 const PARRY_FREE_TICKS := 60
 ## The gun comes up this fast, and turns one step this often.
@@ -284,6 +287,11 @@ func tick(frame: InputFrame) -> void:
 			if _state_tick >= HURT_TICKS and on_ground():
 				_enter(State.FREE)
 				_tick_free(frame)
+		State.RECOIL:
+			move_body(0.14)
+			if _state_tick >= RECOIL_TICKS and on_ground():
+				_enter(State.FREE)
+				_tick_free(frame)
 		State.GRABBED:
 			_tick_grabbed(frame)
 		State.KNOCKED_OUT:
@@ -369,6 +377,15 @@ func try_parry(from_x: float) -> bool:
 	_enter(State.PARRIED)
 	parried.emit(position + Vector2(9 * facing, -24))
 	return true
+
+
+## His own attack is knocked aside. He has time to parry what comes next.
+func get_parried(away: int) -> void:
+	_chain_hits = 0
+	facing = -away
+	hitstop = RECOIL_FREEZE
+	velocity = Vector2(1.5 * away, 0.0 if on_ground() else -1.2)
+	_enter(State.RECOIL)
 
 
 func _start_parry(frame: InputFrame) -> bool:
@@ -1222,6 +1239,8 @@ func _show() -> void:
 		State.STUCK:
 			_jitter = 1.0 if _state_tick / 3 % 4 == 0 else 0.0
 			_show_holding(HeroMoves.axe_stuck[0])
+		State.RECOIL:
+			_show_body(HeroMoves.flinch)
 		State.HURT:
 			_show_body(Cel.at(HeroMoves.hurt, _state_tick))
 		State.GRABBED:

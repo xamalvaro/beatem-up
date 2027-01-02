@@ -3,6 +3,8 @@ extends RefCounted
 ## What happens to a fighter when a move connects. Distances are pixels,
 ## times are ticks (60 per second), x points away from the attacker.
 
+## The name of the move it belongs to.
+var title := ""
 var box := Rect2()
 var damage := 0
 ## Both fighters freeze this long, which is what makes a hit feel solid.
@@ -23,6 +25,8 @@ var back_ticks := Vector2i.ZERO
 var bowls := false
 ## Hits the body or legs, so the target folds over instead of snapping back.
 var low := false
+## A raised guard stops it.
+var is_punch := false
 var shake := 0.0
 ## A zombie it kills turns to water.
 var washes := false
