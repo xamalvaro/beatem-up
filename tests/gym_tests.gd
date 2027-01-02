@@ -16,10 +16,12 @@ func run() -> void:
 		_gloves_stop_punches(side)
 		_gloves_do_not_stop_the_rest(side)
 		_a_boxer_punches_and_can_be_parried(side)
-		_the_rival_slips_a_move_he_knows(side)
+		_the_rival_parries_a_move_he_knows(side)
 		_he_forgets_when_the_hero_mixes(side)
 		_big_moves_need_an_opening(side)
-		_a_parried_counter_opens_him(side)
+		_a_parry_only_staggers_him(side)
+		_only_a_parry_stops_the_spikes(side)
+		_his_fist_gets_stuck(side)
 		_he_finishes_a_punch_up_close(side)
 	_the_gym_can_be_won()
 
@@ -60,15 +62,16 @@ func _a_boxer_punches_and_can_be_parried(side: int) -> void:
 		arena.free()
 
 
-func _the_rival_slips_a_move_he_knows(side: int) -> void:
+func _the_rival_parries_a_move_he_knows(side: int) -> void:
 	var arena := _arena(side)
 	var rival := _rival(arena, side)
 	for i in Rival.KNOWN_AFTER:
 		_check.call(_land(arena, "jab", rival, side), "the first jabs hit him")
 	_check.call(", ".join(rival.known_moves()) == "Jab", "he knows the jab now")
 	var health := rival.health
-	_check.call(not _land(arena, "jab", rival, side), "he slips the next jab")
-	_check.call(rival.health == health and rival.state == Zombie.State.SLIP, "the slipped jab does nothing")
+	_check.call(not _land(arena, "jab", rival, side), "he parries the next jab")
+	_check.call(rival.health == health and rival.state == Zombie.State.SWAT, "the parried jab does nothing")
+	_check.call(arena.hero.state == Hero.State.RECOIL and arena.hero.health == Hero.MAX_HEALTH, "the hero is thrown back, unhurt")
 	_wait(arena, 60)
 	_check.call(arena.hero.health < Hero.MAX_HEALTH, "his counter lands")
 	arena.free()
@@ -95,20 +98,66 @@ func _big_moves_need_an_opening(side: int) -> void:
 	arena.free()
 
 
-func _a_parried_counter_opens_him(side: int) -> void:
+func _a_parry_only_staggers_him(side: int) -> void:
 	var arena := _arena(side)
 	var rival := _rival(arena, side)
 	for i in Rival.KNOWN_AFTER + 1:
 		_land(arena, "jab", rival, side)
-	for i in Rival.SLIP_TICKS + 30:
+	for i in Rival.SWAT_TICKS + 40:
 		var presses: Array[String] = []
 		if rival.state == Zombie.State.COUNTER and rival._windup_ticks() - rival._state_tick == 3:
 			presses.append("parry")
 		arena.step(InputFrame.create(Vector2i.ZERO, presses))
-	_check.call(rival.is_open and arena.hero.health == Hero.MAX_HEALTH, "a parried counter leaves him open")
+	_check.call(not rival.is_open and arena.hero.health == Hero.MAX_HEALTH, "a parried counter doesn't leave him open")
 	_check.call(rival.known_moves().is_empty(), "and he forgets what he knew")
-	_wait(arena, Rival.OPEN_TICKS + 30)
-	_check.call(not rival.is_open, "he gets over it")
+	arena.free()
+	arena = _arena(side)
+	rival = _rival(arena, side)
+	rival.get_parried(side)
+	_check.call(rival.state == Zombie.State.STUNNED, "he staggers")
+	for i in Rival.KNOWN_AFTER + 1:
+		_check.call(_land(arena, "jab", rival, side), "he can't parry while he staggers")
+	arena.free()
+	arena = _arena(side)
+	rival = _rival(arena, side)
+	rival.get_parried(side)
+	_wait(arena, Rival.STAGGER + Hero.PARRY_FREEZE + 3)
+	_check.call(rival.state != Zombie.State.STUNNED, "and it's over soon")
+	arena.free()
+
+
+## Jumping, standing off and standing close all get him hurt. A parry doesn't.
+func _only_a_parry_stops_the_spikes(side: int) -> void:
+	for gap: float in [20.0, 60.0, 150.0]:
+		for answer: String in ["", "jump", "parry"]:
+			var arena := _arena(side)
+			var rival := _rival(arena, side)
+			rival.position.x = arena.hero.position.x + gap * side
+			rival._enter(Zombie.State.QUAKE)
+			var has_answered := false
+			for i in Rival.QUAKE_WARNING + 90:
+				var presses: Array[String] = []
+				var near := not arena.spikes.is_empty() and absf(arena.spikes[0].front - arena.hero.position.x) < 24.0 if gap > 50.0 else rival._state_tick == Rival.QUAKE_WARNING + Rival.QUAKE_FALL - 4
+				if answer == "jump":
+					near = rival._state_tick == Rival.QUAKE_WARNING + Rival.QUAKE_FALL - 14 + int(maxf(gap - 30.0, 0.0) / SpikeWave.SPEED)
+				if near and answer != "" and not has_answered:
+					presses.append(answer)
+					has_answered = true
+				arena.step(InputFrame.create(Vector2i.ZERO, presses))
+			_check.call((arena.hero.health == Hero.MAX_HEALTH) == (answer == "parry"), "spikes from %d away against '%s'" % [gap, answer])
+			arena.free()
+
+
+func _his_fist_gets_stuck(side: int) -> void:
+	var arena := _arena(side)
+	var rival := _rival(arena, side)
+	rival._enter(Zombie.State.QUAKE)
+	_land(arena, "jab", rival, side)
+	_check.call(rival.state == Zombie.State.QUAKE, "a hit doesn't stop the earthquake")
+	_wait(arena, Rival.QUAKE_WARNING + Rival.QUAKE_FALL + 12)
+	_check.call(rival.is_open, "his fist is stuck and he is open")
+	_wait(arena, Rival.OPEN_TICKS + Rival.QUAKE_RETURN + 30)
+	_check.call(not rival.is_open and rival.state != Zombie.State.QUAKE, "he pulls it out")
 	arena.free()
 
 
@@ -129,6 +178,8 @@ func _the_gym_can_be_won() -> void:
 	_root.add_child(run.arena)
 	var boxers := 0
 	var right := InputFrame.create(Vector2i.RIGHT, [])
+	var scenes: Array[RivalEntrance] = []
+	run.rival_entrance_started.connect(scenes.append)
 	for i in 60 * 120:
 		run.step(right)
 		run.arena.hero.health = Hero.MAX_HEALTH
@@ -141,6 +192,7 @@ func _the_gym_can_be_won() -> void:
 			break
 	_check.call(run.state == StreetRun.State.WON and run.rival != null, "the gym leads to the rival and ends after him")
 	_check.call(boxers == 10, "every boxer arrives")
+	_check.call(scenes.size() == 1, "Daniel talks before the fight")
 	for wave in run.waves:
 		_check.call(wave.arrivals.any(func(one: Wave.Arrival) -> bool: return one.spits) and wave.arrivals.any(func(one: Wave.Arrival) -> bool: return not one.spits and not one.boxes), "every wave has Spitters and common zombies too")
 	run.arena.free()

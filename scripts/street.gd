@@ -17,6 +17,7 @@ const BLAST_SHAKE := 9.0
 const KILL_SHAKE := 4.0
 const CHOP_SHAKE := 5.0
 const ROAR_SHAKE := 7.0
+const RUMBLE_SHAKE := 1.6
 ## Mashing at the end of a fight must not skip the end screen.
 const RESTART_DELAY := 70
 ## How long the dark after a door takes to clear.
@@ -66,6 +67,7 @@ var _lessons: Array[String] = []
 var _knows_basics := false
 var _speech := SpeechBox.new()
 var _entrance: ChiefEntranceView
+var _rival_entrance: RivalEntranceView
 var _ending: VialSceneView
 
 
@@ -183,6 +185,10 @@ func _physics_process(_delta: float) -> void:
 	_shake = maxf(_shake, _sword_scene.shake)
 	_entrance.tick()
 	_shake = maxf(_shake, _entrance.shake)
+	_rival_entrance.tick()
+	_shake = maxf(_shake, _rival_entrance.shake)
+	if run.arena.spikes.any(func(wave: SpikeWave) -> bool: return wave.is_running()):
+		_shake = maxf(_shake, RUMBLE_SHAKE)
 	_ending.tick()
 	_speech.tick(run.skip_share())
 	_hud.visible = not run.is_in_scene()
@@ -224,6 +230,9 @@ func _move_closer() -> void:
 		return
 	if _entrance.closeness > 0.0:
 		_zoom(1.0 + _entrance.closeness, _entrance.close_to())
+		return
+	if _rival_entrance.closeness > 0.0:
+		_zoom(1.0 + _rival_entrance.closeness, _rival_entrance.close_to())
 		return
 	var in_scene := _sword_scene.closeness > 0.0
 	var zoom := 1.0 + (_sword_scene.closeness if in_scene else _sparda_effects.closeness)
@@ -315,6 +324,7 @@ func _start_run() -> void:
 	if run:
 		run.arena.queue_free()
 		_entrance.queue_free()
+		_rival_entrance.queue_free()
 		_ending.queue_free()
 		_open_doors.queue_free()
 		_hydrant.queue_free()
@@ -327,6 +337,9 @@ func _start_run() -> void:
 	_entrance = ChiefEntranceView.new(run, _speech)
 	_entrance.position.y = GROUND_Y
 	add_child(_entrance)
+	_rival_entrance = RivalEntranceView.new(run, _speech)
+	_rival_entrance.position.y = GROUND_Y
+	add_child(_rival_entrance)
 	if not _knows_basics and not run.level.lessons.is_empty():
 		_lessons.append(LessonScreen.BASICS)
 		_knows_basics = true
@@ -481,12 +494,18 @@ func _on_chief_arrived(chief: Chief) -> void:
 
 
 func _on_rival_arrived(rival: Rival) -> void:
-	_hud.show_banner("THE RIVAL", false)
+	_speech.close()
+	_hud.show_banner("DANIEL", false)
 	_hud.show_rival(rival)
 	rival.slipped.connect(func(_at: Vector2) -> void: _hud.show_slipped())
-	rival.opened_up.connect(func() -> void:
-		_hud.show_big("WIDE OPEN!")
-		_shake = CHOP_SHAKE)
+	rival.swatted.connect(func(at: Vector2) -> void:
+		_sparks.ring(at)
+		_shake = maxf(_shake, PARRY_SHAKE)
+		_hud.show_swatted())
+	rival.quake_warned.connect(_hud.show_spikes)
+	rival.struck_ground.connect(func(at: Vector2, direction: int) -> void:
+		_sparks.burst(at + Vector2(Rival.FIST_AT * direction, -3), true)
+		_shake = BLAST_SHAKE)
 	rival.went_down.connect(func() -> void: _shake = ROAR_SHAKE)
 
 
@@ -497,7 +516,10 @@ func _on_hit_blocked(at: Vector2) -> void:
 
 func _on_hit_bounced_off(at: Vector2) -> void:
 	_sparks.burst(at, false)
-	_hud.show_bounced_off()
+	if run.rival:
+		_hud.show_not_open()
+	else:
+		_hud.show_bounced_off()
 
 
 func _on_restart_asked() -> void:

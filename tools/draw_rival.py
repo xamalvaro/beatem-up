@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Draws the rival from joints: each pose says where his joints are, and each
-look says how he is built and dressed. Writes assets/gym/rival.png.
-Needs Pillow and numpy.
+"""Draws Daniel, the rival, from joints. A move is a few key poses, and the
+drawings between them are worked out, so his weight shifts as a boxer's does.
+Writes assets/gym/rival.png. Needs Pillow and numpy.
 """
 from pathlib import Path
 
@@ -75,41 +75,59 @@ class Canvas:
             self.dots([(ax + (bx - ax) * i / n, ay + (by - ay) * i / n) for i in range(n + 1)], colour)
 
 
-# Joints: hip, chest, head, then elbow and fist of the front (f) and back (b)
-# arm, and knee and foot of both legs. Feet stand at y = 0, he faces right.
-POSES = {
-    "guard": dict(hip=(0, -22), chest=(2, -37), head=(7, -47), fe=(11, -31), ff=(17, -41), be=(-3, -29), bf=(9, -35), fk=(6, -12), ft=(8, -1), bk=(-5, -11), bt=(-10, -1)),
-    "slip": dict(hip=(1, -20), chest=(-7, -33), head=(-9, -43), fe=(2, -28), ff=(7, -38), be=(-12, -25), bf=(-1, -31), fk=(9, -12), ft=(9, -1), bk=(-5, -11), bt=(-9, -1)),
-    "cross": dict(hip=(3, -21), chest=(8, -35), head=(13, -44), fe=(8, -29), ff=(15, -36), be=(19, -36), bf=(32, -37), fk=(12, -12), ft=(13, -1), bk=(-6, -11), bt=(-14, -1)),
-}
+# How long his bones are: upper arm, forearm, thigh, shin.
+ARM = (10.5, 11.5)
+LEG = (10.5, 9.6)
+JOINTS = ("hip", "chest", "head", "fe", "ff", "be", "bf", "fk", "ft", "bk", "bt")
 
 
-def champion(c, p):
-    """Lean and tall, with his title belt, a mohawk and a torn robe."""
-    skin, robe, gold, glove = (126, 158, 112), (122, 26, 44), (240, 190, 70), (206, 44, 48)
-    hx, hy = p["hip"]
-    cx, cy = p["chest"]
-    c.shape([(cx - 6, cy - 4), (cx + 2, cy - 4), (hx - 4, hy + 4), (hx - 9, hy + 15), (hx - 12, hy + 9), (hx - 15, hy + 16), (hx - 18, hy + 7), (cx - 11, cy + 5)], robe)
-    c.line([(cx - 9, cy + 4), (hx - 14, hy + 8)], gold)
-    arm(c, p, "b", skin, glove, 2.6, 2.2, 4.4, 0.8)
-    leg(c, p, "b", shade(skin, 0.8), (236, 232, 222), 3.2, 2.0, boot=(38, 36, 52))
-    leg(c, p, "f", skin, (236, 232, 222), 3.4, 2.1, boot=(56, 52, 74))
-    c.limb(p["hip"], p["chest"], 4.4, 6.0, skin)
-    c.shape([(hx - 6, hy - 3), (hx + 6, hy - 3), (p["fk"][0] + 4, p["fk"][1] - 1), (hx, hy + 5), (p["bk"][0] - 4, p["bk"][1] - 1)], (34, 32, 46))
-    c.line([(hx + 5, hy - 1), (p["fk"][0] + 3, p["fk"][1] - 2)], gold)
-    c.shape([(hx - 6, hy - 5), (hx + 6, hy - 5), (hx + 6, hy - 1), (hx - 6, hy - 1)], gold)
-    c.ball((hx + 2, hy - 3), 3.4, 3.4, (255, 224, 120))
-    c.dots([(hx + 2, hy - 3), (hx + 3, hy - 3), (hx + 2, hy - 4)], (206, 44, 48))
-    c.line([(cx, cy + 2), (cx + 4, cy + 3)], shade(skin, 0.6))
-    c.line([(cx + 2, cy + 6), (cx + 1, cy + 9)], shade(skin, 0.6))
-    veins(c, [(cx - 2, cy - 2), (cx, cy + 1), (cx - 2, cy + 4), (hx - 1, hy - 8)])
-    head(c, p["head"], skin, 4.2, 5.0)
-    x, y = p["head"]
-    c.shape([(x - 5, y + 1), (x - 6, y - 5), (x - 3, y - 11), (x - 1, y - 7), (x + 1, y - 12), (x + 2, y - 8), (x + 5, y - 9), (x + 3, y - 4), (x - 1, y - 4)], (236, 196, 84))
-    arm(c, p, "f", skin, glove, 3.0, 2.4, 4.8, 1.0)
+def bend(start, end, lengths, side):
+    """Where the elbow or knee goes. `side` 1 bends it down and back, -1 forward."""
+    (ax, ay), (bx, by) = start, end
+    dx, dy = bx - ax, by - ay
+    far = max(np.hypot(dx, dy), 0.01)
+    upper, lower = lengths
+    along = np.clip((far * far + upper * upper - lower * lower) / (2 * far), -upper, upper)
+    out = np.sqrt(max(upper * upper - along * along, 0.0)) * side
+    return ax + (dx * along - dy * out) / far, ay + (dy * along + dx * out) / far
 
 
-def mutant(c, p):
+def pose(base=None, **joints):
+    """A key pose. Joints not given come from `base`. Feet stand at y = -1, he faces right.
+    fh and bh are how high the heels are. The elbow of his huge arm is placed by hand."""
+    new = dict(base or {}) | joints
+    cx, cy = new["chest"]
+    hx, hy = new["hip"]
+    if "fe" not in joints:
+        new["fe"] = bend((cx + 2, cy - 1), new["ff"], ARM, 1)
+    for side, at in (("f", hx + 2), ("b", hx - 2)):
+        foot = new[side + "t"]
+        new[side + "k"] = bend((at, hy), (foot[0], foot[1] - 2 - new[side + "h"]), LEG, -1)
+    return new
+
+
+def between(a, b, share):
+    mixed = {name: tuple(p + (q - p) * share for p, q in zip(a[name], b[name])) for name in JOINTS}
+    for heel in ("fh", "bh"):
+        mixed[heel] = a[heel] + (b[heel] - a[heel]) * share
+    return mixed
+
+
+SMOOTH = lambda t: t * t * (3 - 2 * t)
+SNAP = lambda t: 1 - (1 - t) ** 2.5
+GATHER = lambda t: t ** 2
+
+
+def play(start, *steps):
+    """Drawings from pose to pose. Each step is a pose, how many drawings it takes, and how it speeds up."""
+    drawings = []
+    for target, count, ease in steps:
+        drawings += [between(start, target, ease((i + 1) / count)) for i in range(count)]
+        start = target
+    return drawings
+
+
+def paint_daniel(c, p):
     """One arm has grown huge and burst out of its glove."""
     skin, glove = (112, 146, 118), (66, 92, 190)
     hx, hy = p["hip"]
@@ -142,29 +160,6 @@ def mutant(c, p):
     arm(c, p, "f", skin, glove, 3.4, 2.8, 5.0, 1.0)
 
 
-def phantom(c, p):
-    """A hooded robe, chains around his fists, and only his eyes to see."""
-    skin, robe, trim = (120, 138, 128), (40, 46, 92), (214, 218, 236)
-    hx, hy = p["hip"]
-    cx, cy = p["chest"]
-    leg(c, p, "b", (28, 28, 46), (28, 28, 46), 2.8, 2.0, boot=(168, 40, 50))
-    leg(c, p, "f", (38, 38, 60), (38, 38, 60), 3.0, 2.1, boot=(206, 52, 60))
-    arm(c, p, "b", shade(robe, 0.75), (150, 34, 44), 3.4, 3.0, 4.6, 1.0)
-    chain(c, p["be"], p["bf"])
-    c.shape([(cx - 7, cy - 3), (cx + 6, cy - 3), (hx + 6, hy), (hx + 9, hy + 11), (hx + 5, hy + 8), (hx + 3, hy + 13), (hx, hy + 7), (hx - 4, hy + 16), (hx - 7, hy + 10), (hx - 12, hy + 15), (hx - 12, hy + 4), (hx - 7, hy - 4)], robe)
-    c.line([(cx + 3, cy - 2), (hx + 2, hy), (hx + 4, hy + 8)], trim)
-    c.line([(hx - 6, hy - 4), (hx + 5, hy - 4)], trim)
-    c.line([(hx - 6, hy - 3), (hx + 5, hy - 3)], trim)
-    c.line([(hx + 4, hy - 2), (hx + 7, hy + 4)], trim)
-    x, y = p["head"]
-    c.shape([(x - 7, y + 7), (x - 7, y - 3), (x - 4, y - 8), (x + 1, y - 9), (x + 6, y - 5), (x + 6, y + 1), (x + 4, y + 7)], robe)
-    c.ball((x + 3, y), 3.2, 4.4, (10, 10, 20), light=False)
-    c.dots([(x + 3, y - 1), (x + 4, y - 1), (x + 6, y - 1)], GREEN)
-    c.line([(x + 1, y - 8), (x + 6, y - 5)], trim)
-    arm(c, p, "f", robe, (206, 52, 60), 3.6, 3.2, 5.0, 1.0)
-    chain(c, p["fe"], p["ff"])
-
-
 def arm(c, p, side, skin, glove, upper, fore, fist, light):
     sx, sy = p["chest"]
     shoulder = (sx + (2 if side == "f" else -3), sy - 1)
@@ -177,11 +172,12 @@ def arm(c, p, side, skin, glove, upper, fore, fist, light):
 
 def leg(c, p, side, thigh, shin, upper, lower, boot):
     hx, hy = p["hip"]
-    knee, foot = p[side + "k"], p[side + "t"]
+    knee, (fx, fy), heel = p[side + "k"], p[side + "t"], p[side + "h"]
+    ankle = (fx, fy - 2 - heel)
     c.limb((hx + (2 if side == "f" else -2), hy), knee, upper + 0.6, upper, thigh)
-    c.limb(knee, (foot[0], foot[1] - 2), upper - 0.4, lower, shin)
-    c.limb((foot[0], foot[1] - 5), (foot[0], foot[1] - 1), 2.2, 2.2, boot)
-    c.limb((foot[0], foot[1]), (foot[0] + 3, foot[1]), 1.6, 1.3, boot)
+    c.limb(knee, ankle, upper - 0.4, lower, shin)
+    c.limb((ankle[0] + (knee[0] - ankle[0]) * 0.3, ankle[1] - 3), ankle, 2.2, 2.2, boot)
+    c.limb((ankle[0], ankle[1] + 2), (fx + 3.5, fy), 1.7, 1.4, boot)
 
 
 def head(c, at, skin, rx, ry):
@@ -196,89 +192,113 @@ def veins(c, points):
     c.line(points, GREEN)
 
 
-def chain(c, elbow, hand):
-    for i in range(4):
-        t = 0.35 + i * 0.2
-        x, y = elbow[0] + (hand[0] - elbow[0]) * t, elbow[1] + (hand[1] - elbow[1]) * t
-        c.dots([(x, y - 3), (x - 1, y), (x, y + 2)], (222, 226, 240))
-        c.dots([(x + 1, y - 2), (x, y + 1)], (120, 126, 156))
+# His stance: side on, chin down, lead glove out, the huge fist cocked by his shoulder.
+G = pose(hip=(-1, -21.5), chest=(1, -36.5), head=(7, -46.5), ff=(16, -40), be=(-15, -29), bf=(-10, -41), ft=(7, -1), bt=(-9, -1), fh=0, bh=2)
+FRONT = pose(G, hip=(1, -20.5), chest=(4, -35), head=(10, -44.5), ff=(19, -39), be=(-12, -26), bf=(-8, -38), fh=0, bh=4)
+BACK = pose(G, hip=(-3, -21), chest=(-2, -36), head=(3, -46), ff=(13, -39), be=(-18, -28), bf=(-13, -39), fh=2, bh=0)
+UP = pose(G, hip=(-1, -22.5), chest=(1, -37.5), head=(7, -47.5), ff=(16, -41), be=(-15, -30), bf=(-11, -42), fh=2, bh=3)
+BOUNCE = play(G, (FRONT, 3, SMOOTH), (UP, 2, SMOOTH), (BACK, 3, SMOOTH), (UP, 2, SMOOTH))
+# The lead foot reaches out, then the back foot catches up. His feet never cross.
+REACH = pose(G, hip=(1, -20.5), chest=(4, -35.5), head=(10, -45), ff=(19, -38), ft=(14, -3), bt=(-10, -1), bh=3)
+PLANT = pose(REACH, hip=(2, -20), ft=(14, -1), bt=(-9, -1), bh=3)
+DRAG = pose(G, hip=(1, -21.5), chest=(3, -36.5), ft=(11, -1), bt=(-5, -3), bh=3)
+STEP = play(G, (REACH, 2, SMOOTH), (PLANT, 2, SMOOTH), (DRAG, 2, SMOOTH), (G, 2, SMOOTH))
 
-
-LOOKS = {"champion": champion, "mutant": mutant, "phantom": phantom}
-
-
-def moved(pose, lean=0, drop=0, **joints):
-    """The same pose with the upper body tilted or lowered, and some joints placed anew."""
-    new = {}
-    for name, (x, y) in pose.items():
-        if name not in ("ft", "bt"):
-            share = min(1.0, max(0.0, (-y - 10) / 36))
-            x, y = x + lean * share, y + drop * (0.5 if name in ("fk", "bk") else 1)
-        new[name] = (x, y)
-    return new | joints
-
-
-# His huge fist hangs low behind him until he swings it.
-G = POSES["guard"] | dict(be=(-12, -31), bf=(-15, -17))
-WIDE = dict(fk=(12, -12), ft=(13, -1), bk=(-6, -11), bt=(-14, -1))
-LOW = moved(G, 2, 9, hip=(-1, -15), fk=(10, -11), bk=(-8, -8), bt=(-11, -1))
-REELS = moved(G, -8, 0, fe=(6, -27), ff=(12, -22), be=(-15, -30), bf=(-17, -21))
-DAZED = moved(G, 0, 3, head=(5, -42), fe=(8, -25), ff=(10, -15), be=(-6, -25), bf=(-5, -15))
+# Jab: a small load, then the shoulder goes with it and the front foot steps.
+JAB_LOAD = pose(G, hip=(-3, -20), chest=(-2, -35), head=(4, -44), ff=(11, -38), be=(-16, -27), bf=(-10, -39), fh=1, bh=0)
+JAB_OUT = pose(G, hip=(4, -19.5), chest=(9, -35), head=(11, -43), ff=(34, -38), be=(-7, -28), bf=(-5, -40), ft=(14, -1), bt=(-11, -1), bh=3)
+# Cross: hips and shoulders turn, the back heel comes up, the lead glove guards his chin.
+CROSS_LOAD = pose(G, hip=(-4, -19), chest=(-4, -34), head=(2, -43), ff=(13, -39), be=(-21, -33), bf=(-17, -42), fh=1, bh=0)
+CROSS_TURN = pose(G, hip=(3, -19), chest=(6, -33), head=(11, -41), ff=(17, -41), be=(5, -33), bf=(15, -38), ft=(12, -1), bh=3, bt=(-11, -1))
+CROSS_OUT = pose(G, hip=(5, -18), chest=(11, -33), head=(14, -40), ff=(16, -41), be=(22, -35), bf=(34, -36), ft=(15, -1), bt=(-13, -1), bh=3)
+# Body blow: knees first, head off to the side, then up through the ribs.
+BODY_LOAD = pose(G, hip=(-3, -15), chest=(2, -27), head=(9, -35), ff=(17, -34), be=(-16, -21), bf=(-15, -13), ft=(11, -1), bt=(-12, -1), bh=2)
+BODY_OUT = pose(G, hip=(4, -14), chest=(11, -26), head=(13, -34), ff=(17, -36), be=(20, -20), bf=(34, -17), ft=(15, -1), bt=(-15, -1), bh=3)
+# Uppercut: he drops, then his legs drive the fist straight up.
+UPPER_LOAD = pose(G, hip=(-2, -14), chest=(3, -25), head=(11, -32), ff=(18, -33), be=(-12, -14), bf=(-5, -8), ft=(10, -1), bt=(-12, -1), bh=3)
+UPPER_DRIVE = pose(G, hip=(3, -19.5), chest=(6, -33), head=(8, -43), ff=(14, -37), be=(14, -27), bf=(21, -37), ft=(11, -1), bh=4)
+UPPER_OUT = pose(G, hip=(4, -23), chest=(5, -39), head=(4, -49), ff=(11, -35), be=(14, -46), bf=(16, -61), ft=(10, -2), bt=(-6, -1), fh=3, bh=7)
+# Slip: his head draws a U, back and under the punch, and comes up loaded.
+SLIP_BACK = pose(G, hip=(-4, -18), chest=(-9, -31), head=(-9, -41), ff=(5, -38), be=(-22, -24), bf=(-19, -36), fh=2, bh=0)
+SLIP_UNDER = pose(G, hip=(-2, -14), chest=(3, -24), head=(8, -31), ff=(17, -32), be=(-14, -19), bf=(-15, -30), ft=(11, -1), bt=(-12, -1), bh=2)
+SLIP_UP = pose(CROSS_LOAD, hip=(0, -16), chest=(3, -31), head=(10, -40), ff=(17, -39))
+# Parry: the lead glove slaps the blow down and across while the huge fist loads.
+SWAT_UP = pose(G, hip=(-2, -20.5), chest=(-1, -35.5), head=(4, -45.5), ff=(17, -47), be=(-19, -30), bf=(-15, -41))
+SWAT_DOWN = pose(G, hip=(0, -20), chest=(2, -35), head=(5, -45), ff=(23, -27), be=(-20, -32), bf=(-17, -42), ft=(11, -1), bh=1)
+# Hit, and thrown off balance.
+REEL = pose(G, hip=(-5, -19), chest=(-10, -33), head=(-13, -43), ff=(9, -25), be=(-21, -27), bf=(-22, -15), ft=(8, -1), bt=(-14, -1), fh=3, bh=0)
+REEL_LOW = pose(G, hip=(-4, -17), chest=(-3, -31), head=(3, -38), ff=(10, -23), be=(-16, -23), bf=(-17, -11), ft=(8, -1), bt=(-12, -1))
 # Limp, for lying down: drawn upright, then turned over.
-LIMP = moved(G, -3, 0, fe=(6, -28), ff=(8, -19), be=(-9, -28), bf=(-10, -19), fk=(2, -11), ft=(3, -1), bk=(-3, -11), bt=(-4, -1))
+LIMP = pose(G, hip=(0, -22), chest=(-1, -37), head=(3, -47), fe=(6, -28), ff=(8, -19), be=(-11, -28), bf=(-11, -17), ft=(3, -1), bt=(-4, -1), bh=0)
+THROWN = pose(LIMP, fe=(9, -34), ff=(17, -40), ft=(7, -4), bt=(-3, -1), fh=2)
+# He knows that move now: gloves together, chin out.
+BANG_OPEN = pose(G, ff=(21, -35), be=(-9, -26), bf=(-4, -34), head=(8, -46))
+BANG = pose(G, hip=(0, -19), chest=(3, -35), ff=(13, -34), be=(-3, -25), bf=(7, -33), head=(9, -44))
+# The earthquake: the fist goes up over his head, he rises on his toes, and it all comes down.
+QUAKE_DIP = pose(G, hip=(-2, -14), chest=(-1, -28), head=(5, -37), ff=(15, -32), be=(-17, -22), bf=(-19, -12), bh=3)
+QUAKE_UP = pose(G, hip=(-2, -23), chest=(-4, -38), head=(1, -48), ff=(14, -46), be=(-11, -51), bf=(-7, -65), ft=(8, -1), bt=(-9, -1), fh=3, bh=5)
+QUAKE_TOP = pose(QUAKE_UP, hip=(-3, -22), chest=(-7, -37), head=(-2, -47), ff=(12, -48), be=(-17, -49), bf=(-18, -63))
+QUAKE_ARC = pose(G, hip=(3, -19), chest=(8, -33), head=(13, -42), ff=(12, -32), be=(18, -43), bf=(28, -48), ft=(13, -1), bh=4, bt=(-11, -1))
+QUAKE_DOWN = pose(G, hip=(1, -14), chest=(13, -21), head=(19, -28), ff=(6, -17), be=(22, -16), bf=(27, -4), ft=(13, -1), bt=(-16, -1), bh=3)
+TUG = pose(QUAKE_DOWN, hip=(-1, -13), chest=(8, -23), head=(12, -32), ff=(10, -15), be=(20, -17), bf=(27, -5), bh=1, bt=(-14, -1))
+# Feeling amazing: chest out, the huge arm flexed.
+HUNCHED = pose(G, hip=(-1, -20.5), chest=(3, -33), head=(9, -39), ff=(9, -17), be=(-11, -24), bf=(-11, -11), ft=(5, -1), bt=(-7, -1), bh=0)
+TWITCH = pose(HUNCHED, chest=(2, -33), head=(6, -41), ff=(10, -18))
+FLEX = pose(G, hip=(0, -22), chest=(-3, -38), head=(0, -49), ff=(13, -51), be=(-19, -40), bf=(-14, -56), ft=(9, -1), bt=(-10, -1), bh=0)
+FLEX_MORE = pose(FLEX, chest=(-4, -38), head=(-2, -49), ff=(12, -53), be=(-20, -42), bf=(-13, -58))
+
+
+def punch(load, turn, out):
+    """Six drawings of warning, two of the blow, and six back to his stance."""
+    return play(G, (load, 5, SMOOTH), (between(load, turn, 0.35), 1, GATHER), (between(turn, out, 0.6), 1, SNAP), (out, 1, SNAP), (out, 1, SNAP), (G, 5, SMOOTH))
+
+
+def tipping():
+    """Each drawing of his fall, with its angle and how high he is off the ground."""
+    poses = play(REEL, (THROWN, 4, SMOOTH), (LIMP, 4, SMOOTH))
+    return list(zip(poses, (12, 30, 52, 74, 90, 90, 90, 90), (1, 4, 7, 6, 0, 2, 1, 0)))
+
+
+# The rows that scripts/combat/rival.gd reads, in order.
 ROWS = [
-    # 0 bouncing on his toes
-    [G, moved(G, 0, 1), moved(G, 1, 0), moved(G, 1, 2)],
-    # 1 shuffling
-    [moved(G, 2, 1, **WIDE), moved(G, 1, 0), moved(G, 2, 1, fk=(10, -13), ft=(13, -3), bk=(-5, -11), bt=(-9, -1)), moved(G, 1, 0, fk=(4, -11), ft=(5, -1), bk=(-3, -11), bt=(-6, -3))],
-    # 2 slipping: back out of reach, then under and in
-    [moved(G, -7, 1), POSES["slip"] | dict(be=(-20, -27), bf=(-22, -14), head=(-13, -42), chest=(-9, -33)), moved(LOW, -4, 1), moved(LOW, 5, 3)],
-    # 3 jab
-    [moved(G, -2, 1, fe=(6, -28), ff=(11, -36)), moved(G, -4, 1, fe=(2, -28), ff=(8, -35)),
-     moved(G, 4, 0, fe=(18, -36), ff=(32, -38), fk=(9, -12), ft=(12, -1)), moved(G, 2, 0, fe=(14, -32), ff=(24, -38))],
-    # 4 cross
-    [moved(G, -2, 1, be=(-11, -31), bf=(-5, -33)), moved(G, -5, 2, be=(-17, -32), bf=(-14, -37)),
-     POSES["cross"] | dict(be=(17, -35), bf=(28, -36)), POSES["cross"], moved(G, 4, 0, be=(9, -31), bf=(19, -34), **WIDE)],
-    # 5 body blow, from a crouch
-    [moved(LOW, 0, 0, be=(-12, -19), bf=(-8, -14)), moved(LOW, -3, 3, be=(-16, -19), bf=(-16, -12)),
-     moved(LOW, 6, 3, be=(17, -20), bf=(32, -17), **WIDE), moved(LOW, 4, 1, be=(12, -20), bf=(23, -19), **WIDE)],
-    # 6 uppercut
-    [moved(LOW, 0, 1, be=(-9, -17), bf=(-3, -12)), moved(LOW, -1, 5, be=(-13, -14), bf=(-9, -6)),
-     moved(G, 3, 0, be=(12, -32), bf=(20, -43), fe=(8, -28), ff=(13, -33)),
-     moved(G, 1, -4, be=(11, -44), bf=(14, -60), fe=(7, -30), ff=(10, -36), fk=(9, -17), ft=(8, -5), bk=(-3, -13), bt=(-7, -1)),
-     moved(G, 1, 0, be=(8, -34), bf=(14, -48), fe=(8, -29), ff=(12, -36))],
-    # 7 hit, and dizzy
-    [moved(REELS, 2, 0), moved(REELS, -4, 2), moved(DAZED, -3), DAZED, moved(DAZED, 5, 1), moved(DAZED, 2)],
-    # 8 going down
-    [moved(REELS, -5, 2), (moved(LIMP, fe=(9, -34), ff=(17, -40), fk=(6, -13), ft=(4, -3)), 55, 7), (moved(LIMP, fk=(7, -13), ft=(3, -4)), 90, 0), (LIMP, 90, 0)],
-    # 9 banging his gloves together: he knows that move now
-    [moved(G, 0, 0, fe=(13, -30), ff=(14, -36), be=(-1, -29), bf=(5, -36)), moved(G, 1, 1, fe=(15, -28), ff=(20, -35), be=(-5, -28), bf=(0, -34))],
+    BOUNCE,
+    STEP,
+    play(G, (SLIP_BACK, 3, SNAP), (SLIP_UNDER, 3, SMOOTH), (SLIP_UP, 3, SMOOTH)),
+    punch(JAB_LOAD, between(JAB_LOAD, JAB_OUT, 0.5), JAB_OUT),
+    punch(CROSS_LOAD, CROSS_TURN, CROSS_OUT),
+    punch(BODY_LOAD, between(BODY_LOAD, BODY_OUT, 0.5), BODY_OUT),
+    punch(UPPER_LOAD, UPPER_DRIVE, UPPER_OUT),
+    play(G, (REEL, 2, SNAP), (REEL_LOW, 4, SMOOTH), (G, 3, SMOOTH)),
+    tipping(),
+    play(G, (BANG_OPEN, 2, SMOOTH), (BANG, 2, GATHER), (BANG_OPEN, 2, SNAP)),
+    play(G, (SWAT_UP, 2, SNAP), (SWAT_DOWN, 2, SNAP), (CROSS_LOAD, 4, SMOOTH)),
+    # Eight of warning, three down, four tugging at the stuck fist, four back.
+    play(G, (QUAKE_DIP, 2, SMOOTH), (QUAKE_UP, 4, SMOOTH), (QUAKE_TOP, 2, SMOOTH), (QUAKE_ARC, 1, GATHER), (QUAKE_DOWN, 2, SNAP), (TUG, 2, SMOOTH), (QUAKE_DOWN, 2, SMOOTH), (G, 4, SMOOTH)),
+    play(HUNCHED, (TWITCH, 2, SMOOTH), (HUNCHED, 2, SMOOTH)) + play(HUNCHED, (FLEX, 4, SNAP), (FLEX_MORE, 1, SMOOTH), (FLEX, 1, SMOOTH)),
 ]
 
 
-def drawing(look, pose):
+def drawing(one):
     """A pose, or a pose with the angle to turn it over by and how high it floats."""
-    if isinstance(pose, tuple):
-        pose, angle, lift = pose
-        turned = drawing(look, pose).rotate(angle, Image.NEAREST, expand=True)
+    if isinstance(one, tuple):
+        one, angle, lift = one
+        turned = drawing(one).rotate(angle, Image.NEAREST, expand=True)
         turned = turned.crop(turned.getbbox())
         fallen = Image.new("RGBA", (CELL, CELL))
         fallen.paste(turned, (MIDDLE - turned.width * 6 // 10, CELL - turned.height - lift))
         return fallen
     canvas = Canvas()
-    LOOKS[look](canvas, POSES[pose] if isinstance(pose, str) else pose)
+    paint_daniel(canvas, one)
     return Image.fromarray(canvas.rgb)
 
 
-def sheet(look):
-    picture = Image.new("RGBA", (CELL * 6, CELL * len(ROWS)))
+def sheet():
+    picture = Image.new("RGBA", (CELL * max(len(row) for row in ROWS), CELL * len(ROWS)))
     for y, row in enumerate(ROWS):
-        for x, pose in enumerate(row):
-            picture.paste(drawing(look, pose), (x * CELL, y * CELL))
+        for x, one in enumerate(row):
+            picture.paste(drawing(one), (x * CELL, y * CELL))
     return picture
 
 
-LOOK = "mutant"
-
 if __name__ == "__main__":
-    sheet(LOOK).save(Path(__file__).resolve().parent.parent / "assets/gym/rival.png")
+    sheet().save(Path(__file__).resolve().parent.parent / "assets/gym/rival.png")

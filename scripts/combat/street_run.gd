@@ -31,6 +31,7 @@ signal wave_cleared(number: int)
 signal chief_arrived(chief: Chief)
 signal rival_arrived(rival: Rival)
 signal entrance_started(entrance: ChiefEntrance)
+signal rival_entrance_started(entrance: RivalEntrance)
 signal ending_started(ending: VialScene)
 ## He learned a special, and its finisher.
 signal lesson_learned(special: String)
@@ -54,6 +55,8 @@ var chief: Chief
 var rival: Rival
 ## The scene he arrives in, while it plays.
 var entrance: ChiefEntrance
+## The talk with the rival before his fight, while it plays.
+var rival_entrance: RivalEntrance
 ## The scene after him, while it plays.
 var ending: VialScene
 var _chief_fell_at := 0.0
@@ -129,7 +132,10 @@ func step(frame: InputFrame) -> void:
 		fight_frame = visit.step(frame)
 	elif state == State.ENTRANCE:
 		fight_frame = InputFrame.new()
-		if entrance.step(frame):
+		if rival_entrance:
+			if rival_entrance.step(frame):
+				_end_rival_entrance()
+		elif entrance.step(frame):
 			_end_entrance()
 	elif state == State.ENDING:
 		fight_frame = InputFrame.new()
@@ -325,9 +331,19 @@ func _meet_boss() -> void:
 	if not level.is_gym:
 		_meet_chief()
 		return
+	if not (may_meet_chief and arena.hero.is_at_rest()):
+		return
 	has_met_chief = true
 	_lock_in(level.length() - VIEW / 2.0)
-	rival = arena.add_rival(view_left() + VIEW + SPAWN_MARGIN)
+	state = State.ENTRANCE
+	rival_entrance = RivalEntrance.new(arena.hero, view_left())
+	rival_entrance_started.emit(rival_entrance)
+
+
+func _end_rival_entrance() -> void:
+	rival_entrance = null
+	state = State.FIGHTING
+	rival = arena.add_rival(view_left() + RivalEntrance.DANIEL_AT)
 	rival_arrived.emit(rival)
 
 
@@ -361,13 +377,15 @@ func _find_vial() -> void:
 
 ## A scene plays and nobody can fight. Pausing still works.
 func is_in_scene() -> bool:
-	return entrance != null or ending != null
+	return entrance != null or rival_entrance != null or ending != null
 
 
 ## How far the player is with skipping it.
 func skip_share() -> float:
 	if entrance:
 		return entrance.skip.share()
+	if rival_entrance:
+		return rival_entrance.skip.share()
 	return ending.skip.share() if ending else 0.0
 
 

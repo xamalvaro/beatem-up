@@ -16,6 +16,9 @@ const USED_TO_HIM := "Too many loose hits! Do a combo"
 const BOUNCED_OFF := "It bounced off! Parry him first"
 const BLOCKED := "His guard is up! Go low or behind"
 const SLIPPED := "He saw it coming! Parry the counter"
+const SWATTED := "He knows that one! Parry the counter"
+const NOT_OPEN := "Wait until his fist is stuck in the ground"
+const SPIKES := "Spikes! Parry them, jumping won't help"
 const AXE_BROKE := "The axe broke!"
 
 var _combo := _label(Vector2(8, 20), 14, Color(1.0, 0.84, 0.35))
@@ -135,6 +138,18 @@ func show_rival(rival: Rival) -> void:
 
 func show_blocked() -> void:
 	_warn(BLOCKED)
+
+
+func show_swatted() -> void:
+	_warn(SWATTED)
+
+
+func show_not_open() -> void:
+	_warn(NOT_OPEN)
+
+
+func show_spikes() -> void:
+	_warn(SPIKES)
 
 
 func show_slipped() -> void:

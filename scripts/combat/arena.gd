@@ -60,6 +60,7 @@ var acids: Array[Acid] = []
 var rockets: Array[Rocket] = []
 var water_shots: Array[WaterShot] = []
 var fires: Array[StreetFire] = []
+var spikes: Array[SpikeWave] = []
 var combo_hits := 0
 var combo_damage := 0
 var left_wall := EDGE
@@ -101,7 +102,11 @@ func add_boxer(x: float) -> Boxer:
 
 
 func add_rival(x: float) -> Rival:
-	return _add(Rival.new(), x)
+	var rival := Rival.new()
+	rival.struck_ground.connect(_on_ground_struck)
+	rival.walls = Vector2(left_wall, right_wall)
+	_add(rival, x)
+	return rival
 
 
 func add_chief(x: float) -> Chief:
@@ -176,6 +181,7 @@ func step(frame: InputFrame) -> void:
 	_pick_up_supplies()
 	_land_zombie_strikes()
 	_fly_acid()
+	_raise_spikes()
 	_burn()
 	_clear_the_dead()
 	if combo_hits > 0 and not zombies.any(func(zombie: Zombie) -> bool: return zombie.is_reeling()):
@@ -441,6 +447,29 @@ func _burn() -> void:
 				hero_hurt.emit(hero.position + Vector2(0, -10))
 
 
+func _on_ground_struck(at: Vector2, direction: int) -> void:
+	var wave := SpikeWave.new(at.x, direction)
+	spikes.append(wave)
+	add_child(wave)
+
+
+## They get him wherever he is, also in the air. Only a parry stops them.
+func _raise_spikes() -> void:
+	for i in range(spikes.size() - 1, -1, -1):
+		var wave := spikes[i]
+		wave.tick(hero.position, left_wall - EDGE, right_wall + EDGE)
+		if wave.is_gone():
+			spikes.remove_at(i)
+			wave.queue_free()
+		elif wave.reaches(hero.position.x):
+			if hero.try_parry(wave.front):
+				wave.shatter()
+			else:
+				wave.pass_him()
+				if hero.take_hit(SpikeWave.DAMAGE, wave.direction, STRIKE_FREEZE):
+					hero_hurt.emit(hero.position + Vector2(0, -18))
+
+
 func _on_spat(from: Vector2, direction: int) -> void:
 	var acid := Acid.new(from, direction)
 	acids.append(acid)
@@ -558,7 +587,7 @@ func _land_bowling_hits() -> void:
 ## Returns false when the zombie got out of the way.
 func _apply(hit: Hit, zombie: Zombie, away: int, power := 1.0) -> bool:
 	if zombie.slips(hit):
-		zombie.slip(hero)
+		zombie.slip(hero, hit)
 		return false
 	if zombie.blocks(hit, away):
 		zombie.block(away)
@@ -618,7 +647,7 @@ func _push_bodies_apart() -> void:
 
 
 func _keep_on_street(zombie: Zombie) -> void:
-	var inside := clampf(zombie.position.x, left_wall, right_wall)
+	var inside := clampf(zombie.position.x, left_wall + zombie.edge_room, right_wall - zombie.edge_room)
 	if zombie.position.x == inside:
 		zombie.on_street = true
 	elif zombie.on_street:

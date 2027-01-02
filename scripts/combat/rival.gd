@@ -2,12 +2,19 @@ class_name Rival
 extends Zombie
 ## The boss of the Old Gym: the hero's old boxing rival,
 ## with one arm grown huge. He learns the moves
-## the hero uses. A move he has seen twice lately he slips, and then counters.
-## A parried counter leaves him wide open and makes him forget everything.
+## the hero uses. A move he has seen twice lately he parries, and then counters.
+## Parrying him makes him stagger. He is only wide open while his fist is stuck
+## in the ground after the earthquake.
 
 ## What he can read now, as the names of the moves.
 signal learned(moves: Array[String])
 signal slipped(at: Vector2)
+## He knocked the hero's attack aside.
+signal swatted(at: Vector2)
+## The earthquake starts here and runs toward `direction`.
+signal struck_ground(at: Vector2, direction: int)
+## His fist goes up: spikes are coming.
+signal quake_warned
 signal opened_up
 signal went_down
 
@@ -16,6 +23,7 @@ const CEL_SIZE := 96
 const CEL_MIDDLE := 42
 const TALL := 44.0
 const HALF_WIDTH := 8.0
+const EDGE_ROOM := 18.0
 const RIVAL_HEALTH := 480
 ## A hit that kills anyone else takes this share, and only while he is open.
 const KILLING_SHARE := 0.125
@@ -44,7 +52,24 @@ const CLOSEST := 25.0
 ## Farther away than this he only slips, without punching back.
 const COUNTER_RANGE := 82.0
 const STAGGER := 34
-const OPEN_TICKS := 110
+const SWAT_TICKS := 16
+## Farther away than this he can't reach the blow, so he slips it.
+const SWAT_RANGE := 62.0
+## Before the earthquake he leaps away, over the hero if there is more room there.
+const LEAP_SPEED := 5.4
+const LEAP_TO := 92.0
+const QUAKE_WARNING := 52
+const QUAKES_AT: Array[float] = [0.75, 0.5, 0.25]
+const QUAKE_FALL := 5
+## His fist is stuck this long, and he is open.
+const OPEN_TICKS := 84
+const QUAKE_RETURN := 16
+const FIST_AT := 27.0
+## He drifts in and out of range while he waits for his turn.
+const SWAY := 7.0
+const SWAY_TICKS := 76
+const STEP_OUT := 9.0
+const RETREAT := 0.75
 const TAUNT_TICKS := 26
 
 ## Everything about each punch: its warning, strike and follow-through in
@@ -77,18 +102,27 @@ static var PUNCHES: Dictionary[State, Punch] = {
 }
 ## He repeats these in order, so the player can learn them back.
 const PLAN: Array[Array] = [
-	[State.JAB, State.CROSS], [State.BODY_BLOW], [State.JAB, State.JAB, State.UPPERCUT], [State.JAB, State.BODY_BLOW], [State.UPPERCUT]]
+	[State.JAB, State.CROSS], [State.BODY_BLOW], [State.JAB, State.JAB, State.UPPERCUT], [State.QUAKE], [State.JAB, State.BODY_BLOW], [State.UPPERCUT]]
 
-static var _bounce: Array[Cel] = [_drawing(0, 0, 8), _drawing(0, 1, 7), _drawing(0, 2, 8), _drawing(0, 3, 7)]
-static var _shuffle: Array[Cel] = [_drawing(1, 0, 6), _drawing(1, 1, 6), _drawing(1, 2, 6), _drawing(1, 3, 6)]
-static var _slip: Array[Cel] = [_drawing(2, 0, 2), _drawing(2, 1, 8), _drawing(2, 2, 4), _drawing(2, 3)]
-static var _hop: Array[Cel] = [_drawing(2, 2, 3), _drawing(2, 1)]
-static var _reel: Array[Cel] = [_drawing(7, 0, 4), _drawing(7, 1, 9), _drawing(7, 2)]
-static var _dizzy: Array[Cel] = [_drawing(7, 2, 10), _drawing(7, 3, 9), _drawing(7, 4, 10), _drawing(7, 5, 9)]
-static var _falling: Array[Cel] = [_drawing(8, 0, 12), _drawing(8, 1, 14), _drawing(8, 2, 9), _drawing(8, 3, 30)]
-static var _taunt: Array[Cel] = [_drawing(9, 1, 4), _drawing(9, 0, 4)]
+const QUAKE_ROW := 11
+const PUNCH_WARNINGS := 6
+const PUNCH_BLOWS := 3
+const PUNCH_RETURNS := 5
+
+static var _bounce := _row(0, 10, 3)
+static var _step := _row(1, 8)
+static var _slip := _row(2, 9, 2)
+static var _reel := _row(7, 9, 4)
+static var _falling := _row(8, 8, 6)
+static var _taunt := _row(9, 6, 4)
+static var _swat := _row(10, 8, 2)
+## Only for the scene before the fight.
+static var _hunched: Array[Cel] = [_drawing(12, 0, 12), _drawing(12, 1, 12), _drawing(12, 2, 12), _drawing(12, 3, 12)]
+static var _flex: Array[Cel] = [_drawing(12, 4, 2), _drawing(12, 5, 2), _drawing(12, 6, 2), _drawing(12, 7, 8), _drawing(12, 8, 8), _drawing(12, 9)]
 
 var is_open := false
+## The edges of the ring.
+var walls := Vector2(-INF, INF)
 ## His last few hits taken, by the name of the move.
 var _memory: Array[String] = []
 var _plan_step := 0
@@ -99,6 +133,13 @@ var _combo_left := 0
 var _flinch_left := 0
 var _wants_to_taunt := false
 var _hero_x := 0.0
+## Knocked off balance by a parry, so he can't read anything for a moment.
+var _is_staggered := false
+## Each quarter of his health lost makes the earthquake the next thing he does.
+var _wants_to_quake := false
+var _quakes_due := 0
+var _beat := 0
+var _stride := 0.0
 
 
 func _init() -> void:
@@ -106,6 +147,7 @@ func _init() -> void:
 	health = RIVAL_HEALTH
 	full_health = RIVAL_HEALTH
 	is_heavy = true
+	edge_room = EDGE_ROOM
 	half_width = HALF_WIDTH
 	standing_height = TALL
 	_shadow.scale.x = 1.6
@@ -121,20 +163,30 @@ func known_moves() -> Array[String]:
 
 ## Big moves he always sees coming, unless he is open.
 func slips(hit: Hit) -> bool:
-	return not is_open and is_alive() and (hit.kills or _memory.count(hit.title) >= KNOWN_AFTER)
+	if is_open or not is_alive() or state == State.QUAKE:
+		return false
+	return hit.kills or not _is_staggered and _memory.count(hit.title) >= KNOWN_AFTER
 
 
-func slip(hero: Hero) -> void:
+## Near enough he parries the blow. Kicks that kill and shots he slips.
+func slip(hero: Hero, hit: Hit) -> void:
 	facing = 1 if hero.position.x > position.x else -1
 	velocity = Vector2.ZERO
 	_combo = 0
+	_is_staggered = false
 	_punches_left = []
-	_enter(State.SLIP)
-	slipped.emit(position + Vector2(0, -42))
+	if hit.kills or absf(hero.position.x - position.x) > SWAT_RANGE:
+		_enter(State.SLIP)
+		slipped.emit(position + Vector2(0, -42))
+		return
+	_enter(State.SWAT)
+	hitstop = Hero.RECOIL_FREEZE
+	hero.get_parried(facing)
+	swatted.emit(position + Vector2(20 * facing, -30))
 
 
 func can_be_hit() -> bool:
-	return in_view and is_alive() and state not in [State.SLIP, State.HOP] and not (state == State.COUNTER and _state_tick < PUNCHES[State.COUNTER].windup)
+	return in_view and is_alive() and state not in [State.SLIP, State.SWAT, State.HOP, State.LEAP] and not (state == State.COUNTER and _state_tick < PUNCHES[State.COUNTER].windup)
 
 
 func can_start_glowing() -> bool:
@@ -142,11 +194,11 @@ func can_start_glowing() -> bool:
 
 
 func is_attacking() -> bool:
-	return PUNCHES.has(state) or state == State.SLIP
+	return PUNCHES.has(state) or state in [State.SLIP, State.SWAT, State.LEAP, State.QUAKE]
 
 
 func is_standing() -> bool:
-	return is_alive()
+	return is_alive() and state != State.LEAP
 
 
 func is_reeling() -> bool:
@@ -177,26 +229,29 @@ func on_strike_landed(freeze: int) -> void:
 	_has_struck = true
 
 
-## Knocking a normal punch aside only makes him stagger. Knocking the counter
-## aside is the big chance.
+## He only staggers. Knocking the counter aside also makes him forget.
 func get_parried(away: int) -> void:
 	var was_counter := state == State.COUNTER
 	super(away)
 	_punches_left = []
 	_combo = 0
-	_stun_left = OPEN_TICKS if was_counter else STAGGER
+	_stun_left = STAGGER
+	_is_staggered = true
 	if was_counter:
-		is_open = true
 		_forget()
-		opened_up.emit()
 
 
 func damage_from(hit: Hit, damage: int) -> int:
-	return ceili(full_health * KILLING_SHARE) if hit.kills else damage
+	if not hit.kills:
+		return damage
+	return ceili(full_health * KILLING_SHARE) if is_open else 0
 
 
 func take_hit(hit: Hit, damage: int, away: int) -> void:
 	health = maxi(health - damage, 0)
+	while _quakes_due < QUAKES_AT.size() and health <= full_health * QUAKES_AT[_quakes_due]:
+		_quakes_due += 1
+		_wants_to_quake = true
 	hitstop = hit.hitstop
 	_combo_left = COMBO_TICKS
 	_flinch_left = 8
@@ -206,7 +261,7 @@ func take_hit(hit: Hit, damage: int, away: int) -> void:
 	if not is_alive():
 		_go_down(away)
 		return
-	if is_open:
+	if is_open or state == State.QUAKE:
 		return
 	_combo += 1
 	# A punch that is on its way still comes.
@@ -243,6 +298,8 @@ func wash_away() -> void:
 func tick(hero: Hero, may_attack: bool, in_front: bool) -> void:
 	_hero_x = hero.position.x
 	if hitstop == 0:
+		_beat += 1
+		_stride += velocity.x * facing if state == State.WALK else 0.0
 		_combo_left = maxi(_combo_left - 1, 0)
 		_flinch_left = maxi(_flinch_left - 1, 0)
 		if _combo >= COMBO_LIMIT and state == State.STUNNED and not is_open:
@@ -260,17 +317,36 @@ func _hunt(hero: Hero, may_attack: bool, _in_front: bool) -> void:
 		velocity.x = 0.0
 		_enter(State.TAUNT)
 		return
-	if on_street and may_attack and attack_delay == 0 and absf(gap) <= STAND_OFF + 8.0:
+	if on_street and may_attack and _wants_to_quake:
+		_leap(hero)
+		return
+	if on_street and may_attack and attack_delay == 0 and absf(gap) <= STAND_OFF + 10.0:
 		_punches_left = PLAN[_plan_step].duplicate()
 		_plan_step = (_plan_step + 1) % PLAN.size()
-		_throw_next()
+		if _punches_left[0] == State.QUAKE:
+			_leap(hero)
+		else:
+			_throw_next()
 		return
-	velocity.x = 0.0
-	if not on_street or absf(gap) > STAND_OFF:
-		velocity.x = WALK * facing
+	_keep_his_distance(absf(gap))
 	var wanted := State.IDLE if velocity.x == 0.0 else State.WALK
 	if state != wanted:
 		_enter(wanted)
+
+
+## In and out on his toes, and a step back after his own punches.
+func _keep_his_distance(gap: float) -> void:
+	velocity.x = 0.0
+	if not on_street:
+		velocity.x = WALK * facing
+		return
+	var wanted := STAND_OFF + SWAY * sin(TAU * _beat / SWAY_TICKS)
+	if attack_delay > SHORT_WAIT / 2:
+		wanted += STEP_OUT
+	if gap > wanted + 2.0:
+		velocity.x = WALK * facing
+	elif gap < wanted - 4.0:
+		velocity.x = -RETREAT * facing
 
 
 func _tick_own_state() -> void:
@@ -281,6 +357,16 @@ func _tick_own_state() -> void:
 			elif _state_tick >= SLIP_TICKS:
 				_punches_left = [State.COUNTER]
 				_throw_next()
+		State.SWAT:
+			if _state_tick >= SWAT_TICKS:
+				_punches_left = [State.COUNTER]
+				_throw_next()
+		State.LEAP:
+			if _state_tick > 2 and on_ground():
+				velocity = Vector2.ZERO
+				_throw_next()
+		State.QUAKE:
+			_tick_quake()
 		State.HOP:
 			velocity.x = -HOP_SPEED * facing * (1.0 - float(_state_tick) / HOP_TICKS)
 			if _state_tick >= HOP_TICKS:
@@ -291,6 +377,20 @@ func _tick_own_state() -> void:
 		_:
 			if PUNCHES.has(state):
 				_tick_punch()
+
+
+func _tick_quake() -> void:
+	var tick := _state_tick - _quake_warning()
+	if tick < 0:
+		facing = 1 if _hero_x > position.x else -1
+	elif tick == QUAKE_FALL:
+		is_open = true
+		struck_ground.emit(position, facing)
+		opened_up.emit()
+	elif tick == QUAKE_FALL + OPEN_TICKS:
+		is_open = false
+	elif tick >= QUAKE_FALL + OPEN_TICKS + QUAKE_RETURN:
+		_recover()
 
 
 func _tick_punch() -> void:
@@ -311,16 +411,35 @@ func _throw_next() -> void:
 	_has_struck = false
 	velocity.x = 0.0
 	_enter(_punches_left.pop_front())
+	if state == State.QUAKE:
+		quake_warned.emit()
 
 
 func _hop_back(hero: Hero) -> void:
 	_combo = 0
+	_is_staggered = false
+	if _wants_to_quake:
+		_leap(hero)
+		return
 	facing = 1 if hero.position.x > position.x else -1
 	_enter(State.HOP)
 
 
+func _leap(hero: Hero) -> void:
+	_combo = 0
+	_is_staggered = false
+	_wants_to_quake = false
+	_punches_left = [State.QUAKE]
+	var side := 1.0 if hero.position.x < (walls.x + walls.y) / 2.0 else -1.0
+	var target := clampf(hero.position.x + LEAP_TO * side, walls.x, walls.y)
+	facing = 1 if hero.position.x > position.x else -1
+	velocity = Vector2((target - position.x) * GRAVITY / (2.0 * LEAP_SPEED), -LEAP_SPEED)
+	_enter(State.LEAP)
+
+
 func _recover() -> void:
 	is_open = false
+	_is_staggered = false
 	attack_delay = SHORT_WAIT if _has_second_wind() else WAIT
 	_enter(State.IDLE)
 
@@ -355,6 +474,10 @@ func _has_second_wind() -> bool:
 	return health <= full_health * SECOND_WIND
 
 
+func _quake_warning() -> int:
+	return roundi(QUAKE_WARNING * HASTE) if _has_second_wind() else QUAKE_WARNING
+
+
 func _windup_ticks() -> int:
 	var punch := PUNCHES[state]
 	return roundi(punch.windup * HASTE) if _has_second_wind() and state != State.COUNTER else punch.windup
@@ -367,15 +490,12 @@ func _death() -> Array[Cel]:
 func _show() -> void:
 	match state:
 		State.IDLE:
-			show_cel(Cel.at(_bounce, _state_tick, true))
+			show_cel(Cel.at(_bounce, _beat, true))
 		State.WALK:
-			show_cel(Cel.at(_shuffle, _state_tick, true))
+			# His feet follow the ground he covers, backward too.
+			show_cel(_step[posmod(floori(_stride / 1.9), _step.size())])
 		State.STUNNED:
-			var reeling := Cel.length_of(_reel)
-			if is_open and _state_tick >= reeling:
-				show_cel(Cel.at(_reel, 0) if _flinch_left > 0 else Cel.at(_dizzy, _state_tick - reeling, true))
-			else:
-				show_cel(Cel.at(_reel, _state_tick))
+			show_cel(Cel.at(_reel, 0) if _flinch_left > 5 else Cel.at(_reel, _state_tick))
 		State.DEAD:
 			modulate.a = clampf(2.0 - 2.0 * _state_tick / DEAD_TICKS, 0.0, 1.0)
 			show_cel(_falling[-1])
@@ -387,25 +507,53 @@ func _show_own_state() -> void:
 	match state:
 		State.SLIP:
 			show_cel(Cel.at(_slip, _state_tick))
+		State.SWAT:
+			show_cel(Cel.at(_swat, _state_tick))
 		State.HOP:
-			show_cel(Cel.at(_hop, _state_tick))
+			show_cel(_step[posmod(-_state_tick / 3, _step.size())])
+		State.LEAP:
+			show_cel(_drawing(QUAKE_ROW, 1 if velocity.y < 0.0 else 3))
 		State.TAUNT:
 			show_cel(Cel.at(_taunt, _state_tick, true))
+		State.QUAKE:
+			show_cel(_quake_cel())
 		_:
 			show_cel(_punch_cel())
 
 
+## Six drawings of warning, three of the blow, five back to his stance.
 func _punch_cel() -> Cel:
 	var punch := PUNCHES[state]
 	var windup := _windup_ticks()
-	if _state_tick < windup:
-		return _drawing(punch.row, 0 if _state_tick < windup / 3 else 1)
 	var tick := _state_tick - windup
-	# The jab and the body blow have one drawing fewer.
-	var is_short := state in [State.JAB, State.BODY_BLOW]
-	if tick < punch.strike + punch.follow / 2:
-		return _drawing(punch.row, 2 if is_short or tick < 2 else 3)
-	return _drawing(punch.row, 3 if is_short else 4)
+	if tick < 0:
+		return _drawing(punch.row, _state_tick * PUNCH_WARNINGS / windup)
+	if tick < punch.strike + punch.follow / 3:
+		return _drawing(punch.row, PUNCH_WARNINGS + mini(tick, PUNCH_BLOWS - 1))
+	tick -= punch.strike + punch.follow / 3
+	var left := maxi(punch.follow - punch.follow / 3, 1)
+	return _drawing(punch.row, PUNCH_WARNINGS + PUNCH_BLOWS + mini(tick * PUNCH_RETURNS / left, PUNCH_RETURNS - 1))
+
+
+## Up over his head, down, tugging at the stuck fist, and back.
+func _quake_cel() -> Cel:
+	var warning := _quake_warning()
+	var tick := _state_tick - warning
+	if tick < 0:
+		return _drawing(QUAKE_ROW, mini(_state_tick * 9 / warning, 7))
+	if tick < QUAKE_FALL:
+		return _drawing(QUAKE_ROW, 8 + tick * 3 / QUAKE_FALL)
+	tick -= QUAKE_FALL
+	if tick < OPEN_TICKS:
+		return _drawing(QUAKE_ROW, 10 if tick < 18 or _flinch_left > 4 else 11 + tick / 5 % 4)
+	return _drawing(QUAKE_ROW, mini(15 + (tick - OPEN_TICKS) / 4, 18))
+
+
+static func _row(row: int, count: int, ticks := 1) -> Array[Cel]:
+	var cels: Array[Cel] = []
+	for column in count:
+		cels.append(_drawing(row, column, ticks))
+	return cels
 
 
 static func _drawing(row: int, column: int, ticks := 1) -> Cel:

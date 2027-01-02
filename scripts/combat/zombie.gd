@@ -13,7 +13,7 @@ enum State {
 	CHOP, SWING, CHARGE_WINDUP, CHARGE, SKID, IGNITING, KNEELING,
 	FETCHING_HOSE, TAKING_HOSE, HIGH_LASH, LOW_LASH, LASSO, HAULING, PUNCH,
 	BLOCK, PUNCH_WINDUP, STRAIGHT,
-	SLIP, HOP, TAUNT, JAB, CROSS, BODY_BLOW, UPPERCUT, COUNTER,
+	SLIP, HOP, TAUNT, JAB, CROSS, BODY_BLOW, UPPERCUT, COUNTER, SWAT, LEAP, QUAKE,
 }
 
 const SHEET: Texture2D = preload("res://assets/Don's sprite animation/zombie1_1.png")
@@ -107,6 +107,8 @@ var full_health := MAX_HEALTH
 var standing_height := HEIGHT
 ## The hero can't push it aside by walking into it.
 var is_heavy := false
+## How much farther from the edges it stays than others, so all of it can be seen.
+var edge_room := 0.0
 ## True while it slides from a shove and knocks others over.
 var is_bowling := false
 var bowled_over: Array[Zombie] = []
@@ -338,7 +340,7 @@ func slips(_hit: Hit) -> bool:
 	return false
 
 
-func slip(_hero: Hero) -> void:
+func slip(_hero: Hero, _hit: Hit) -> void:
 	pass
 
 
