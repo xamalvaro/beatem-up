@@ -20,6 +20,7 @@ func run() -> void:
 		_he_forgets_when_the_hero_mixes(side)
 		_big_moves_need_an_opening(side)
 		_a_parried_counter_opens_him(side)
+		_he_finishes_a_punch_up_close(side)
 	_the_gym_can_be_won()
 
 
@@ -111,6 +112,18 @@ func _a_parried_counter_opens_him(side: int) -> void:
 	arena.free()
 
 
+## He once stood frozen after a punch thrown with the hero right against him.
+func _he_finishes_a_punch_up_close(side: int) -> void:
+	for state in Rival.PUNCHES:
+		var arena := _arena(side)
+		var rival := _rival(arena, side)
+		rival.position.x = arena.hero.position.x + 12.0 * side
+		rival._enter(state)
+		_wait(arena, 90)
+		_check.call(rival.state != state or rival._state_tick < 80, "he finishes punch %d up close" % state)
+		arena.free()
+
+
 func _the_gym_can_be_won() -> void:
 	var run := StreetRun.new(1, Level.old_gym())
 	_root.add_child(run.arena)
@@ -127,7 +140,9 @@ func _the_gym_can_be_won() -> void:
 		if run.state == StreetRun.State.WON:
 			break
 	_check.call(run.state == StreetRun.State.WON and run.rival != null, "the gym leads to the rival and ends after him")
-	_check.call(boxers == 11, "every boxer arrives")
+	_check.call(boxers == 10, "every boxer arrives")
+	for wave in run.waves:
+		_check.call(wave.arrivals.any(func(one: Wave.Arrival) -> bool: return one.spits) and wave.arrivals.any(func(one: Wave.Arrival) -> bool: return not one.spits and not one.boxes), "every wave has Spitters and common zombies too")
 	run.arena.free()
 
 

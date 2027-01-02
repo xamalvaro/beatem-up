@@ -1,6 +1,7 @@
 class_name Rival
 extends Zombie
-## The boss of the Old Gym: the hero's old boxing rival. He learns the moves
+## The boss of the Old Gym: the hero's old boxing rival,
+## with one arm grown huge. He learns the moves
 ## the hero uses. A move he has seen twice lately he slips, and then counters.
 ## A parried counter leaves him wide open and makes him forget everything.
 
@@ -11,8 +12,10 @@ signal opened_up
 signal went_down
 
 const SHEET_OF_HIS: Texture2D = preload("res://assets/gym/rival.png")
-const CEL_SIZE := 48
-const CEL_MIDDLE := 20
+const CEL_SIZE := 96
+const CEL_MIDDLE := 42
+const TALL := 44.0
+const HALF_WIDTH := 8.0
 const RIVAL_HEALTH := 480
 ## A hit that kills anyone else takes this share, and only while he is open.
 const KILLING_SHARE := 0.125
@@ -24,7 +27,7 @@ const MEMORY := 7
 const LONG_MEMORY := 10
 
 const WALK := 0.95
-const STAND_OFF := 30.0
+const STAND_OFF := 38.0
 const WAIT := 64
 const SHORT_WAIT := 42
 const HASTE := 0.82
@@ -37,9 +40,9 @@ const HOP_TICKS := 20
 const HOP_SPEED := 3.2
 const SLIP_TICKS := 18
 ## His steps stop here, so he doesn't end up inside the hero.
-const CLOSEST := 19.0
+const CLOSEST := 25.0
 ## Farther away than this he only slips, without punching back.
-const COUNTER_RANGE := 74.0
+const COUNTER_RANGE := 82.0
 const STAGGER := 34
 const OPEN_TICKS := 110
 const TAUNT_TICKS := 26
@@ -65,12 +68,12 @@ class Punch:
 		leap = p_leap
 
 static var PUNCHES: Dictionary[State, Punch] = {
-	State.JAB: Punch.new(3, 18, 4, 9, 6, Rect2(0, -28, 27, 14), 2.0),
-	State.CROSS: Punch.new(4, 20, 4, 22, 10, Rect2(0, -28, 29, 14), 2.6),
+	State.JAB: Punch.new(3, 18, 4, 9, 6, Rect2(0, -42, 38, 24), 2.0),
+	State.CROSS: Punch.new(4, 20, 4, 22, 10, Rect2(0, -42, 41, 24), 2.6),
 	# Low enough to jump over.
-	State.BODY_BLOW: Punch.new(5, 26, 5, 24, 10, Rect2(0, -17, 30, 15), 2.6),
-	State.UPPERCUT: Punch.new(6, 34, 6, 36, 15, Rect2(-2, -46, 24, 42), 2.4),
-	State.COUNTER: Punch.new(4, 16, 5, 30, 12, Rect2(0, -28, 29, 24), 3.6),
+	State.BODY_BLOW: Punch.new(5, 26, 5, 24, 10, Rect2(0, -17, 40, 15), 2.6),
+	State.UPPERCUT: Punch.new(6, 34, 6, 36, 15, Rect2(-2, -66, 27, 62), 2.4),
+	State.COUNTER: Punch.new(4, 16, 5, 30, 12, Rect2(0, -42, 41, 30), 3.6),
 }
 ## He repeats these in order, so the player can learn them back.
 const PLAN: Array[Array] = [
@@ -103,6 +106,9 @@ func _init() -> void:
 	health = RIVAL_HEALTH
 	full_health = RIVAL_HEALTH
 	is_heavy = true
+	half_width = HALF_WIDTH
+	standing_height = TALL
+	_shadow.scale.x = 1.6
 
 
 func known_moves() -> Array[String]:
@@ -124,7 +130,7 @@ func slip(hero: Hero) -> void:
 	_combo = 0
 	_punches_left = []
 	_enter(State.SLIP)
-	slipped.emit(position + Vector2(0, -26))
+	slipped.emit(position + Vector2(0, -42))
 
 
 func can_be_hit() -> bool:
@@ -294,7 +300,7 @@ func _tick_punch() -> void:
 		velocity.x = punch.leap * facing
 	elif tick > 0 and absf(_hero_x - position.x) < CLOSEST:
 		velocity.x = 0.0
-	elif tick >= punch.strike + punch.follow:
+	if tick >= punch.strike + punch.follow:
 		if _punches_left:
 			_throw_next()
 		else:

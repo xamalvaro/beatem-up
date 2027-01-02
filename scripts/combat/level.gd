@@ -68,10 +68,11 @@ static func old_gym() -> Level:
 	level.is_gym = true
 	level.blocks = 0
 	level.waves = [
-		Wave.create(260.0, [12, 90, -200, 300], [], [1]),
-		Wave.create(540.0, [12, -60, 150, -300, 420], [], [0, 2, 4]),
-		Wave.create(800.0, [12, 80, -160, 320, -420, 520], [3], [0, 1, 5]),
-		Wave.create(1060.0, [12, -40, 120, -240, 360, -460, 560], [2, 5], [0, 1, 3, 6]),
+		# Every wave mixes in the zombies and Spitters of level 1.
+		Wave.create(260.0, [12, 90, -200, 300, 420], [3], [1, 4]),
+		Wave.create(540.0, [12, -60, 150, -300, 420, 520], [2], [1, 4]),
+		Wave.create(800.0, [12, 80, -160, 320, -420, 520, 620], [2, 5], [1, 3, 6]),
+		Wave.create(1060.0, [12, -40, 120, -240, 360, -460, 560, 660], [2, 6], [1, 4, 7]),
 	]
 	level.retry_wave = 4
 	return level
