@@ -13,7 +13,7 @@ const OVER_HIS_HEAD := -42.0
 const SKIP_Y := -140.0
 const PAPER := Color("f4f1e4")
 const INK := Color(0.05, 0.03, 0.1)
-const NAMES: Dictionary[String, Color] = {"THE DOC": Color("1f7a3a"), "ROOKIE": Color("2456a8")}
+const NAMES: Dictionary[String, Color] = {"THE DOC": Color("1f7a3a"), "ROOKIE": Color("2456a8"), "COACH": Color("a85a1c")}
 
 
 ## What is said in this beat of `scene`, with its tail at `tip`.

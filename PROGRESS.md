@@ -5,11 +5,17 @@
 - In progress: the Old Gym. Next: level 3, the Hospital
 - Not picked yet from the QA sweep: KICK! prompt without a button
 - Later, not started: a point counter and slot machine (mock-ups first), puzzles, and training, endless and story modes
-- Test shortcuts to remove before a release: P (`test_trader`), O (`test_chief`), G (`test_gate`), K (`test_rival`) and L (slot machine)
+- Test shortcuts to remove before a release: P (`test_trader`), O (`test_chief`), G (`test_gate`), K (`test_rival`), C (`test_coach`, the other scene each time) and L (slot machine)
 - Final polish: not yet
 - Scope: https://claude.ai/artifact/Q39274NZE4pncKSpULsE9Y
 
 ## Log (newest first)
+### 2027-01-02: The old coach and the KO Meter
+- Done: one gym room in a hundred has an old coach. E gives up all weapons and armor for his green gloves, and one of two scenes makes the hero a boxer for the rest of the run: the ten count, or the morning run. He has his own chains, three specials and, with a full KO Meter, three knockouts. They are in the move list (only while he has the gloves), the bag and the weapon bar. `tools/draw_coach.py` and `tools/draw_coach_scenes.py` draw it all.
+- Chosen by Alvaro: the KO Meter, only good boxing fills it, both scenes, and no name: it is only a nod.
+- Chosen by Claude: a knockout takes an eighth of a boss's health at any time, a miss keeps half of the meter, and his air punch is weak.
+- Evidence: `tools/test.sh`. In a simulation of the gym's waves, 12 runs each: one button never won, random pressing won 2 and never got a knockout, mixed combos won 11 to 12. Not tried by hand or with a gamepad yet.
+- Merge danger: two-way door. It adds to the rooms, the hero and the screens, and changes no existing move.
 ### 2027-01-01: Rooms, slot machines and boxing gloves in the Old Gym
 - Done: three rooms (showers, juice bar, the Doc's office), slot machines in the last two, and boxing gloves he wears. At the locked gate he says that the Doc's notes must still be in the gym. K and G keep the gear and points he has.
 - Decided by Alvaro: rooms, slot machines and the gloves; gloves that make parries better, from three options, with "durability of 7 uses"; a story hint about the notes. Approved on video: "looks good to me".

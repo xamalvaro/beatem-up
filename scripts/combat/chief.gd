@@ -304,7 +304,7 @@ func get_parried(away: int) -> void:
 func damage_from(hit: Hit, damage: int) -> int:
 	if not hit.kills:
 		return damage
-	return ceili(full_health * KILLING_SHARE) if is_stunned() else 0
+	return ceili(full_health * KILLING_SHARE) if is_stunned() or hit.is_knockout else 0
 
 
 ## No hit pushes, launches or stops him. The last one brings him to his knees,

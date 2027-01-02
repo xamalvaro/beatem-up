@@ -71,6 +71,17 @@ const SPARDA_FINISHERS: Array[Dictionary] = [
 	{"title": "Spinning scythe", "moves": ["spinning_scythe"], "keys": ["d", "dl", "l", "+", "D"], "note": "throws everyone around him"},
 	{"title": "Devil's leash", "moves": ["devils_leash"], "keys": ["d", "dr", "r", "+", "S"], "note": "throws a whole line behind him"},
 ]
+## Shown only while he wears the coach's gloves.
+const COACH_COMBOS: Array[Dictionary] = [
+	{"title": "Jab, cross, rip", "moves": ["coach_jab", "coach_cross", "coach_rip"], "keys": ["S", ">", "S", ">", "S"], "note": "fast, the last one launches"},
+	{"title": "Hook, hook, hammer", "moves": ["coach_hook", "coach_turn", "coach_hammer"], "keys": ["D", ">", "D", ">", "D"], "note": "heavy, gets under a guard"},
+	{"title": "Gut shot, scoop", "moves": ["coach_gut", "coach_scoop"], "keys": ["d", "+", "S", ">", "d", "+", "D"], "note": "low, then off their feet"},
+]
+const COACH_KNOCKOUTS: Array[Dictionary] = [
+	{"title": "KO Uppercut", "moves": ["ko_uppercut"], "keys": ["r", "d", "dr", "+", "S"], "note": "up and out of sight"},
+	{"title": "KO Charge", "moves": ["ko_charge"], "keys": ["d", "dr", "r", "+", "S"], "note": "straight through the whole line"},
+	{"title": "KO Haymaker", "moves": ["ko_haymaker"], "keys": ["d", "dr", "r", "+", "D"], "note": "slow, but nothing stops it"},
+]
 const GUN_CARDS: Array[Dictionary] = [
 	{"title": "Pick up a gun", "keys": ["E"], "note": "one big weapon, two small", "shows": "pickup"},
 	{"title": "Aim", "keys": ["F"], "note": "hold it, he stands still", "shows": "aim"},

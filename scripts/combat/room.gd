@@ -28,6 +28,10 @@ const LOOT_CHANCE := 25
 const AMBUSH_CHANCE := 33
 ## The pizza trader is in one of a hundred rooms.
 const TRADER_CHANCE := 1
+## So is the old boxing coach, in the rooms of the gym.
+const COACH_CHANCE := 1
+## Where he sits, clear of the furniture and the slot machines.
+const COACH_AT: Dictionary[String, float] = {"showers": 182.0, "juice": 214.0, "office": 200.0}
 ## Where the slot machine stands, from the left of each room, clear of the furniture he can search.
 const SLOTS_AT: Dictionary[String, float] = {
 	"pizza": 227.0, "hotel": 249.0, "laundry": 240.0, "drugstore": 268.0, "cinema": 95.0, "bar": 249.0, "grocery": 266.0}
@@ -71,6 +75,9 @@ var left := 0.0
 var pieces: Array[Piece] = []
 var has_ambush := false
 var has_trader := false
+var has_coach := false
+## Which of his two scenes plays.
+var coach_scene := CoachScene.Kind.TEN_COUNT
 var has_slots := false
 ## The next piece he searches holds a bandage, whatever else was in it.
 var owes_bandage := false
@@ -140,6 +147,20 @@ func roll_trader(luck: RandomNumberGenerator) -> void:
 	var scene := luck.randi_range(0, 1) as SwordScene.Kind
 	if is_here:
 		bring_trader(scene)
+
+
+## Rolled apart from the rest too. Only the gym has a place for him.
+func roll_coach(luck: RandomNumberGenerator) -> void:
+	if luck.randi_range(1, 100) <= COACH_CHANCE and not has_trader and id in COACH_AT:
+		bring_coach(CoachScene.Kind.MORNING_RUN if luck.randi_range(0, 1) else CoachScene.Kind.TEN_COUNT)
+
+
+## Nobody ambushes him either.
+func bring_coach(scene: CoachScene.Kind) -> void:
+	has_coach = true
+	coach_scene = scene
+	has_slots = false
+	has_ambush = false
 
 
 func slots_at() -> float:

@@ -23,6 +23,8 @@ var finishes := ""
 var jump_cancel := false
 ## Only with empty hands or a gun on his hip, never with the axe or the sword.
 var bare_hands := false
+## Blows still hurt him, but nothing stops it until it has landed.
+var is_armored := false
 ## From this tick up to that one, attacks go past him.
 var dodges := Vector2i.ZERO
 ## Pressing the button again during this move throws that one. It hits harder

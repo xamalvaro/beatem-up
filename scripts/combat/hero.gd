@@ -157,6 +157,10 @@ signal slipped(at: Vector2)
 signal special_kill_started(zombie: Zombie)
 signal bandage_earned
 signal sparda_taken
+signal coached
+signal ko_changed(share: float)
+## A blow landed on him and didn't stop his punch.
+signal shook_off(at: Vector2)
 
 var state := State.FREE
 var health := MAX_HEALTH
@@ -171,6 +175,12 @@ var walk_share := 1.0
 ## He is Dante, with Sparda's Sword in both hands: no other weapon and no armor.
 var has_sparda := false
 var _sparda_ready_ticks := 0
+## He wears the coach's gloves and fights with his fists only, like a boxer.
+var has_coach := false
+## How full the KO Meter is, up to CoachMoves.KO_FULL.
+var ko := 0.0
+## A knockout is on its way, and hasn't hit anyone yet.
+var _ko_at_stake := false
 ## Set by the Arena while an axe lies close enough to grab.
 var axe_in_reach: AxePickup
 var gun: Gun
@@ -438,6 +448,8 @@ func try_parry(from_x: float) -> bool:
 	if from_x != position.x:
 		facing = 1 if from_x > position.x else -1
 	hitstop = PARRY_FREEZE
+	if state == State.PARRY:
+		_fill_ko(CoachMoves.KO_FOR_PARRY)
 	# It caught them off guard, so every attack works again.
 	_loose_hits = 0
 	_recent.clear()
@@ -501,6 +513,13 @@ func take_hit(damage: int, away: int, freeze: int) -> bool:
 	if not can_be_attacked():
 		return false
 	_wish_ticks = 0
+	_fill_ko(damage * CoachMoves.KO_FOR_DAMAGE)
+	if _is_armored():
+		safe_ticks = CoachMoves.ARMOR_SAFE
+		flash()
+		shook_off.emit(position + Vector2(4 * facing, -20))
+		lose_health(damage)
+		return true
 	_chain_hits = 0
 	if state == State.DOWN:
 		# A blow must not help the hero up early, nor hit a second time.
@@ -577,7 +596,7 @@ func end_special_kill() -> void:
 
 
 func get_grabbed(zombie: Zombie) -> bool:
-	if not can_be_attacked() or not on_ground():
+	if not can_be_attacked() or not on_ground() or _is_armored():
 		return false
 	_grabber = zombie
 	_wish_ticks = 0
@@ -648,7 +667,7 @@ func can_hit(target: Fighter) -> bool:
 
 ## A hit with Sparda's Sword stops everyone, not only him and the zombie.
 func stops_the_fight() -> bool:
-	return has_sparda and state == State.ATTACK and hitstop > 0 and SpardaMoves.uses_sword(move)
+	return state == State.ATTACK and hitstop > 0 and (has_sparda and SpardaMoves.uses_sword(move) or move.hit != null and move.hit.is_knockout)
 
 
 func on_hit_landed(target: Fighter) -> void:
@@ -674,6 +693,9 @@ func on_hit_landed(target: Fighter) -> void:
 			_chain_hits = 0
 		elif not _is_stale and move.id != HeroMoves.AXE_KICK_FREE:
 			_chain_hits += 1
+		if not _is_stale:
+			_fill_ko(CoachMoves.ko_for(move, _chain_step))
+		_ko_at_stake = false
 	_contact = true
 	_contact_tick = move_tick
 	hitstop = Zombie.SHRUG_FREEZE if _is_stale else current_hit().hitstop
@@ -734,8 +756,38 @@ func take_sparda() -> void:
 	sparda_taken.emit()
 
 
+## The old coach's gloves. They cost the same, and his fists are all he has left.
+func take_coach_gloves() -> void:
+	give_everything_away()
+	has_coach = true
+	ko = 0.0
+	walk_share = CoachMoves.WALK_SHARE
+	coached.emit()
+	ko_changed.emit(0.0)
+
+
+## True while he is someone else, who needs no weapons and no armor.
+func is_transformed() -> bool:
+	return has_sparda or has_coach
+
+
+func is_ko_full() -> bool:
+	return has_coach and ko >= CoachMoves.KO_FULL
+
+
+func _fill_ko(amount: float) -> void:
+	if not has_coach or amount <= 0.0 or _ko_at_stake:
+		return
+	ko = minf(ko + amount, CoachMoves.KO_FULL)
+	ko_changed.emit(ko / CoachMoves.KO_FULL)
+
+
+func _is_armored() -> bool:
+	return state == State.ATTACK and move.is_armored and not _contact and move_tick < move.startup_ticks() + Cel.length_of(move.active)
+
+
 func wear(id: String) -> void:
-	if has_sparda:
+	if is_transformed():
 		return
 	if id not in armor:
 		armor.append(id)
@@ -1040,7 +1092,7 @@ func _act_in_air(frame: InputFrame) -> bool:
 		if not press.button.begins_with("attack_"):
 			continue
 		var chops := has_axe and press.button == "attack_b" and history.held_down_at(press.tick)
-		var attack := HeroMoves.named(HeroMoves.FALLING_CHOP if chops else "drop_kick")
+		var attack := HeroMoves.named(HeroMoves.FALLING_CHOP if chops else CoachMoves.IN_AIR if has_coach else "drop_kick")
 		# Too close to the ground to attack, the press waits and becomes a normal.
 		if _airtime_left() > attack.startup_ticks():
 			history.consume(press)
@@ -1196,6 +1248,8 @@ func _act_on(press: InputHistory.Press, frame: InputFrame, from: Move) -> bool:
 		next = HeroMoves.WITH_AXE.get(next, next)
 	elif has_sparda:
 		next = SpardaMoves.INSTEAD_OF.get(next, next)
+	elif has_coach:
+		next = CoachMoves.INSTEAD_OF.get(next, next)
 	_last_press = press
 	var step := _chain_step + 1 if from and from.chains.has(command) else 0
 	_start(HeroMoves.named(next), facing if cancelling else _aim(frame))
@@ -1333,7 +1387,7 @@ func _can_slip(press: InputHistory.Press) -> bool:
 
 
 func _has_bare_hands() -> bool:
-	return not has_sparda and not _can_swing()
+	return not is_transformed() and not _can_swing()
 
 
 ## Holding the punch button, at once or after the punch it started.
@@ -1376,7 +1430,7 @@ func _start_counter(frame: InputFrame) -> bool:
 
 
 func _start_special(press: InputHistory.Press) -> bool:
-	for special in HeroMoves.SPECIALS:
+	for special in CoachMoves.SPECIALS if has_coach else HeroMoves.SPECIALS:
 		if special["button"] != press.button or HeroMoves.named(special["move"]).bare_hands and not _has_bare_hands():
 			continue
 		var found: InputHistory.MotionMatch
@@ -1386,7 +1440,7 @@ func _start_special(press: InputHistory.Press) -> bool:
 			found = history.match_motion_either_way(special["motion"], press)
 		else:
 			found = history.match_motion(special["motion"], press)
-		if found and skills.allows(special["move"], _with_finisher(HeroMoves.named(special["move"]))):
+		if found and has_coach or found and skills.allows(special["move"], _with_finisher(HeroMoves.named(special["move"]))):
 			_start(HeroMoves.named(special["move"]), found.facing)
 			return true
 	return false
@@ -1395,6 +1449,8 @@ func _start_special(press: InputHistory.Press) -> bool:
 ## What this special turns into after a chain, or the special itself. The
 ## haymaker has to charge first.
 func _with_finisher(special: Move) -> Move:
+	if has_coach:
+		return HeroMoves.named(special.finisher) if special.finisher != "" and is_ko_full() else special
 	if special.finisher == "" or special.id == HeroMoves.HAYMAKER or _chain_hits < FINISHER_CHAIN:
 		return special
 	if has_sparda and special.sword_finisher != "":
@@ -1414,6 +1470,10 @@ func _start(new_move: Move, new_facing: int) -> void:
 		power += FINISHER_POWER * mini(_chain_hits, FINISHER_MAX_CHAIN)
 	_enter(State.ATTACK)
 	move = new_move
+	if has_coach and new_move.finishes != "":
+		ko = 0.0
+		ko_changed.emit(0.0)
+		_ko_at_stake = true
 	# A finisher gets stale together with its special.
 	_command = new_move.finishes if new_move.finishes != "" else new_move.id
 	_chain_step = 0
@@ -1453,6 +1513,10 @@ func _enter(new_state: State) -> void:
 	if _stuck_in:
 		_stuck_in.come_loose()
 		_stuck_in = null
+	if _ko_at_stake:
+		# Nobody was there, so only part of it is gone.
+		_ko_at_stake = false
+		_fill_ko(CoachMoves.KO_AFTER_MISS)
 	state = new_state
 	_state_tick = 0
 
@@ -1463,16 +1527,16 @@ func _show() -> void:
 	match state:
 		State.FREE:
 			if _is_kneeling or history.held_down_at(history.now):
-				_show_body(Cel.at(HeroMoves.crouch, _state_tick))
+				_show_body(CoachMoves.crouch if has_coach else Cel.at(HeroMoves.crouch, _state_tick))
 			elif velocity.x != 0.0:
-				_show_body(Cel.at(HeroMoves.run, _state_tick, true))
+				_show_body(Cel.at(CoachMoves.step if has_coach else HeroMoves.run, _state_tick, true))
 			elif has_axe and _axe_in_hands:
 				_show_putting_axe_away()
 			elif has_sparda and _sparda_ready_ticks > 0:
 				_sparda_ready_ticks -= 1
 				_show_holding(SpardaMoves.ready_at(_sparda_ready_ticks))
 			else:
-				_show_body(Cel.at(HeroMoves.idle, _state_tick, true))
+				_show_body(Cel.at(CoachMoves.idle if has_coach else HeroMoves.idle, _state_tick, true))
 		State.PRE_JUMP:
 			_show_body(Cel.at(HeroMoves.pre_jump, 0))
 		State.AIR:
@@ -1611,6 +1675,8 @@ func _on_back(cel: Cel, weapon: CarriedWeapon) -> HeldCel:
 func _sheets_for(cel: Cel) -> Array[Texture2D]:
 	if has_sparda:
 		return [SpardaMoves.DANTE.get(cel.sheet, cel.sheet)]
+	if has_coach:
+		return [CoachMoves.BOXER.get(cel.sheet, cel.sheet)]
 	return HeroClothes.layers(cel.sheet, armor, _carries_big())
 
 

@@ -26,6 +26,12 @@ func _draw() -> void:
 		draw_rect(only, MenuScreen.GOLD, false, 1.0)
 		WeaponPictures.draw_sparda(self, only.get_center(), 0.3)
 		return
+	if _hero.has_coach:
+		var gloves := Rect2(0, 0, SLOT, SLOT)
+		draw_rect(gloves, BACK)
+		draw_rect(gloves, MenuScreen.GOLD, false, 1.0)
+		draw_texture(CoachMoves.GLOVES, Vector2(1, 3))
+		return
 	if _hero.weapons().is_empty():
 		return
 	var slots := _hero.weapon_places()

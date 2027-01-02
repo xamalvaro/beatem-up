@@ -11,6 +11,7 @@ var _glove_uses := 0
 var _bandages := 0
 var _bag_bullets := 0
 var has_sparda := false
+var has_coach := false
 ## What he had learned by then.
 var skills := Skills.everything()
 
@@ -29,6 +30,7 @@ static func of(hero: Hero) -> Gear:
 	gear._bandages = hero.bandages
 	gear._bag_bullets = hero.bag_bullets
 	gear.has_sparda = hero.has_sparda
+	gear.has_coach = hero.has_coach
 	gear.skills = hero.skills.copy()
 	return gear
 
@@ -38,6 +40,8 @@ func give_to(hero: Hero) -> void:
 	hero.skills = skills.copy()
 	if has_sparda:
 		hero.take_sparda()
+	if has_coach:
+		hero.take_coach_gloves()
 	hero.armor = _armor.duplicate()
 	hero.glove_uses = _glove_uses
 	hero.bandages = _bandages

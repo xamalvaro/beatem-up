@@ -28,6 +28,7 @@ const PRIZES: Dictionary = {
 }
 const PRIZE_NEWS_Y := -44.0
 const OFFER: Array[String] = ["ALL YOUR WEAPONS AND ARMOR", "FOR A SLICE OF PIZZA"]
+const COACH_OFFER: Array[String] = ["GIVE UP WEAPONS AND ARMOR", "FOR THE COACH'S GLOVES"]
 const GOLD := Color(1.0, 0.84, 0.35)
 const GRAY := Color(0.72, 0.74, 0.84)
 const EDGE := Color(0.05, 0.03, 0.1)
@@ -79,7 +80,9 @@ func _draw() -> void:
 		_draw_key(KeyIcons.arrow_for(Vector2i.UP), Vector2(_run.arena.hero.position.x, DOOR_KEY_Y - bob))
 	var visit := _run.visit
 	if visit and visit.can_trade():
-		_draw_offer(visit.room.left + SwordScene.TRADER_AT - 14.0, bob)
+		_draw_offer(OFFER, visit.room.left + SwordScene.TRADER_AT - 14.0, bob)
+	if visit and visit.can_meet_coach():
+		_draw_offer(COACH_OFFER, visit.coach_x(), bob)
 	if visit and visit.can_play():
 		var at := Vector2(visit.slots_x(), -72.0 - bob)
 		_draw_key(KeyIcons.arrow_for(Vector2i.UP), at)
@@ -104,12 +107,14 @@ func _write_centered(text: String, at: Vector2, color: Color) -> void:
 	draw_string(ThemeDB.fallback_font, at - Vector2(60, 0), text, HORIZONTAL_ALIGNMENT_CENTER, 120, 8, color)
 
 
-func _draw_offer(x: float, bob: float) -> void:
+func _draw_offer(offer: Array[String], x: float, bob: float) -> void:
+	# Signs on the wall would hide the words.
+	draw_rect(Rect2(x - 70, -94, 140, 24), Color(EDGE, 0.75))
 	_draw_key("E", Vector2(x, -58.0 - bob))
-	for i in OFFER.size():
+	for i in offer.size():
 		var at := Vector2(x - 80, -84.0 + i * 10)
-		draw_string_outline(ThemeDB.fallback_font, at, OFFER[i], HORIZONTAL_ALIGNMENT_CENTER, 160, 8, 3, EDGE)
-		draw_string(ThemeDB.fallback_font, at, OFFER[i], HORIZONTAL_ALIGNMENT_CENTER, 160, 8, GOLD)
+		draw_string_outline(ThemeDB.fallback_font, at, offer[i], HORIZONTAL_ALIGNMENT_CENTER, 160, 8, 3, EDGE)
+		draw_string(ThemeDB.fallback_font, at, offer[i], HORIZONTAL_ALIGNMENT_CENTER, 160, 8, GOLD)
 
 
 func _draw_key(key: String, at: Vector2) -> void:

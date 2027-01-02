@@ -9,6 +9,7 @@ const WARNING_LINGER := 80
 const BANNER_LINGER := 80
 const FINISHER_LINGER := 60
 const BULLET_ROOM := 11.0
+const KO_ROOM := 13.0
 const MOVE_COLOR := Color(0.75, 0.85, 1.0)
 const WARNING_COLOR := Color(1.0, 0.55, 0.3)
 const SHRUGGED_OFF := "Shrugged off! Mix it up"
@@ -33,6 +34,7 @@ var _lines: Dictionary[Label, float] = {_combo: 20.0, _damage: 64.0, _move: 74.0
 var _inputs := InputDisplay.new()
 var _axe := AxeMeter.new()
 var _gloves := GloveMeter.new()
+var _ko := KoMeter.new()
 var _bullets := BulletMeter.new()
 var _boss := BossMeter.new()
 var _rival := RivalMeter.new()
@@ -68,6 +70,8 @@ func _init() -> void:
 	add_child(_axe)
 	_gloves.position = Vector2(9, 142)
 	add_child(_gloves)
+	_ko.position = Vector2(8, 18)
+	add_child(_ko)
 	_bullets.position = Vector2(8, 17)
 	add_child(_bullets)
 	_boss.position = Vector2(36, 149)
@@ -186,7 +190,20 @@ func show_gloves_tore() -> void:
 func show_bullets(gun: Gun) -> void:
 	_bullets.show_gun(gun)
 	# The bullets take the place right under the health bar.
-	var room := BULLET_ROOM if gun else 0.0
+	_make_room(BULLET_ROOM if gun else 0.0)
+
+
+## The KO Meter takes that place too. He never has both.
+func show_ko(share: float) -> void:
+	_ko.show_share(share)
+	_make_room(KO_ROOM)
+
+
+func hide_ko() -> void:
+	_ko.visible = false
+
+
+func _make_room(room: float) -> void:
 	for label: Label in _lines:
 		label.position.y = _lines[label] + room
 	if _pot:
@@ -220,6 +237,7 @@ func tick(combo_running: bool) -> void:
 	_banner_left -= 1
 	_boss.tick()
 	_rival.tick()
+	_ko.tick()
 	_pot.tick()
 	_finisher_left = maxi(_finisher_left - 1, 0)
 	_finisher.visible = _finisher_left > 0

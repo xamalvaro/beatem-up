@@ -5,6 +5,7 @@ extends RefCounted
 signal searched(piece: Room.Piece)
 signal ambushed
 signal scene_started(scene: SwordScene)
+signal coaching_started(coaching: CoachScene)
 signal slots_opened(slots: SlotMachine)
 signal prize_dropped(prize: SlotMachine.Prize, at: float)
 ## He wears everything it could give, so he gets his points back.
@@ -29,6 +30,8 @@ var progress := 0
 var _arena: Arena
 ## The trade, while it plays.
 var scene: SwordScene
+## The talk with the coach, while it plays.
+var coaching: CoachScene
 ## The slot machine, while he plays.
 var slots: SlotMachine
 var _pot: ComboPot
@@ -53,6 +56,10 @@ func step(frame: InputFrame) -> InputFrame:
 		if scene.tick():
 			scene = null
 		return InputFrame.new()
+	if coaching:
+		if coaching.step(frame):
+			coaching = null
+		return InputFrame.new()
 	_let_go_of_up = _let_go_of_up or frame.direction.y >= 0
 	if slots:
 		if not slots.tick(frame):
@@ -64,6 +71,9 @@ func step(frame: InputFrame) -> InputFrame:
 		return InputFrame.new()
 	if can_trade() and "pickup" in frame.pressed:
 		_start_trade()
+		return InputFrame.new()
+	if can_meet_coach() and "pickup" in frame.pressed:
+		_start_coaching()
 		return InputFrame.new()
 	piece = _piece_in_reach()
 	if room.has_ambush:
@@ -86,7 +96,7 @@ func is_calm() -> bool:
 
 ## Once he has the sword, the trader is gone from every room.
 func trader_is_here() -> bool:
-	return room.has_trader and scene == null and not _arena.hero.has_sparda
+	return room.has_trader and scene == null and not _arena.hero.is_transformed()
 
 
 func can_trade() -> bool:
@@ -96,15 +106,33 @@ func can_trade() -> bool:
 			and x >= SwordScene.HERO_AT - SwordScene.REACH and x <= SwordScene.TRADER_AT + SwordScene.REACH
 
 
+## Dante has no use for gloves.
+func can_meet_coach() -> bool:
+	var hero := _arena.hero
+	return room.has_coach and coaching == null and not hero.is_transformed() and hero.is_at_rest() and is_calm() \
+			and absf(hero.position.x - coach_x()) <= CoachScene.REACH
+
+
+func coach_x() -> float:
+	return room.left + Room.COACH_AT[room.id]
+
+
+func _start_coaching() -> void:
+	piece = null
+	progress = 0
+	coaching = CoachScene.new(room.coach_scene, _arena.hero, coach_x())
+	coaching_started.emit(coaching)
+
+
 ## True while he trades or plays, so nothing else may open.
 func is_busy() -> bool:
-	return scene != null or slots != null
+	return scene != null or slots != null or coaching != null
 
 
-## The sword takes both hands, so none of the prizes are for Dante.
+## None of the prizes are for Dante or the boxer.
 func can_play() -> bool:
 	var hero := _arena.hero
-	return room.has_slots and not is_busy() and not hero.has_sparda and hero.is_at_rest() and is_calm() \
+	return room.has_slots and not is_busy() and not hero.is_transformed() and hero.is_at_rest() and is_calm() \
 			and absf(hero.position.x - slots_x()) <= SLOTS_REACH
 
 
@@ -173,7 +201,7 @@ func _start_trade() -> void:
 
 func _piece_in_reach() -> Room.Piece:
 	var hero := _arena.hero
-	if not hero.is_at_rest() or not is_calm() or can_trade() or is_busy():
+	if not hero.is_at_rest() or not is_calm() or can_trade() or can_meet_coach() or is_busy():
 		return null
 	var best: Room.Piece = null
 	for candidate in room.pieces:
