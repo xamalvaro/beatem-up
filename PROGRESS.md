@@ -13,7 +13,7 @@
 ### 2027-01-01: The Doc enters the story
 - Decided by Alvaro: the villain of the whole story is the hero's old boxing doctor, whose "vitamins" made the hero immune.
 - Intro: the Doc hands him a green vial before the fight, watches it with his notes, and walks out calmly while the ring burns.
-- Ending of level 1: after the Chief, the hero finds a vial with the label "Doc's Vitamins". The words and the look are Claude's, for Alvaro to judge on video.
+- Ending of level 1: after the Chief, the hero finds a vial with the label "Doc's Vitamins". The words and the look are Claude's, approved by Alvaro on video.
 - Scenes inside a level share `StreetScene`. `ChiefEntrance` and `VialScene` are built on it.
 - Merge danger: two-way door, only scenes.
 
