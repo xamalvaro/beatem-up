@@ -1,6 +1,6 @@
 class_name HeroClothes
 extends RefCounted
-## The jacket and the pants, as layers over each sheet of the hero.
+## The jacket, the pants and the boxing gloves, as layers over each sheet of the hero.
 
 const PANTS: Dictionary[Texture2D, Texture2D] = {
 	HeroMoves.BODY: preload("res://assets/armor/pants/Player_Concept_3.png"),
@@ -34,6 +34,21 @@ const JACKET: Dictionary[Texture2D, Texture2D] = {
 	HeroMoves.RIFLE_HIT: preload("res://assets/armor/jacket/rifle_hit.png"),
 	HeroMoves.SWINGS: preload("res://assets/armor/jacket/swings.png"),
 }
+## His boxing drawings have gloves of their own.
+const GLOVES: Dictionary[Texture2D, Texture2D] = {
+	HeroMoves.BODY: preload("res://assets/armor/gloves/Player_Concept_3.png"),
+	HeroMoves.NEW: preload("res://assets/armor/gloves/hero_moves.png"),
+	HeroMoves.SPIN: preload("res://assets/armor/gloves/spinning_sweep.png"),
+	HeroMoves.PARRY: preload("res://assets/armor/gloves/parry.png"),
+	HeroMoves.BANDAGING: preload("res://assets/armor/gloves/bandaging.png"),
+	HeroMoves.KILLS: preload("res://assets/armor/gloves/special_kills.png"),
+	HeroMoves.AIM: preload("res://assets/armor/gloves/aim.png"),
+	HeroMoves.WHIRLWIND: preload("res://assets/armor/gloves/axe_whirlwind.png"),
+	HeroMoves.CHOP: preload("res://assets/armor/gloves/falling_chop.png"),
+	HeroMoves.HANDGUN_HIT: preload("res://assets/armor/gloves/handgun_hit.png"),
+	HeroMoves.RIFLE_HIT: preload("res://assets/armor/gloves/rifle_hit.png"),
+	HeroMoves.SWINGS: preload("res://assets/armor/gloves/swings.png"),
+}
 ## Leaves the strap for the big weapon visible.
 const JACKET_WITH_STRAP: Dictionary[Texture2D, Texture2D] = {
 	HeroMoves.BODY: preload("res://assets/armor/jacket_with_strap/Player_Concept_3.png"),
@@ -53,4 +68,6 @@ static func layers(sheet: Texture2D, armor: Array[String], has_strap: bool) -> A
 		all.append(PANTS[sheet])
 	if Hero.JACKET in armor and JACKET.has(sheet):
 		all.append(JACKET_WITH_STRAP.get(sheet, JACKET[sheet]) if has_strap else JACKET[sheet])
+	if Hero.GLOVES in armor and GLOVES.has(sheet):
+		all.append(GLOVES[sheet])
 	return all

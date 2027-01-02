@@ -80,6 +80,7 @@ var _speech := SpeechBox.new()
 var _entrance: ChiefEntranceView
 var _rival_entrance: RivalEntranceView
 var _ending: VialSceneView
+var _thought: GateThoughtView
 var _phone: PhoneCallView
 
 
@@ -217,6 +218,7 @@ func _physics_process(_delta: float) -> void:
 	_ending.tick()
 	if _phone:
 		_phone.tick()
+		_thought.tick()
 	_speech.tick(run.skip_share())
 	_hud.visible = not run.is_in_scene()
 	_backdrop.modulate = _sparda_effects.light()
@@ -349,6 +351,7 @@ func _try_again() -> void:
 	_start_run(lost == null)
 	if lost:
 		run.retry(lost)
+		_hud.show_gloves(run.arena.hero.glove_uses)
 		_show_place()
 
 
@@ -441,6 +444,8 @@ func _start_run(brings_gear := true) -> void:
 	arena.add_child(_room_prompt)
 	if run.gate:
 		arena.add_child(PlateView.new(run.gate, arena.hero))
+		_thought = GateThoughtView.new(run)
+		arena.add_child(_thought)
 	arena.next_kill = randi() % SpecialKill.ALL.size()
 	arena.special_kill_landed.connect(_on_special_kill_landed)
 	arena.hero.bandage_earned.connect(_hud.show_big.bind("+1 BANDAGE"))
@@ -465,6 +470,8 @@ func _start_run(brings_gear := true) -> void:
 	arena.axe_stuck.connect(func(at: Vector2) -> void: _blood.spray(at, arena.hero.facing, 26, 2.6))
 	arena.hero.axe_kicked_free.connect(func() -> void: _blood.spray(_wound(), arena.hero.facing, 34, 3.2))
 	arena.hero.axe_worn.connect(_hud.show_axe)
+	arena.hero.gloves_worn.connect(_hud.show_gloves)
+	arena.hero.gloves_torn.connect(_hud.show_gloves_tore)
 	arena.hero.axe_broke.connect(_on_axe_broke)
 	arena.hero.axe_thrown.connect(_hud.show_axe.bind(0))
 	arena.combo_changed.connect(_hud.show_combo)
@@ -478,6 +485,7 @@ func _start_run(brings_gear := true) -> void:
 	if start_gear and brings_gear:
 		start_gear.give_to(run.arena.hero)
 		run.pot.points = start_points
+	_hud.show_gloves(run.arena.hero.glove_uses)
 	_show_place()
 	_dark.modulate.a = 0.0
 

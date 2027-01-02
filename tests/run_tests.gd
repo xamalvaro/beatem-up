@@ -189,6 +189,7 @@ func _init() -> void:
 	_another_try_keeps_the_sword()
 	PointsTests.new(root, _check).run()
 	GymTests.new(root, _check).run()
+	GymRoomsTests.new(root, _check).run()
 	print("%d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 

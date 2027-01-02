@@ -187,6 +187,7 @@ func step(frame: InputFrame) -> void:
 	_land_zombie_strikes()
 	_fly_acid()
 	_raise_spikes()
+	_strike_back()
 	_burn()
 	_clear_the_dead()
 	if combo_hits > 0 and not zombies.any(func(zombie: Zombie) -> bool: return zombie.is_reeling()):
@@ -421,6 +422,15 @@ func _on_axe_thrown() -> void:
 	var axe := ThrownAxe.new(hero.position, hero.facing)
 	thrown_axes.append(axe)
 	add_child(axe)
+
+
+## With gloves on, a parry also hits whoever it stopped.
+func _strike_back() -> void:
+	for zombie in zombies:
+		if zombie.was_parried and hero.strikes_back and zombie.is_alive():
+			_apply(HeroMoves.glove_hit, zombie, zombie.facing * -1)
+		zombie.was_parried = false
+	hero.strikes_back = false
 
 
 func _on_axe_picked_up() -> void:

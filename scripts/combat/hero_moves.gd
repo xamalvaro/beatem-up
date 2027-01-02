@@ -112,6 +112,7 @@ static var axe_stuck: Array[Cel] = [_swing(7, 1)]
 ## What a shoved zombie does to the ones it slides into.
 static var bowl_hit := _bowl_hit()
 static var thrown_axe_hit := _thrown_axe_hit()
+static var glove_hit := _hit(Rect2(), 20, 10, Zombie.PARRY_STUN, 1.2)
 static var acid_hit := _acid_hit(false)
 static var acid_kill := _acid_hit(true)
 

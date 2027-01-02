@@ -1,11 +1,12 @@
 class_name ArmorPickup
 extends Node2D
-## The firefighter jacket or the utility pants. He puts them on by walking over them.
+## The firefighter jacket, the utility pants or the boxing gloves. He puts them on by walking over them.
 
 const REACH := 10.0
 const BOB_TICKS := 24
 const PICTURES: Dictionary[String, Texture2D] = {
-	Hero.JACKET: preload("res://assets/armor/jacket.png"), Hero.PANTS: preload("res://assets/armor/pants.png")}
+	Hero.JACKET: preload("res://assets/armor/jacket.png"), Hero.PANTS: preload("res://assets/armor/pants.png"),
+	Hero.GLOVES: preload("res://assets/armor/gloves.png")}
 
 var id := ""
 var _tick := 0

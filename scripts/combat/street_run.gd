@@ -41,6 +41,7 @@ signal ended(won: bool)
 signal secret_found
 signal went_inside(visit: RoomVisit)
 signal went_outside
+signal thought_started(thought: GateThought)
 
 var arena := Arena.new()
 var pot := ComboPot.new(arena)
@@ -59,6 +60,9 @@ var entrance: ChiefEntrance
 var rival_entrance: RivalEntrance
 ## The scene after him, while it plays.
 var ending: VialScene
+## What he says at the closed gate, while he says it.
+var thought: GateThought
+var _has_thought := false
 ## The Doc's call after the rival, while it plays.
 var phone_call: PhoneCall
 var _chief_fell_at := 0.0
@@ -101,6 +105,12 @@ func _init(luck_seed := 0, p_level := Level.long_night()) -> void:
 	luck.seed = luck_seed
 	for block in level.blocks:
 		rooms.append_array(Room.pick_three(luck, block))
+	if level.is_gym:
+		rooms = Room.open_gym(luck)
+	if level.is_gym:
+		var gloves := RandomNumberGenerator.new()
+		gloves.seed = hash([luck_seed, "gloves"])
+		Room.hide_gloves(rooms, gloves)
 	var fate := RandomNumberGenerator.new()
 	fate.seed = hash([luck_seed, "trader"])
 	for room in rooms:
@@ -157,6 +167,10 @@ func step(frame: InputFrame) -> void:
 			ending = null
 			_end(State.WON)
 			return
+	elif thought:
+		fight_frame = InputFrame.new()
+		if thought.step(frame):
+			thought = null
 	elif gate and state == State.WALKING:
 		gate.is_on = _waves_are_done
 		fight_frame = gate.step(frame)
@@ -176,12 +190,18 @@ func step(frame: InputFrame) -> void:
 		retry_gear = Gear.of(arena.hero)
 	if arena.hero.state == Hero.State.KNOCKED_OUT:
 		_end(State.LOST)
+	elif thought:
+		pass
 	elif state == State.WALKING:
 		if not retry_gear and wave_index == level.retry_wave - 1 and arena.hero.position.x >= level.last_block():
 			retry_gear = Gear.of(arena.hero)
 			retry_points = pot.points
 		if _waves_are_done:
-			if arena.hero.position.x >= level.chief_at():
+			if gate and not gate.is_solved and not _has_thought:
+				_think_at_the_gate()
+			if thought:
+				pass
+			elif arena.hero.position.x >= level.chief_at():
 				_meet_boss()
 			else:
 				_use_door(frame)
@@ -228,7 +248,8 @@ func _room_in_reach() -> Room:
 
 
 func _is_at(door: float) -> bool:
-	return absf(arena.hero.position.x - door) <= DOOR_REACH and arena.hero.is_at_rest() and arena.is_quiet()
+	var has_free_hands := gate == null or gate.carried == null
+	return has_free_hands and absf(arena.hero.position.x - door) <= DOOR_REACH and arena.hero.is_at_rest() and arena.is_quiet()
 
 
 func _use_door(frame: InputFrame) -> void:
@@ -352,7 +373,19 @@ func retry(lost: StreetRun) -> void:
 		gate.open_now()
 	_open_street()
 	retry_gear.give_to(arena.hero)
+	if level.is_gym:
+		_move_gloves_ahead()
 	_put_hero(level.last_block() + START_X)
+
+
+## The rooms behind him are out of reach now. Gloves he had are not hidden again.
+func _move_gloves_ahead() -> void:
+	for room in rooms:
+		for piece in room.pieces:
+			if piece.loot == Room.Loot.GLOVES:
+				piece.loot = Room.Loot.NOTHING
+	if Hero.GLOVES not in arena.hero.armor:
+		rooms[-1].pieces[0].loot = Room.Loot.GLOVES
 
 
 func _start_wave() -> void:
@@ -360,6 +393,15 @@ func _start_wave() -> void:
 	_arrived = 0
 	_lock_in(waves[wave_index].center)
 	wave_started.emit(wave_index + 1)
+
+
+## Once, when the last wave is gone: what the closed gate asks of him.
+func _think_at_the_gate() -> void:
+	if not (may_meet_chief and arena.hero.is_at_rest() and arena.is_quiet()):
+		return
+	_has_thought = true
+	thought = GateThought.new(arena.hero)
+	thought_started.emit(thought)
 
 
 func _meet_boss() -> void:
@@ -413,7 +455,7 @@ func _find_vial() -> void:
 
 ## A scene plays and nobody can fight. Pausing still works.
 func is_in_scene() -> bool:
-	return entrance != null or rival_entrance != null or ending != null or phone_call != null
+	return entrance != null or rival_entrance != null or ending != null or phone_call != null or thought != null
 
 
 ## How far the player is with skipping it.
@@ -422,6 +464,8 @@ func skip_share() -> float:
 		return entrance.skip.share()
 	if rival_entrance:
 		return rival_entrance.skip.share()
+	if thought:
+		return thought.skip.share()
 	if phone_call:
 		return phone_call.skip.share()
 	return ending.skip.share() if ending else 0.0

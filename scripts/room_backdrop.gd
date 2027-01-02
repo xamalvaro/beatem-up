@@ -11,6 +11,9 @@ const PICTURES: Dictionary = {
 	"cinema": preload("res://assets/rooms/cinema.png"),
 	"bar": preload("res://assets/rooms/bar.png"),
 	"grocery": preload("res://assets/rooms/grocery.png"),
+	"showers": preload("res://assets/rooms/showers.png"),
+	"juice": preload("res://assets/rooms/juice.png"),
+	"office": preload("res://assets/rooms/office.png"),
 }
 const SIZE := Vector2(352, 212)
 ## The pictures start this far outside the room, to cover screen shake.
@@ -52,7 +55,7 @@ func _draw() -> void:
 			var from := Rect2(piece.place.position + MARGIN + Vector2(0, SIZE.y), piece.place.size)
 			draw_texture_rect_region(picture, piece.place, from)
 	if _room.has_slots:
-		var at := Vector2(Room.SLOTS_AT[_room.id] - 14.0, FLOOR - SLOTS.get_height())
+		var at := Vector2(_room.slots_at() - 14.0, FLOOR - SLOTS.get_height())
 		draw_texture(SLOTS, at)
 		if _tick / BLINK % 2 == 1:
 			draw_rect(Rect2(at + LIGHT.position, LIGHT.size), Color("ffe0b0"))

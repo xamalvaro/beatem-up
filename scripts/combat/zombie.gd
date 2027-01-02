@@ -102,6 +102,8 @@ static var _fallen_back: Array[Cel] = [_new(9, 5)]
 static var _cut: Array[Cel] = [_half(0, 5), _half(1, 6), _half(2, 6), _half(3, 5), _half(4, 6), _half(5)]
 
 ## Off for a training partner, which stands still, never dies, and heals.
+## Only during the tick in which it happened.
+var was_parried := false
 var fights_back := true
 var state := State.IDLE
 var health := MAX_HEALTH
@@ -284,6 +286,7 @@ func shake_off(away: int) -> void:
 
 ## The hero knocked its attack aside.
 func get_parried(away: int) -> void:
+	was_parried = true
 	hitstop = Hero.PARRY_FREEZE
 	facing = -away
 	velocity = Vector2(0.8 * away, 0)

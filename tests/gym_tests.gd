@@ -307,6 +307,7 @@ func _at_the_gate() -> StreetRun:
 	var run := StreetRun.new(5, Level.old_gym())
 	_root.add_child(run.arena)
 	run._waves_are_done = true
+	run._has_thought = true
 	run.wave_index = run.waves.size() - 1
 	run._put_hero(900.0)
 	run.step(InputFrame.new())

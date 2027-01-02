@@ -14,6 +14,7 @@ from PIL import Image, ImageDraw, ImageFilter
 import draw_rooms
 from draw_rooms import (BRASS, CEILING, INK, MARGIN, STEEL, STEEL_DARK,
                         WALL_BOTTOM, WOOD, WOOD_DARK, WOOD_LIGHT, Room)
+from draw_street import FONT
 
 OUT = Path(__file__).resolve().parent.parent / "assets/gym"
 LENGTH = 1600
@@ -21,6 +22,7 @@ RING = 1280  # where the ring's screen starts
 RED, CREAM, BLUE = (186, 48, 54), (236, 226, 200), (70, 104, 190)
 LEATHER, LEATHER_LIGHT = (140, 54, 46), (196, 92, 70)
 SICK = (120, 255, 130)
+FONT.setdefault("J", "001001001101111")
 
 draw_rooms.WIDTH = LENGTH + 2 * MARGIN
 
@@ -171,6 +173,29 @@ class Gym(Room):
         self.box(x + 15, 125, 2, 7, STEEL_DARK)
         self.box(x + 32, 125, 2, 7, STEEL_DARK)
 
+    def door(self, x, name, glass):
+        """A door to one of the side rooms, with a light on behind the glass."""
+        top = WALL_BOTTOM - 38
+        self.frame(x - 2, top - 2, 25, 40, STEEL_DARK)
+        self.box(x, top, 21, 38, (84, 104, 122))
+        self.box(x, top, 1, 38, (126, 148, 164))
+        self.frame(x + 4, top + 4, 13, 15, glass)
+        self.shine.rectangle([x + 4 + MARGIN, top + 4 + MARGIN, x + 16 + MARGIN, top + 18 + MARGIN], fill=glass)
+        for i in range(5):
+            self.box(x + 6 + i, top + 16 - i * 2, 1, 2, CREAM)
+        self.box(x + 4, top + 31, 13, 4, STEEL)
+        self.box(x + 17, top + 22, 2, 4, BRASS)
+        self.sign(x + 11 - (len(name) * 4 + 5) // 2, 56, name, glass)
+        self.light(x + 10, top + 12, 40, tuple(c / 255 for c in glass), 0.6)
+
+    def bin(self, x):
+        self.frame(x, 112, 12, 14, STEEL_DARK)
+        self.box(x, 112, 1, 14, STEEL)
+        self.box(x, 119, 12, 1, STEEL)
+        self.frame(x - 1, 109, 14, 3, STEEL)
+        self.box(x + 2, 105, 5, 4, CREAM)  # crumpled paper
+        self.box(x + 6, 106, 4, 3, (206, 196, 170))
+
     def doc_door(self, x):
         """The Doc's office. Something green is still glowing inside."""
         top = WALL_BOTTOM - 38
@@ -270,7 +295,8 @@ def gym():
     for i in range(9):
         room.locker(116 + i * 15, i in (3, 7), "1247012470"[i])
     room.bench(150, 62)
-    room.poster(270, 66, CREAM, RED, "FIGHT", "NIGHT")
+    room.poster(258, 66, CREAM, RED, "FIGHT", "NIGHT")
+    room.door(304, "SHOWERS", (120, 210, 240))
     for x in (80, 196, 292):
         room.lamp(x)
     # 2. The training floor.
@@ -279,12 +305,13 @@ def gym():
     for x in (452, 486):
         room.speed_bag(x)
     room.window(508)
-    for x, patched in ((520, True), (556, False), (592, False)):
+    for x, patched in ((520, True), (556, False), (587, False)):
         room.heavy_bag(x, patched=patched)
     for x in (378, 470, 575):
         room.lamp(x)
     # 3. The weights.
-    room.poster(634, 64, (44, 54, 96), (255, 206, 84), "TITLE", "BOUT")
+    room.door(607, "JUICE", (255, 196, 96))
+    room.poster(642, 64, (44, 54, 96), (255, 206, 84), "TITLE", "BOUT")
     room.weights(690)
     room.window(700)
     room.press(770)
@@ -294,6 +321,7 @@ def gym():
     for x in (650, 744, 852, 930):
         room.lamp(x)
     # 4. The Doc's hall.
+    room.bin(950)
     room.photo(972, 72)
     room.cabinet(1030)
     room.doc_door(1084)

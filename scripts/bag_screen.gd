@@ -7,7 +7,8 @@ const SLOT := Vector2(100, 100)
 const STEP := 114.0
 const RIGHT := 690.0
 const ARMOR: Array[Array] = [
-	[Hero.JACKET, "Jacket", "hits hurt 25% less"], [Hero.PANTS, "Pants", "+2 small weapons"]]
+	[Hero.JACKET, "Jacket", "hits hurt 25% less"], [Hero.PANTS, "Pants", "+2 small weapons"],
+	[Hero.GLOVES, "Gloves", "parries hit back"]]
 const HELP: Dictionary[String, String] = {
 	"axe": "Heavy swings that kill. %d hits left before it breaks.",
 	"handgun": "Light shots that keep a combo going. %d of %d loaded.",
@@ -142,6 +143,8 @@ func _draw_armor() -> void:
 		var on: bool = ARMOR[i][0] in _hero.armor
 		if on:
 			_canvas.draw_texture_rect(ArmorPickup.PICTURES[ARMOR[i][0]], box.grow(-10), false)
+		if on and ARMOR[i][0] == Hero.GLOVES:
+			_write_right(str(_hero.glove_uses), box.end - Vector2(12, 10))
 		_write(ARMOR[i][1], box.position + Vector2(114, 44), 20, TEXT if on else KeyIcons.QUIET)
 		_write(ARMOR[i][2] if on else "not with the sword" if _hero.has_sparda else "not found yet", box.position + Vector2(114, 70), 16, SOFT, ThemeDB.fallback_font)
 

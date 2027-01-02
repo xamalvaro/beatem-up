@@ -109,6 +109,10 @@ const BANDAGE_TICKS := 60
 const HEAL := 35
 const JACKET := "jacket"
 const PANTS := "pants"
+## Boxing gloves make a parry easier, and it hits back. They tear after this many.
+const GLOVES := "gloves"
+const GLOVE_LIFE := 7
+const GLOVE_WINDOW := 16
 const JACKET_SHARE := 0.75
 const SMALL_ROOM := 2
 ## The utility pants have room for this many more small weapons.
@@ -146,6 +150,8 @@ signal axe_stowed
 signal shot_fired(gun: Gun, from: Vector2, direction: Vector2)
 signal bullets_changed(gun: Gun)
 signal parried(at: Vector2)
+signal gloves_worn(left: int)
+signal gloves_torn
 ## A blow went past him during a slip.
 signal slipped(at: Vector2)
 signal special_kill_started(zombie: Zombie)
@@ -177,6 +183,10 @@ var _slot := 0
 var bandages := 0
 var bag_bullets := 0
 var armor: Array[String] = []
+## Parries left in the gloves.
+var glove_uses := 0
+## His last parry hits whoever it stopped. The Arena lands it.
+var strikes_back := false
 ## Damage smaller than one point, kept for the next hit.
 var _owed_damage := 0.0
 ## What he swaps to. Null leaves his hands empty.
@@ -300,9 +310,9 @@ func tick(frame: InputFrame) -> void:
 				_tick_free(frame)
 		State.PARRY:
 			_stand_or_fall()
-			if _state_tick == PARRY_WINDOW and _free_parry_ticks == 0:
+			if _state_tick == parry_window() and _free_parry_ticks == 0:
 				parry_cooldown = PARRY_COOLDOWN
-			if _state_tick >= PARRY_WINDOW + PARRY_MISS_TICKS:
+			if _state_tick >= parry_window() + PARRY_MISS_TICKS:
 				_end_parry(frame)
 		State.PARRIED:
 			if _state_tick == 1:
@@ -405,11 +415,26 @@ func stick_axe_in(zombie: Zombie) -> void:
 	_stuck_in = zombie
 
 
+func parry_window() -> int:
+	return GLOVE_WINDOW if GLOVES in armor else PARRY_WINDOW
+
+
+func _wear_gloves_out() -> void:
+	strikes_back = true
+	glove_uses -= 1
+	if glove_uses <= 0:
+		armor.erase(GLOVES)
+		gloves_torn.emit()
+	gloves_worn.emit(glove_uses)
+
+
 ## Knocks an attack aside if the timing is right, whichever side it comes from.
 ## One good parry also stops the other attacks that land right after it.
 func try_parry(from_x: float) -> bool:
-	if state != State.PARRIED and (state != State.PARRY or _state_tick >= PARRY_WINDOW):
+	if state != State.PARRIED and (state != State.PARRY or _state_tick >= parry_window()):
 		return false
+	if state == State.PARRY and GLOVES in armor:
+		_wear_gloves_out()
 	if from_x != position.x:
 		facing = 1 if from_x > position.x else -1
 	hitstop = PARRY_FREEZE
@@ -710,8 +735,13 @@ func take_sparda() -> void:
 
 
 func wear(id: String) -> void:
-	if id not in armor and not has_sparda:
+	if has_sparda:
+		return
+	if id not in armor:
 		armor.append(id)
+	if id == GLOVES:
+		glove_uses = GLOVE_LIFE
+		gloves_worn.emit(glove_uses)
 
 
 ## Puts the weapon in use away and takes this one. Null leaves his hands empty.
@@ -1454,7 +1484,7 @@ func _show() -> void:
 		State.DOWN:
 			_show_body(Cel.at(HeroMoves.get_up, _state_tick))
 		State.PARRY:
-			var missed_for := _state_tick - PARRY_WINDOW
+			var missed_for := _state_tick - parry_window()
 			if missed_for < 0:
 				_show_body(Cel.at(HeroMoves.parry if on_ground() else HeroMoves.parry_in_air, _state_tick))
 			else:

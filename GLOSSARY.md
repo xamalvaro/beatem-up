@@ -45,12 +45,12 @@
 - **Weapon in use / stowed**: the one his moves use, and the others he carries.
 - **Swap**: Q. Puts the weapon in use away and draws the next, between moves only.
 - **Bag**: I. A screen with his armor, weapons and supplies (bandages and bullets, with no limit). The fight waits while it is open.
-- **Armor**: the jacket (every hit hurts 25% less) and the pants (room for two more small weapons).
+- **Armor**: the jacket (every hit hurts 25% less) and the pants (room for two more small weapons). The **boxing gloves** are worn too: parries are easier and hit back, and they tear after the seventh. They lie in one of the Old Gym's rooms.
 - **Secret code**: up, up, down, down, left, right, left, right, D, S. Drops the bazooka, once per street run.
 - **Move list**: the five screens that show each move with its keys. The fight waits while it is open.
 - **Input display**: the row at the top of the screen with the player's last inputs and how many ticks each was held.
 - **Block**: one length of the street, with the same buildings each time. The street has four.
-- **Room**: the inside of a building. Three are open in each block, and which ones changes every run.
+- **Room**: the inside of a building. Three are open in each block, and which ones changes every run. The Old Gym has three of its own, always open: the showers, the juice bar and the Doc's office.
 - **Piece**: a cupboard, box or machine in a room that he can search. It is empty more often than not. In the drugstore, the first piece he searches always holds a bandage, and each of the others has a 5% chance of one.
 - **Ambush**: two zombies that come from both sides of a room. He can't search or leave until they are dead.
 - **Sparda's Sword**: the reward for trading with the pizza trader. The buttons of the combo pick its form: sword, scythe or whip. While he has it he is Dante, and can't use other weapons or wear armor.
@@ -70,17 +70,17 @@
 - **Kneel**: the beaten Chief waits on one knee, glowing, until the hero ends it with E. That special kill is his alone and earns no bandage.
 - **Points**: what he earns with combos and spends at the slot machine.
 - **Pot**: points the current combo has collected. A finisher doubles them, a dropped combo pays half, and getting hit loses them.
-- **Slot machine**: stands in one room of each block. 500 points a spin, and three of a kind wins. Luck picks the prize first, then the reels show it.
+- **Slot machine**: stands in one room of each block, and in the juice bar and the Doc's office of the Old Gym. 500 points a spin, and three of a kind wins. Luck picks the prize first, then the reels show it.
 - **Hydro ray**: the slot machine's rarest prize. Ten shots of water rings that wash away everyone in the line. It can't be loaded, and bounces off the Chief like any one-hit kill.
 - **Pizza trader**: the man with the shopping cart in one of a hundred rooms. He gives a slice of pizza for everything the hero carries and wears.
 - **Sword scene**: what happens after the trade, in named beats. The amulet and the delivery are the two kinds.
-- **Old Gym**: level 2, five screens long and indoors, with no doors or hydrant. The ring is its last screen.
+- **Old Gym**: level 2, five screens long and indoors, with three rooms and no hydrant. The ring is its last screen.
 - **Boxer**: a zombie with his gloves up. They stop a jab, a cross and an empty gun from the front, never low hits, kicks, specials, the axe or bullets. He drops them to punch, and he never grabs or lunges.
 - **Boxing moves**: three specials from his time in the ring. They need bare hands, so not with the axe, a gun or the sword in his hands.
 - **Weave**: down + parry. Blows go past him while he ducks under them and comes up behind the zombie. S then throws the spinning hook. Finisher: Ghost walk, through the whole crowd. In the code its id is `slip`.
 - **Flurry**: down, down + S. Fast body punches that get under a boxer's gloves; each more S adds two. Finisher: Liver shot. Its id is `body_hook`.
 - **Haymaker**: hold S and let go. Three strengths, and the full one bounces a zombie off the edge of the screen. Finisher: Knockout, which charges by itself.
-- **Gate**: what closes off the rival's ring after the last wave. It opens when both **hooks**, one for the hero and one for Daniel, hold the plates from the chart. Losing to Daniel doesn't close it again.
+- **Gate**: what closes off the rival's ring after the last wave. It opens when both **hooks**, one for the hero and one for Daniel, hold the plates from the chart. Losing to Daniel doesn't close it again. The first time he stands there, the hero's **thought** says the Doc's notes must still be in the gym.
 - **Chart**: the Doc's training chart, torn in two. Each half shows the two plates that one of them lifted. One half is hidden in each end of the gym, and the first one he finds has a clue to the other.
 - **Call**: the end of the Old Gym. The phone by the ring rings once Daniel is gone, and the Doc tells the hero to come to the Hospital.
 - **Spot**: a place in the gym he can search by holding pick up. Twelve of them; two hide a zombie.

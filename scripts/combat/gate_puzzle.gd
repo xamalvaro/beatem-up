@@ -61,7 +61,7 @@ const PLACES: Array[float] = [1016.0, 1072.0, 1124.0, 1142.0, 1196.0, 1238.0]
 const FAR_SPOTS: Array[Array] = [
 	[181.0, 46, "where they tie their shoes"],
 	[228.0, 66, "with the clothes nobody came back for"],
-	[285.0, 84, "behind the first fight of the night"],
+	[273.0, 84, "behind the first fight of the night"],
 	[378.0, 70, "behind the man who stares back at you"],
 	[469.0, 70, "below the smallest bags"],
 	[525.0, 66, "in the bag I had to tape"]]
@@ -69,9 +69,9 @@ const NEAR_SPOTS: Array[Array] = [
 	[794.0, 46, "where they lie down to get strong"],
 	[852.0, 84, "behind the gold"],
 	[916.0, 50, "with the dumbbells next to my hall"],
+	[956.0, 52, "where I throw away what failed"],
 	[991.0, 78, "behind us, when we were still friends"],
-	[1047.0, 66, "with my medicine"],
-	[1095.0, 62, "right at my door"]]
+	[1047.0, 66, "with my medicine"]]
 const ROOKIE_AT := 1170.0
 const DANIEL_AT := 1217.0
 const WALL := 1254.0
