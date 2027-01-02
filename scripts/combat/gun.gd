@@ -48,6 +48,7 @@ static func handgun() -> Gun:
 	var gun := Gun.new()
 	gun.id = "handgun"
 	gun.title = "Handgun"
+	gun.hit.title = gun.title
 	gun.capacity = 8
 	gun.bullet_cost = 1
 	gun.bullets = 4
@@ -67,6 +68,7 @@ static func rifle() -> Gun:
 	var gun := Gun.new()
 	gun.id = "rifle"
 	gun.title = "Rifle"
+	gun.hit.title = gun.title
 	gun.capacity = 4
 	gun.bullet_cost = 2
 	gun.is_big = true
@@ -89,6 +91,7 @@ static func bazooka() -> Gun:
 	var gun := Gun.new()
 	gun.id = "bazooka"
 	gun.title = "Bazooka"
+	gun.hit.title = gun.title
 	gun.capacity = 1
 	gun.bullets = 1
 	gun.shot_ticks = 44
@@ -109,6 +112,7 @@ static func ray() -> Gun:
 	var gun := Gun.new()
 	gun.id = "ray"
 	gun.title = "Hydro ray"
+	gun.hit.title = gun.title
 	gun.capacity = 10
 	gun.bullets = 10
 	gun.shot_ticks = 24

@@ -16,6 +16,8 @@ signal exploded(at: Vector2)
 signal special_kill_landed(at: Vector2)
 ## The Chief can't be killed in one hit, and has to be stunned to feel it at all.
 signal hit_bounced_off(at: Vector2)
+## A punch met a raised guard.
+signal hit_blocked(at: Vector2)
 
 ## Fighters stay this far inside the edges of the screen or street.
 const EDGE := 12.0
@@ -92,6 +94,14 @@ func add_spitter(x: float) -> Spitter:
 	spitter.spat.connect(_on_spat)
 	_add(spitter, x)
 	return spitter
+
+
+func add_boxer(x: float) -> Boxer:
+	return _add(Boxer.new(), x)
+
+
+func add_rival(x: float) -> Rival:
+	return _add(Rival.new(), x)
 
 
 func add_chief(x: float) -> Chief:
@@ -510,10 +520,12 @@ func _land_hero_hits() -> void:
 		if hit.both_sides and zombie.position.x != hero.position.x:
 			away = 1 if zombie.position.x > hero.position.x else -1
 		var sticks := hero.will_stick() and zombie.is_alive() and zombie.state != Zombie.State.AIRBORNE
-		if hero.is_stale() and not sticks:
+		# The rival has his own way of punishing repeats.
+		if hero.is_stale() and not sticks and not zombie is Rival:
 			_shrug_off(zombie, away)
 		else:
-			_apply(hit, zombie, away, hero.power)
+			if not _apply(hit, zombie, away, hero.power):
+				continue
 			if hit.pull_to != 0.0:
 				_pull(zombie, hero.position.x + hit.pull_to * hero.facing)
 			_maybe_glow(zombie)
@@ -543,7 +555,15 @@ func _land_bowling_hits() -> void:
 
 
 ## `power` over 1 is a finisher, which long combos don't weaken.
-func _apply(hit: Hit, zombie: Zombie, away: int, power := 1.0) -> void:
+## Returns false when the zombie got out of the way.
+func _apply(hit: Hit, zombie: Zombie, away: int, power := 1.0) -> bool:
+	if zombie.slips(hit):
+		zombie.slip(hero)
+		return false
+	if zombie.blocks(hit, away):
+		zombie.block(away)
+		hit_blocked.emit(zombie.position + Vector2(-7 * away, -22))
+		return true
 	var scale_by := clampf(1.0 - DAMAGE_FALLOFF * (combo_hits - 1), MIN_DAMAGE_SCALE, 1.0)
 	if hit.kills or power > 1.0:
 		scale_by = power
@@ -551,7 +571,7 @@ func _apply(hit: Hit, zombie: Zombie, away: int, power := 1.0) -> void:
 	if damage == 0:
 		zombie.shrug_off(hero, false)
 		hit_bounced_off.emit(zombie.position + Vector2(-5 * away, -18))
-		return
+		return true
 	zombie.take_hit(hit, damage, away)
 	if hit.washes and not zombie.is_alive() and not zombie is Chief:
 		zombie.wash_away()
@@ -560,6 +580,7 @@ func _apply(hit: Hit, zombie: Zombie, away: int, power := 1.0) -> void:
 	combo_damage += damage
 	hit_landed.emit(zombie.position + Vector2(-5 * away, -18), hit)
 	combo_changed.emit(combo_hits, combo_damage)
+	return true
 
 
 ## Sends it off just fast enough to stop at `x`, on the ground or in the air.

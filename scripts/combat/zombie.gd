@@ -12,6 +12,8 @@ enum State {
 	SPECIAL_KILL,
 	CHOP, SWING, CHARGE_WINDUP, CHARGE, SKID, IGNITING, KNEELING,
 	FETCHING_HOSE, TAKING_HOSE, HIGH_LASH, LOW_LASH, LASSO, HAULING, PUNCH,
+	BLOCK, PUNCH_WINDUP, STRAIGHT,
+	SLIP, HOP, TAUNT, JAB, CROSS, BODY_BLOW, UPPERCUT, COUNTER,
 }
 
 const SHEET: Texture2D = preload("res://assets/Don's sprite animation/zombie1_1.png")
@@ -320,6 +322,24 @@ func wash_away() -> void:
 	is_washed = true
 	velocity = Vector2.ZERO
 	_enter(State.DEAD)
+
+
+## Whether its guard stops a hit pushing toward `away`.
+func blocks(_hit: Hit, _away: int) -> bool:
+	return false
+
+
+func block(_away: int) -> void:
+	pass
+
+
+## Whether it gets out of the way of a hit.
+func slips(_hit: Hit) -> bool:
+	return false
+
+
+func slip(_hero: Hero) -> void:
+	pass
 
 
 ## What a hit really does to it. 0 means that it bounces off.
