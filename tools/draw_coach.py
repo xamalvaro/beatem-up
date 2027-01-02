@@ -218,12 +218,21 @@ def coach(near, far, mouth=0, bob=0.0, gloves=False, bar=False, looks_up=False):
         c.limb((3 + shift, -11), (-5 + shift, -11), 2.9, 2.6, "track")
         c.limb((-5 + shift, -11), (-6 + shift, -3), 2.4, 1.9, "track")
         c.limb((-8.5 + shift, -1), (-5 + shift, -1), 1.1, 1.3, "shoe")
-    top = -22.5 + bob
-    limb(c, (1, top + 1), far, "sweater_shade")
-    c.limb((3, -12.5), (1.5, top), 5.4, 4.6, "sweater")
-    c.limb((-1, top - 1), (4, top - 1.5), 1.2, 1.4, "white")
-    c.limb((-2.3, top), (-2.5, top + 7), 1.0, 1.1, "white")
-    x, y = -0.5, top - 7 - (1 if looks_up else 0)
+    upper(c, 0, -22.5 + bob, near, far, mouth, bar, looks_up)
+    if gloves:
+        for dx, dy in ((-2, 2), (1, 3)):
+            c.limb((near[0] + dx, near[1] + dy), (near[0] + dx, near[1] + dy + 1), 2.2, 2.5, "glove")
+            c.dots([(near[0] + dx - 1, near[1] + dy - 1)], "shine")
+    return c
+
+
+def upper(c, at, top, near, far, mouth=0, bar=False, looks_up=False):
+    """From his hips up. `at` is the middle of them, and `top` his shoulders."""
+    limb(c, (at + 1, top + 1), far, "sweater_shade")
+    c.limb((at + 3, top + 10), (at + 1.5, top), 5.4, 4.6, "sweater")
+    c.limb((at - 1, top - 1), (at + 4, top - 1.5), 1.2, 1.4, "white")
+    c.limb((at - 2.3, top), (at - 2.5, top + 7), 1.0, 1.1, "white")
+    x, y = at - 0.5, top - 7 - (1 if looks_up else 0)
     c.limb((x, y), (x + 0.3, y + 1.5), 3.2, 3.2, "face")
     c.dots([(x - 2.5, y - 0.6)], "ink")
     c.dots([(x - 3.6 + i, y + 1.6 + (mouth if i else 0) * 0) for i in range(4)], "moustache")
@@ -231,16 +240,11 @@ def coach(near, far, mouth=0, bob=0.0, gloves=False, bar=False, looks_up=False):
         c.dots([(x - 2.6, y + 2.7), (x - 1.6, y + 2.7)], "ink")
     c.limb((x - 1.5, y - 3), (x + 2.2, y - 2.8), 1.5, 1.9, "cap")
     c.limb((x - 4.6, y - 2), (x - 2, y - 2.2), 0.6, 0.8, "cap_shade")
-    limb(c, (3, top + 2), near, "sweater")
+    limb(c, (at + 3, top + 2), near, "sweater")
     if bar:
         nx, ny = near
         box(c, round(nx) - 3, round(ny) - 4, round(nx), round(ny) - 1, "chocolate")
         box(c, round(nx) - 3, round(ny) - 1, round(nx), round(ny) + 2, "wrapper")
-    if gloves:
-        for dx, dy in ((-2, 2), (1, 3)):
-            c.limb((near[0] + dx, near[1] + dy), (near[0] + dx, near[1] + dy + 1), 2.2, 2.5, "glove")
-            c.dots([(near[0] + dx - 1, near[1] + dy - 1)], "shine")
-    return c
 
 
 def limb(c, shoulder, hand, kind):

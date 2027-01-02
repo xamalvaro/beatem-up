@@ -39,6 +39,7 @@ var starts_at_boss := false
 var starts_at_gate := false
 ## For testing: the first run starts in a room with the coach.
 var starts_at_coach := false
+var coach_scene := CoachScene.Kind.TEN_COUNT
 var _camera := Camera2D.new()
 var _backdrop: StreetBackdrop
 var _room_backdrop := RoomBackdrop.new()
@@ -124,7 +125,7 @@ func _ready() -> void:
 		run.skip_to_chief()
 		_show_place()
 	elif starts_at_coach:
-		run.skip_to_coach()
+		run.skip_to_coach(coach_scene)
 	elif starts_at_gate:
 		run.skip_to_gate()
 		_show_place()
@@ -232,7 +233,7 @@ func _physics_process(_delta: float) -> void:
 	_speech.tick(run.skip_share())
 	_hud.visible = not run.is_in_scene()
 	_backdrop.modulate = _sparda_effects.light() * _coach_effects.light()
-	_room_backdrop.modulate = _backdrop.modulate * _sword_scene.light * _coach.light
+	_room_backdrop.modulate = _backdrop.modulate * _sword_scene.light
 	_struggle.tick()
 	_parry_meter.tick()
 	_gun_effects.tick()

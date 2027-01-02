@@ -120,7 +120,7 @@ func coach_x() -> float:
 func _start_coaching() -> void:
 	piece = null
 	progress = 0
-	coaching = CoachScene.new(_arena.hero, coach_x())
+	coaching = CoachScene.new(room.coach_scene, _arena.hero, coach_x())
 	coaching_started.emit(coaching)
 
 

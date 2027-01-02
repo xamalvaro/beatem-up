@@ -76,6 +76,8 @@ var pieces: Array[Piece] = []
 var has_ambush := false
 var has_trader := false
 var has_coach := false
+## Which of his two scenes plays.
+var coach_scene := CoachScene.Kind.TEN_COUNT
 var has_slots := false
 ## The next piece he searches holds a bandage, whatever else was in it.
 var owes_bandage := false
@@ -150,12 +152,13 @@ func roll_trader(luck: RandomNumberGenerator) -> void:
 ## Rolled apart from the rest too. Only the gym has a place for him.
 func roll_coach(luck: RandomNumberGenerator) -> void:
 	if luck.randi_range(1, 100) <= COACH_CHANCE and not has_trader and id in COACH_AT:
-		bring_coach()
+		bring_coach(CoachScene.Kind.MORNING_RUN if luck.randi_range(0, 1) else CoachScene.Kind.TEN_COUNT)
 
 
 ## Nobody ambushes him either.
-func bring_coach() -> void:
+func bring_coach(scene: CoachScene.Kind) -> void:
 	has_coach = true
+	coach_scene = scene
 	has_slots = false
 	has_ambush = false
 

@@ -329,9 +329,9 @@ func skip_to_trader(scene: SwordScene.Kind) -> void:
 
 
 ## Goes straight to the coach, with something to give up.
-func skip_to_coach() -> void:
+func skip_to_coach(scene: CoachScene.Kind) -> void:
 	var room := rooms[1]
-	room.bring_coach()
+	room.bring_coach(scene)
 	arena.hero.has_axe = true
 	arena.hero.wear(Hero.JACKET)
 	_go_inside(room)

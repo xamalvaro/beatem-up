@@ -1,41 +1,77 @@
 class_name CoachScene
 extends StreetScene
-## The old coach on his bench. He gives up his gloves, a bell rings, and the
-## hero is a boxer again. CoachView draws the coach and everything around it.
+## The old coach on his bench. He gives up his gloves, and the hero is a boxer
+## again. There are two of them: a glove knocks him out and he gets up at nine, or
+## they go for a run at sunrise. CoachView draws everything but the hero in the room.
+
+enum Kind { TEN_COUNT, MORNING_RUN }
 
 ## He never says whom he means.
 const LINES: Dictionary[String, Array] = {
 	"short": ["COACH", "You're a little short, kid. So was the best I ever trained."],
-	"who": ["ROOKIE", "Yeah? Anybody I'd know?"],
-	"plumber": ["COACH", "Before your time. Back then, even the referee was a plumber."],
-	"deal": ["COACH", "Leave the hardware on the bench. All you need is these, and a bite of chocolate."],
+	"who": ["ROOKIE", "Anybody I'd know?"],
+	"think": ["COACH", "Leave the hardware here. Now think fast!"],
+	"what": ["ROOKIE", "Think wh-"],
+	"nine": ["COACH", "Nine. He always got up at nine, too."],
+	"lace": ["COACH", "Leave the hardware here and lace up. We're going for a run."],
+	"faster": ["COACH", "Pick it up! My grandma's faster, and she's one of THEM!"],
+	"chased": ["ROOKIE", "Coach? They're right behind me!"],
+	"good": ["COACH", "Good! Don't let 'em catch you!"],
+	"early": ["COACH", "He never skipped a morning run, either."],
 	"bye": ["COACH", "Box smart and that meter fills up. Then put their lights out!"],
 }
-const BEATS: Array[Array] = [
-	["walk", 26], ["short", 230], ["who", 150], ["plumber", 240], ["deal", 270], ["toss", 34], ["look", 44],
-	["bell", 84], ["box", 78], ["cheer", 64], ["bye", 230]]
+const BEATS: Dictionary[Kind, Array] = {
+	Kind.TEN_COUNT: [
+		["walk", 26], ["short", 230], ["who", 110], ["think", 170], ["what", 40], ["glove", 9], ["bonk", 56], ["blackout", 40],
+		["count", 272], ["up", 110], ["wake", 30], ["nine", 200], ["bye", 230]],
+	Kind.MORNING_RUN: [
+		["walk", 26], ["short", 230], ["who", 110], ["lace", 210], ["toss", 34], ["leave", 30],
+		["jog", 90], ["faster", 210], ["chased", 150], ["good", 130], ["sprint", 110], ["hoodie", 84], ["sunrise", 130], ["wake", 30],
+		["early", 200], ["bye", 230]],
+}
+## The beats in the ring and by the water. Nobody sees the room then.
+const AWAY: Array[String] = ["count", "up", "jog", "faster", "chased", "good", "sprint", "hoodie", "sunrise"]
+const IN_THE_RING: Array[String] = ["count", "up"]
+## The first beat after he changed.
+const CHANGES_IN: Dictionary[Kind, String] = {Kind.TEN_COUNT: "up", Kind.MORNING_RUN: "hoodie"}
 ## How close he has to be to talk to him.
 const REACH := 34.0
 ## He stands this far to the left of the bench.
 const ROOM := 30.0
-## When his clothes change, in the middle of the bell.
-const CHANGES_AT := 54
-const SHADOW_BOXING: Array[String] = ["coach_jab", "coach_cross", "coach_rip"]
+const NUMBER_TICKS := 34
+const COUNTED := 8
 
+var kind := Kind.TEN_COUNT
 var coach_x := 0.0
-var _from := 0.0
 
 
-func _init(hero: Hero, p_coach_x: float) -> void:
+func _init(p_kind: Kind, hero: Hero, p_coach_x: float) -> void:
 	super(hero)
-	beats = BEATS
+	kind = p_kind
+	beats.assign(BEATS[kind])
 	lines = LINES
 	coach_x = p_coach_x
-	_from = hero.position.x
+	beat_started.connect(_on_beat)
 
 
-static func total_ticks() -> int:
-	return _length_of(BEATS)
+static func length_of(which: Kind) -> int:
+	var all_beats: Array[Array] = []
+	all_beats.assign(BEATS[which])
+	return _length_of(all_beats)
+
+
+func is_away() -> bool:
+	return beat in AWAY
+
+
+## The number he is at, from one to eight.
+func number() -> int:
+	return mini(beat_tick / NUMBER_TICKS + 1, COUNTED)
+
+
+func _on_beat(now: String) -> void:
+	if now == CHANGES_IN[kind]:
+		_change()
 
 
 func _move_hero() -> void:
@@ -44,31 +80,22 @@ func _move_hero() -> void:
 	_hero.position.x = coach_x - ROOM
 	_hero.facing = 1
 	match beat:
-		"toss", "look":
+		"bonk", "blackout", "count":
+			_hero.show_standing(Cel.at(HeroMoves.knocked_out, beat_tick if beat == "bonk" else 999))
+		"toss":
 			_hero.show_standing(HeroMoves.guard)
-		"bell":
-			if beat_tick >= CHANGES_AT:
-				_change()
-			_hero.show_standing(CoachMoves.looks_at_gloves if _hero.has_coach else HeroMoves.guard)
-		"box":
-			_hero.show_standing(_shadow_boxing(beat_tick))
-		"cheer":
-			_hero.show_standing(CoachMoves.cheers if beat_tick > 12 else CoachMoves.taps_gloves)
+		"wake":
+			_hero.show_standing(CoachMoves.looks_at_gloves)
+		"nine", "early":
+			_hero.show_standing(CoachMoves.looks_at_gloves if beat_tick < 60 else Cel.at(CoachMoves.idle, beat_tick, true))
 		"bye":
 			_hero.show_standing(Cel.at(CoachMoves.idle, beat_tick, true))
 		_:
-			_hero.show_standing(Cel.at(HeroMoves.idle, beat_tick, true))
+			if not _hero.has_coach:
+				_hero.show_standing(Cel.at(HeroMoves.idle, beat_tick, true))
 
 
-static func _shadow_boxing(tick: int) -> Cel:
-	var cels: Array[Cel] = []
-	for id in SHADOW_BOXING:
-		var move := HeroMoves.named(id)
-		cels += move.startup + move.active + move.recovery
-	return Cel.at(cels + CoachMoves.idle, tick)
-
-
-## The chocolate heals him, whatever happened before.
+## The coach shares his chocolate, so whatever happened before, he starts fresh.
 func _change() -> void:
 	if _hero.has_coach:
 		return

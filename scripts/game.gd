@@ -4,6 +4,7 @@ extends Node
 const STREET := preload("res://scenes/street.tscn")
 const FADE := 0.06
 
+var _coach_scene := CoachScene.Kind.MORNING_RUN
 var _screen: Node
 var _next := Callable()
 var _dark := ColorRect.new()
@@ -84,7 +85,9 @@ func _test_gym(at_the_boss: bool, at_the_gate: bool) -> void:
 	_show_gym(gear, points, at_the_boss, at_the_gate)
 
 
+## The other scene each time.
 func _test_coach() -> void:
+	_coach_scene = CoachScene.Kind.MORNING_RUN if _coach_scene == CoachScene.Kind.TEN_COUNT else CoachScene.Kind.TEN_COUNT
 	_show_gym(null, 0, false, false, true)
 
 
@@ -97,5 +100,6 @@ func _show_gym(gear: Gear, points: int, at_the_boss: bool, at_the_gate := false,
 	street.starts_at_boss = at_the_boss
 	street.starts_at_gate = at_the_gate
 	street.starts_at_coach = at_the_coach
+	street.coach_scene = _coach_scene
 	street.quit.connect(_leave_for.bind(_show_title))
 	_show(street)

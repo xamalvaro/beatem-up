@@ -42,6 +42,9 @@ func run() -> void:
 	_gear_keeps_them()
 	_bosses_lose_a_share()
 	_he_sits_only_in_the_gym()
+	for kind: CoachScene.Kind in [CoachScene.Kind.TEN_COUNT, CoachScene.Kind.MORNING_RUN]:
+		for skips: bool in [false, true]:
+			_scene_makes_him_a_boxer(kind, skips)
 
 
 func _arena(side: int, distance := 20.0) -> Arena:
@@ -237,6 +240,7 @@ func _bosses_lose_a_share() -> void:
 
 func _he_sits_only_in_the_gym() -> void:
 	var found := 0
+	var runs := 0
 	for luck in 600:
 		for room in Room.open_gym(RandomNumberGenerator.new()):
 			var chance := RandomNumberGenerator.new()
@@ -244,6 +248,34 @@ func _he_sits_only_in_the_gym() -> void:
 			room.roll_coach(chance)
 			if room.has_coach:
 				found += 1
+				runs += int(room.coach_scene == CoachScene.Kind.MORNING_RUN)
 				_check.call(not room.has_slots and not room.has_ambush, "nothing disturbs the coach")
 	_check.call(found > 5 and found < 40, "the coach is rare (%d of 1800)" % found)
+	_check.call(runs > 0 and runs < found, "both scenes turn up (%d of %d are runs)" % [runs, found])
 	_check.call(Room.COACH_AT.size() == 3, "and has a bench in every gym room")
+
+
+func _scene_makes_him_a_boxer(kind: CoachScene.Kind, skips: bool) -> void:
+	var run := StreetRun.new(9, Level.old_gym())
+	_root.add_child(run.arena)
+	run.skip_to_coach(kind)
+	var hero := run.arena.hero
+	hero.lose_health(40)
+	run._put_hero(run.visit.coach_x() - 20.0)
+	run.step(InputFrame.new())
+	_check.call(run.visit.can_meet_coach() and hero.has_axe, "he can talk to the coach")
+	run.step(InputFrame.create(Vector2i.ZERO, ["pickup"]))
+	_check.call(run.is_in_scene(), "the scene starts (kind %d)" % kind)
+	var ticks := 0
+	while run.is_in_scene() and ticks < 3000:
+		var held: Array[String] = []
+		if skips and ticks > 40:
+			held.append("attack_a")
+		run.step(InputFrame.create(Vector2i.ZERO, [], held))
+		ticks += 1
+	_check.call(not run.is_in_scene() and (ticks < 300 if skips else ticks >= CoachScene.length_of(kind)), "it ends (kind %d, skipped %s, %d ticks)" % [kind, skips, ticks])
+	_check.call(hero.has_coach and not hero.has_axe and hero.armor.is_empty() and hero.health == Hero.MAX_HEALTH, "and he is a healthy boxer with nothing else (kind %d, skipped %s)" % [kind, skips])
+	_check.call(run.visit != null and run.visit.room.has_coach and not run.visit.can_meet_coach(), "the coach stays, and has no second pair")
+	run.step(InputFrame.create(Vector2i.ZERO, ["attack_a"]))
+	_check.call(hero.move != null and hero.move.id == "coach_jab", "his fists work right away")
+	run.arena.free()

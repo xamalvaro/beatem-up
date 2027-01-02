@@ -152,7 +152,7 @@ func _every_room_opens_and_lets_him_out() -> void:
 	var machines := 0
 	for i in 3:
 		# Nobody special is in the rooms of this one.
-		var run := _gym(8)
+		var run := _gym(9)
 		var room := run.rooms[i]
 		room.has_ambush = false
 		room.has_trader = false

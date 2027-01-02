@@ -79,3 +79,8 @@ static func _length_of(all_beats: Array[Array]) -> int:
 	for one: Array in all_beats:
 		total += one[1]
 	return total
+
+
+## Ticks until this beat is over.
+func ticks_left() -> int:
+	return beats[_index][1] - beat_tick if _index >= 0 else 0
