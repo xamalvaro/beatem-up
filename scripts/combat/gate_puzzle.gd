@@ -253,7 +253,7 @@ func drop() -> void:
 		return
 	var plate := carried
 	carried = null
-	_hero.walk_share = 1.0
+	_hero.put_down(false)
 	plate.x = clampf(_hero.position.x + 8.0 * _hero.facing, Arena.EDGE, WALL)
 	plates.append(plate)
 	dropped.emit(plate)
@@ -272,21 +272,21 @@ func _act() -> void:
 	elif plate_in_reach():
 		var near := plate_in_reach()
 		plates.erase(near)
-		_lift(near)
+		_lift(near, false)
 	else:
-		_lift(hook.plates.pop_back())
+		_lift(hook.plates.pop_back(), true)
 
 
-func _lift(plate: Plate) -> void:
+func _lift(plate: Plate, hangs: bool) -> void:
 	carried = plate
-	_hero.walk_share = CARRY_SPEED
+	_hero.carry(plate.weight, CARRY_SPEED, hangs)
 	lifted.emit(plate)
 
 
 func _load(hook: Hook) -> void:
 	hook.plates.append(carried)
 	carried = null
-	_hero.walk_share = 1.0
+	_hero.put_down(true)
 	loaded.emit(hook)
 	if hooks.all(func(one: Hook) -> bool: return one.is_right()):
 		is_solved = true

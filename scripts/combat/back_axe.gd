@@ -40,6 +40,23 @@ const ON_SPIN: Dictionary[Vector2i, Array] = {
 	Vector2i(0, 3): [HANGING, 5, 9], Vector2i(0, 4): [HANGING, 1, 6], Vector2i(0, 5): [HANGING, 1, 5],
 	Vector2i(0, 6): [HANGING, -2, 6], Vector2i(0, 7): [HANGING, -2, 6], Vector2i(0, 8): [HANGING, 0, 6],
 }
+const ON_CARRYING: Dictionary[Vector2i, Array] = {
+	Vector2i(0, 0): [HANGING, 0, -1],
+	Vector2i(0, 1): [HANGING, 0, -2],
+	Vector2i(0, 2): [HANGING, 0, -3],
+	Vector2i(0, 3): [HANGING, 0, -2],
+	Vector2i(0, 4): [HANGING, 0, -1],
+	Vector2i(0, 5): [HANGING, 0, -2],
+	Vector2i(0, 6): [HANGING, 0, -3],
+	Vector2i(0, 7): [HANGING, 0, -2],
+	Vector2i(1, 0): [HANGING, 0, -2],
+	Vector2i(1, 1): [HANGING, 0, -1],
+	Vector2i(1, 2): [HANGING, -1, 4],
+	Vector2i(1, 3): [HANGING, -1, 1],
+	Vector2i(1, 4): [HANGING, 2, -3],
+	Vector2i(1, 5): [HANGING, 1, -3],
+	Vector2i(1, 6): [HANGING, 1, -3],
+}
 const ON_BOXING: Dictionary[Vector2i, Array] = {
 	Vector2i(0, 0): [HANGING, 1, 0],
 	Vector2i(0, 1): [HANGING, 1, 2],
@@ -155,6 +172,8 @@ static func for_drawing(hero: Cel) -> BackAxe:
 		HeroMoves.SPIN:
 			place = ON_SPIN.get(at, UPRIGHT)
 			in_front = at in IN_FRONT_ON_SPIN
+		HeroMoves.CARRYING:
+			place = ON_CARRYING.get(at, UPRIGHT)
 		HeroMoves.BOXING:
 			place = ON_BOXING.get(at, UPRIGHT)
 		HeroMoves.PARRY:

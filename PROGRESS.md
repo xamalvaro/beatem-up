@@ -18,6 +18,12 @@
 - Evidence: `tools/test.sh`, 3029 checks, 0 failed. Random pressing with parries won 4 of 24 against a crowd with the gloves and 3 of 24 without, and 0 and 1 of 24 against Daniel.
 - Not done: a hand-played run, a real gamepad.
 - Merge danger: two-way door.
+### 2027-01-02: He really carries the weight plates
+- Done: new drawings for walking, standing, picking up and hanging up a plate, in all his clothes, drawn by `tools/draw_carrying.py`. Before, his normal run played behind the plate.
+- Asked for by Alvaro: "he still runs behind the weight which makes it look a bit odd".
+- Evidence: `tools/test.sh`, 3059 checks, 0 failed, and a video.
+- Not done: a hand-played run.
+- Merge danger: two-way door.
 ### 2027-01-01: The Doc calls after Daniel
 - Done: once Daniel is gone, the phone by the ring rings. The Doc says every fighter was a test and that he is at the Hospital. It can be tapped through or skipped. In every scene inside a level, a tap now only counts after half a second without presses, so mashing on from the fight no longer rushes the lines. Then the level ends.
 - Decided by Alvaro: the call, from three ideas, as "just a text bubble". Approved on video: "add it please". The lines are Claude's.

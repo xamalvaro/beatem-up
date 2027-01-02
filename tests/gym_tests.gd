@@ -33,6 +33,7 @@ func run() -> void:
 	_the_right_plates_lift_the_gate()
 	_wrong_plates_fall_off()
 	_he_lets_go_of_a_plate()
+	_he_is_drawn_with_the_plate()
 	_the_gate_stays_open_on_another_try()
 	_the_gym_teaches_his_boxing()
 	_the_gym_can_be_won()
@@ -421,12 +422,14 @@ func _he_lets_go_of_a_plate() -> void:
 			run.step(InputFrame.create(Vector2i.RIGHT))
 		var carried := run.gate.carried
 		_check.call(carried != null and run.arena.hero.position.x - from < 20 * Hero.WALK_SPEED * 0.8, "he walks slower with a plate")
+		_check.call(run.arena.hero._cel in HeroMoves.carry_walk and run.arena.hero.carried_weight == carried.weight, "and not as if his arms were free")
 		if how == "hurt":
 			run.arena.hero.take_hit(5, -1, 2)
 		else:
 			run.step(InputFrame.create(Vector2i.ZERO, [how]))
 		run.step(InputFrame.new())
 		_check.call(run.gate.carried == null and carried in run.gate.plates and run.arena.hero.walk_share == 1.0, "%s makes him let go" % how)
+		_check.call(run.arena.hero.carried_weight == 0 and run.arena.hero._cel.sheet != HeroMoves.CARRYING, "%s shows him without the plate" % how)
 		run.arena.free()
 
 
@@ -621,3 +624,22 @@ func _land(arena: Arena, id: String, zombie: Zombie, side: int) -> bool:
 func _wait(arena: Arena, ticks: int) -> void:
 	for i in ticks:
 		arena.step(InputFrame.create(Vector2i.ZERO, []))
+
+
+func _he_is_drawn_with_the_plate() -> void:
+	var run := _at_the_gate()
+	var hero := run.arena.hero
+	_walk_to(run, run.gate.plates[0].x)
+	_press_take(run)
+	_check.call(hero._cel in HeroMoves.lift_plate or hero._cel in HeroMoves.carry_idle, "he bends down for it")
+	for i in 40:
+		run.step(InputFrame.new())
+	_check.call(hero._cel in HeroMoves.carry_idle, "then stands with it in his arms")
+	for cel: Cel in HeroMoves.carry_walk + HeroMoves.carry_idle + HeroMoves.carry_low + HeroMoves.lift_plate + HeroMoves.unhang_plate + HeroMoves.hang_plate:
+		_check.call(HeroMoves.PLATE_AT.has(Vector2i(cel.row, cel.column)), "the plate has a place in drawing %d, %d" % [cel.row, cel.column])
+	hero.put_down(true)
+	run.step(InputFrame.new())
+	_check.call(hero._cel in HeroMoves.hang_plate, "he reaches up to the hook")
+	run.step(InputFrame.create(Vector2i.RIGHT))
+	_check.call(hero._cel in HeroMoves.run, "and can run off at once")
+	run.arena.free()

@@ -168,6 +168,10 @@ var has_axe := false
 var skills := Skills.everything()
 ## Below 1 while he carries something heavy.
 var walk_share := 1.0
+## The weight plate in his arms, or 0.
+var carried_weight := 0
+var _plate_cels: Array[Cel] = []
+var _plate_ticks := 0
 ## He is Dante, with Sparda's Sword in both hands: no other weapon and no armor.
 var has_sparda := false
 var _sparda_ready_ticks := 0
@@ -808,6 +812,24 @@ func bandaged_share() -> float:
 	return float(_state_tick) / BANDAGE_TICKS
 
 
+## Takes a weight plate in his arms, from the floor or from a hook.
+func carry(weight: int, share: float, hangs: bool) -> void:
+	carried_weight = weight
+	walk_share = share
+	_plate_cels = HeroMoves.unhang_plate if hangs else HeroMoves.lift_plate
+	_plate_ticks = 0
+
+
+func put_down(hangs: bool) -> void:
+	carried_weight = 0
+	walk_share = 1.0
+	_plate_cels = HeroMoves.hang_plate if hangs else ([] as Array[Cel])
+	_plate_ticks = 0
+	if not hangs:
+		# Also while a blow freezes him.
+		_show()
+
+
 ## True when no move is under way, so nothing is cut short.
 func is_at_rest() -> bool:
 	return state == State.FREE
@@ -1324,6 +1346,21 @@ func _draw() -> void:
 		var size := Vector2(cel.size, cel.size)
 		draw_texture_rect_region(cel.sheet, Rect2(Vector2(-cel.middle, -cel.size), size), Rect2(Vector2(cel.column, cel.row) * cel.size, size), Color(2.2, 0.5, 0.5, 0.55 - i * 0.1))
 	super()
+	_draw_plate()
+
+
+## In front of him, with his near arm over it.
+func _draw_plate() -> void:
+	if carried_weight == 0 or _cel == null or _cel.sheet != HeroMoves.CARRYING:
+		return
+	var at := HeroMoves.PLATE_AT[Vector2i(_cel.row, _cel.column)]
+	draw_set_transform(Vector2(_jitter, 0))
+	PlateView.draw_plate(self, carried_weight, Vector2(at.x * facing, at.y))
+	draw_set_transform(Vector2(_jitter, 0), 0.0, Vector2(facing, 1))
+	var arm := Cel.new(_cel.sheet, _cel.row + HeroMoves.CARRYING_ARM, _cel.column)
+	arm.size = _cel.size
+	arm.middle = _cel.middle
+	_draw_cel(self, arm, Vector2.ZERO)
 
 
 func _can_slip(press: InputHistory.Press) -> bool:
@@ -1462,6 +1499,8 @@ func _show() -> void:
 	modulate.a = 0.5 if safe_ticks > 0 and state != State.HURT and safe_ticks % 6 < 3 else 1.0
 	match state:
 		State.FREE:
+			if _shows_plate():
+				return
 			if _is_kneeling or history.held_down_at(history.now):
 				_show_body(Cel.at(HeroMoves.crouch, _state_tick))
 			elif velocity.x != 0.0:
@@ -1560,6 +1599,26 @@ func _show_putting_axe_away() -> void:
 
 
 ## Any drawing. What he doesn't hold in it hangs on his body.
+## Carrying a plate, or just done hanging it up.
+func _shows_plate() -> bool:
+	var is_busy := _plate_ticks < Cel.length_of(_plate_cels)
+	if velocity.x != 0.0 or _is_kneeling:
+		_plate_cels = []
+		is_busy = false
+	_plate_ticks += 1
+	if is_busy:
+		_show_body(Cel.at(_plate_cels, _plate_ticks - 1))
+	elif carried_weight == 0:
+		return false
+	elif velocity.x != 0.0:
+		_show_body(Cel.at(HeroMoves.carry_walk, _state_tick, true))
+	elif history.held_down_at(history.now):
+		_show_body(Cel.at(HeroMoves.carry_low, 0))
+	else:
+		_show_body(Cel.at(HeroMoves.carry_idle, _state_tick, true))
+	return true
+
+
 func _show_body(cel: Cel) -> void:
 	if HeroMoves.has_weapon_drawn(cel):
 		_show_holding(cel)
