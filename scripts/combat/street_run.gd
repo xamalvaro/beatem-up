@@ -3,7 +3,7 @@ extends RefCounted
 ## One attempt at the street: walk, get locked in with a wave, clear it, go on.
 ## Like the Arena, it only moves when step() is called, so tests can play it.
 
-enum State { WALKING, FIGHTING, INSIDE, ENTRANCE, WON, LOST }
+enum State { WALKING, FIGHTING, INSIDE, ENTRANCE, ENDING, WON, LOST }
 
 ## The same buildings come back every block, but other doors are open.
 const BLOCK := 1280.0
@@ -28,6 +28,7 @@ signal wave_started(number: int)
 signal wave_cleared(number: int)
 signal chief_arrived(chief: Chief)
 signal entrance_started(entrance: ChiefEntrance)
+signal ending_started(ending: VialScene)
 ## He learned a special, and its finisher.
 signal lesson_learned(special: String)
 ## He holds this kind of weapon for the first time.
@@ -48,6 +49,11 @@ var waves: Array[Wave]
 var chief: Chief
 ## The scene he arrives in, while it plays.
 var entrance: ChiefEntrance
+## The scene after him, while it plays.
+var ending: VialScene
+var _chief_fell_at := 0.0
+## Stays true once he is gone, unlike `chief`.
+var _faces_chief := false
 ## What the hero had on the way to the retry wave.
 var retry_gear: Gear
 var retry_points := 0
@@ -116,12 +122,18 @@ func step(frame: InputFrame) -> void:
 		fight_frame = InputFrame.new()
 		if entrance.step(frame):
 			_end_entrance()
+	elif state == State.ENDING:
+		fight_frame = InputFrame.new()
+		if ending.step(frame):
+			ending = null
+			_end(State.WON)
+			return
 	arena.step(fight_frame)
 	pot.tick()
 	if state == State.WON or state == State.LOST:
 		return
 	ticks += 1
-	if state != State.ENTRANCE and _secret.tick(frame) and not _secret_is_out:
+	if not is_in_scene() and _secret.tick(frame) and not _secret_is_out:
 		_drop_bazooka()
 	_notice_weapon()
 	# A trade after his gear was kept counts too, or another try would undo it.
@@ -144,11 +156,15 @@ func step(frame: InputFrame) -> void:
 			_use_door(frame)
 	elif state == State.INSIDE:
 		_use_door(frame)
-	elif state == State.ENTRANCE:
+	elif is_in_scene():
 		pass
-	elif chief:
-		if arena.zombies.is_empty():
+	elif _faces_chief:
+		if not arena.zombies.is_empty():
+			_chief_fell_at = chief.position.x
+		elif not level.has_ending:
 			_end(State.WON)
+		elif arena.hero.is_at_rest():
+			_find_vial()
 	else:
 		_run_wave()
 
@@ -315,8 +331,27 @@ func _end_entrance() -> void:
 	chief.facing = 1
 
 
+func _find_vial() -> void:
+	state = State.ENDING
+	ending = VialScene.new(arena.hero, _chief_fell_at, view_left())
+	ending_started.emit(ending)
+
+
+## A scene plays and nobody can fight. Pausing still works.
+func is_in_scene() -> bool:
+	return entrance != null or ending != null
+
+
+## How far the player is with skipping it.
+func skip_share() -> float:
+	if entrance:
+		return entrance.skip.share()
+	return ending.skip.share() if ending else 0.0
+
+
 func _add_chief(x: float) -> void:
 	chief = arena.add_chief(x)
+	_faces_chief = true
 	chief.hydrant_x = level.hydrant_at()
 	chief_arrived.emit(chief)
 

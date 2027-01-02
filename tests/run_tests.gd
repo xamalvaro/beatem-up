@@ -178,6 +178,7 @@ func _init() -> void:
 	_the_chief_makes_an_entrance()
 	_the_entrance_can_be_skipped()
 	_the_entrance_waits_for_the_last_card()
+	_the_vial_ends_the_level()
 	_the_next_try_plays_the_scene_too()
 	_the_intro_plays_and_can_be_skipped()
 	_the_pause_stops_everything()
@@ -3455,6 +3456,43 @@ func _the_entrance_waits_for_the_last_card() -> void:
 	run.step(InputFrame.new())
 	_check(run.entrance != null, "and starts after it")
 	run.arena.queue_free()
+
+
+func _the_vial_ends_the_level() -> void:
+	# Untouched, mashed, skipped, and with the Chief falling at either end of the screen.
+	for how: String in ["waits", "mashes", "skips", "left", "right"]:
+		var run := _first_level()
+		run.skip_to_chief()
+		run.state = StreetRun.State.FIGHTING
+		run._lock_in(run.level.length() - StreetRun.VIEW / 2.0)
+		run._add_chief(run.view_left() + (20.0 if how == "left" else 300.0 if how == "right" else 150.0))
+		run.arena.hero.position.x = run.view_left() + 160.0
+		run.chief.health = 1
+		run.step(InputFrame.new())
+		_check(run.ending == null, "no scene while he stands (%s)" % how)
+		run.arena.zombies.erase(run.chief)
+		run.chief.free()
+		var ticks := 0
+		var beats: Array[String] = []
+		run.ending_started.connect(func(ending: VialScene) -> void: ending.beat_started.connect(beats.append))
+		var none: Array[String] = []
+		var jump: Array[String] = ["jump"]
+		while run.state != StreetRun.State.WON and ticks < 3000:
+			ticks += 1
+			var mashed: Array[String] = []
+			if how == "mashes" and ticks % 3 == 0:
+				mashed.assign(InputFrame.BUTTONS)
+			run.step(InputFrame.create(Vector2i.ZERO, mashed, jump if how == "skips" and ticks > 5 else none))
+		_check(run.state == StreetRun.State.WON and run.ending == null, "the level ends after the scene (%s)" % how)
+		if how == "skips":
+			_check(ticks <= SkipHold.HOLD_TICKS + 10, "holding jump skips it, %d ticks" % ticks)
+		else:
+			_check(beats.size() == VialScene.BEATS.size(), "he sees all of it (%s), got %s" % [how, beats])
+		if how == "waits":
+			_check(absi(ticks - VialScene.total_ticks()) <= 3, "it takes as long as planned, %d" % ticks)
+		var at := run.arena.hero.position.x - run.view_left()
+		_check(at > 40.0 and at < StreetRun.VIEW - 40.0 and run.arena.hero.is_at_rest(), "he stands well in view at the end (%s), at %.0f" % [how, at])
+		run.arena.queue_free()
 
 
 func _the_entrance_can_be_skipped() -> void:
