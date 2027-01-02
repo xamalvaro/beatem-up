@@ -355,13 +355,18 @@ def doctor(sheets):
             draw.rectangle([18, 13, 22, 19], fill=(240, 228, 190, 255))
             for y in (14, 16, 18):
                 draw.line([19, y, 21, y], fill=(120, 110, 120, 255))
+            draw.rectangle([21, 16, 24, 19], fill=BLACK)  # the hand that holds them
+            draw.rectangle([22, 17, 23, 18], fill=SKIN)
         elif i == 1:
-            draw.rectangle([15, 10, 26, 15], fill=BLACK)
-            draw.rectangle([15, 11, 22, 14], fill=COAT)
-            draw.rectangle([23, 11, 25, 14], fill=SKIN)
-            draw.rectangle([23, 4, 26, 11], fill=BLACK)
-            draw.rectangle([24, 6, 25, 10], fill=POISON)
-            draw.rectangle([24, 5, 25, 5], fill=(236, 236, 244, 255))
+            # The arm at his side goes away, because this is the same one, held out from the shoulder.
+            draw.rectangle([20, 9, 31, 18], fill=(0, 0, 0, 0))
+            draw.rectangle([19, 9, 27, 13], fill=BLACK)
+            draw.rectangle([18, 10, 23, 12], fill=COAT)
+            draw.line([19, 12, 23, 12], fill=COAT_SHADE)
+            draw.rectangle([24, 10, 26, 12], fill=SKIN)
+            draw.rectangle([23, 2, 26, 9], fill=BLACK)
+            draw.rectangle([24, 4, 25, 9], fill=POISON)
+            draw.rectangle([24, 3, 25, 3], fill=(236, 236, 244, 255))
         row.alpha_composite(body, (i * 32, 0))
     return row
 

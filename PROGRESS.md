@@ -10,6 +10,10 @@
 - Scope: https://claude.ai/artifact/Q39274NZE4pncKSpULsE9Y
 
 ## Log (newest first)
+### 2027-01-02: The Doc has two arms
+- Done: Alvaro saw three arms on the Doc in the intro. The arm holding out the vial was drawn over the one hanging at his side; now it is the same arm. His notes also have a hand on them.
+- Evidence: every drawing of him looked at up close and in the intro; `tools/test.sh`.
+- Merge danger: two-way door, one picture.
 ### 2027-01-01: Rooms, slot machines and boxing gloves in the Old Gym
 - Done: three rooms (showers, juice bar, the Doc's office), slot machines in the last two, and boxing gloves he wears. At the locked gate he says that the Doc's notes must still be in the gym. K and G keep the gear and points he has.
 - Decided by Alvaro: rooms, slot machines and the gloves; gloves that make parries better, from three options, with "durability of 7 uses"; a story hint about the notes. Approved on video: "looks good to me".
