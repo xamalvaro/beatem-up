@@ -191,6 +191,9 @@ func _open(found: Room.Piece) -> void:
 	progress = 0
 	found.is_searched = true
 	piece = null
+	if room.owes_bandage:
+		room.owes_bandage = false
+		found.loot = Room.Loot.BANDAGE
 	var x := room.left + found.center()
 	match found.loot:
 		Room.Loot.BULLETS:
@@ -199,6 +202,8 @@ func _open(found: Room.Piece) -> void:
 			_arena.add_axe(x)
 		Room.Loot.HANDGUN:
 			_arena.add_gun(Gun.handgun(), x)
+		Room.Loot.BANDAGE:
+			_arena.hero.earn_bandage()
 	searched.emit(found)
 
 

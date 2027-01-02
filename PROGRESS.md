@@ -10,6 +10,12 @@
 - Scope: https://claude.ai/artifact/Q39274NZE4pncKSpULsE9Y
 
 ## Log (newest first)
+### 2027-01-01: Bandages in the drugstore
+- Done: the first piece he searches in the drugstore always holds a bandage, and each of the others has a 5% chance of one. It goes straight into the bag.
+- Decided by Alvaro, who called it the hospital building. Claude's reading: the drugstore, with the green cross. It is open in about half of the blocks.
+- Evidence: a test starts with each of the three pieces, and counts the 5% over 2,000 runs. In 24 simulated runs of level 1, random pressing still won 0, and S S D won 11 (9 before).
+- Merge danger: two-way door, only the game.
+
 ### 2027-01-01: Every weapon keeps its own slot
 - Done: the bar and the bag listed the weapon in use first, so only two slots ever lit up and guns moved around while he swapped (found by Alvaro). Each weapon now stays in its slot until it is dropped, and Q goes through the slots from left to right.
 - Evidence: a test goes around four weapons twice, drops one, and tries again with the same gear. It failed before the fix.

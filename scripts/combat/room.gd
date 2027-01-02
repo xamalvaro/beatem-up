@@ -3,7 +3,7 @@ extends RefCounted
 ## A room behind an open door: three pieces of furniture to search, and
 ## sometimes an ambush. tools/draw_rooms.py paints the pictures.
 
-enum Loot { NOTHING, BULLETS, AXE, HANDGUN }
+enum Loot { NOTHING, BULLETS, AXE, HANDGUN, BANDAGE }
 
 ## A cupboard, box or machine he can look into.
 class Piece:
@@ -31,6 +31,10 @@ const TRADER_CHANCE := 1
 ## Where the slot machine stands, from the left of each room, clear of the furniture he can search.
 const SLOTS_AT: Dictionary[String, float] = {
 	"pizza": 227.0, "hotel": 249.0, "laundry": 240.0, "drugstore": 268.0, "cinema": 95.0, "bar": 249.0, "grocery": 266.0}
+## The first piece he searches here always holds a bandage. Each of the others
+## has one in BANDAGE_CHANCE of a hundred. No other room has bandages.
+const HOSPITAL := "drugstore"
+const BANDAGE_CHANCE := 5
 const BULLETS_SHARE := 60
 const AXE_SHARE := 20
 ## For each room: its door on the street, the top of its open sign, and the
@@ -59,6 +63,8 @@ var pieces: Array[Piece] = []
 var has_ambush := false
 var has_trader := false
 var has_slots := false
+## The next piece he searches holds a bandage, whatever else was in it.
+var owes_bandage := false
 ## Which of the two scenes his pizza starts.
 var trader_scene := SwordScene.Kind.AMULET
 ## The delivery demon stays, still holding out the bill.
@@ -89,6 +95,16 @@ static func place_slots(rooms: Array[Room], luck: RandomNumberGenerator) -> void
 	var free := rooms.filter(func(room: Room) -> bool: return not room.has_trader)
 	if free:
 		free[luck.randi_range(0, free.size() - 1)].has_slots = true
+
+
+## Also rolled apart from the rest.
+func stock_bandages(luck: RandomNumberGenerator) -> void:
+	if id != HOSPITAL:
+		return
+	owes_bandage = true
+	for piece in pieces:
+		if luck.randi_range(1, 100) <= BANDAGE_CHANCE:
+			piece.loot = Loot.BANDAGE
 
 
 ## Rolled apart from the rest, so the same seed still fills the rooms the same way.
