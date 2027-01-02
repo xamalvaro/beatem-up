@@ -2474,7 +2474,11 @@ func _visit_room(id: String) -> void:
 				run.step(InputFrame.new())
 			_check(hero.gun != null or not hero.stowed.is_empty(), "%s: he can take the gun" % id)
 	_check(run.arena.zombies.is_empty(), "%s: a safe room stays empty" % id)
-	_walk_to(run, room.left + Room.EXIT)
+	# Players walk until the wall stops them, which is past the middle of the door.
+	for i in 300:
+		run.step(InputFrame.create(Vector2i.LEFT))
+	run.step(InputFrame.new())
+	_check(hero.position.x == run.arena.left_wall and run.door_in_reach(), "%s: he can leave from the wall" % id)
 	for i in StreetRun.DOOR_TICKS:
 		run.step(InputFrame.create(Vector2i.UP))
 	_check(run.visit == null and run.state == StreetRun.State.WALKING and hero.position.x == room.door, "%s: he comes out at the same door" % id)

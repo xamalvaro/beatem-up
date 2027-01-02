@@ -9,6 +9,11 @@
 - Scope: https://claude.ai/artifact/Q39274NZE4pncKSpULsE9Y
 
 ## Log (newest first)
+### 2026-12-28: He can leave a room from the wall
+- Done: walking left until the wall stopped him put him 1 px out of the exit's reach, so holding up did nothing (found by Alvaro after the pizza trade, but it was true in every room). The whole left end now counts.
+- Evidence: every room's test now walks to the wall before leaving.
+- Merge danger: two-way door, only the rooms.
+
 ### 2026-12-28: The pizza trader and both sword scenes
 - Done: one room in a hundred has the trader. E trades every weapon and all armor for a slice, and one of two scenes gives him Sparda's Sword: the slice as the amulet, or the delivery with a false end screen that breaks. The sword is in the move list (only while he has it), the bag and the weapon bar.
 - Decided by Alvaro: the trade, the 1% chance, both scenes at 50/50, and the false end screen. Claude's choices, easy to change: the scene heals him fully, he can trade with empty hands, and the trader never comes with an ambush.
