@@ -275,11 +275,14 @@ func _draw_vitamins() -> void:
 	var is_drinking := _beat_tick > 95 and _beat_tick < 165
 	_draw_doctor(1 if _beat_tick > 24 and _beat_tick <= 95 else 0, at, 1)
 	var bounce := 0.0 if is_drinking else absf(sin(_tick * 0.12)) * 1.5
-	_draw_boxer(0, 9 if is_drinking else 0, Vector2(HERO_X, GROUND - bounce), -1)
+	_draw_boxer(0, 0, Vector2(HERO_X, GROUND - bounce), -1)
 	if is_drinking:
 		StoryArt.glow(_stage, Rect2(HERO_X - 17, GROUND - 40, 26, 26), Color(0.5, 1.0, 0.45, 0.35))
-		_stage.draw_rect(Rect2(HERO_X - 9, GROUND - 29, 7, 4), Color(0.05, 0.03, 0.1))
-		_stage.draw_rect(Rect2(HERO_X - 8, GROUND - 28, 5, 2), Color(0.44, 0.86, 0.38))
+		# It stands on his raised glove and tips towards his mouth.
+		for step: Vector2 in [Vector2(-9, -33), Vector2(-8, -31), Vector2(-7, -29)]:
+			_stage.draw_rect(Rect2(Vector2(HERO_X, GROUND) + step, Vector2(5, 4)), Color(0.05, 0.03, 0.1))
+		for step: Vector2 in [Vector2(-8, -32), Vector2(-7, -30), Vector2(-6, -28)]:
+			_stage.draw_rect(Rect2(Vector2(HERO_X, GROUND) + step, Vector2(3, 2)), Color(0.44, 0.86, 0.38))
 	elif _beat_tick > 24 and _beat_tick <= 95:
 		StoryArt.glow(_stage, Rect2(at + Vector2(-5, -38), Vector2(28, 28)), Color(0.5, 1.0, 0.45, 0.35))
 
