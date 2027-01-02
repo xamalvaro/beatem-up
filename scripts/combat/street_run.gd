@@ -52,6 +52,8 @@ var retry_gear: Gear
 ## Stays true on later tries, also when he loses before he is back at him.
 var has_met_chief := false
 var rooms: Array[Room] = []
+## Off while a card still has to be shown, so the scene can't push it away.
+var may_meet_chief := true
 ## The room he is in, or null on the street.
 var visit: RoomVisit
 var _door_ticks := 0
@@ -112,7 +114,7 @@ func step(frame: InputFrame) -> void:
 	if state == State.WON or state == State.LOST:
 		return
 	ticks += 1
-	if _secret.tick(frame) and not _secret_is_out:
+	if state != State.ENTRANCE and _secret.tick(frame) and not _secret_is_out:
 		_drop_bazooka()
 	_notice_weapon()
 	# A trade after his gear was kept counts too, or another try would undo it.
@@ -275,7 +277,7 @@ func _start_wave() -> void:
 ## The scene plays once. On another try he walks in, so the fight starts sooner.
 func _meet_chief() -> void:
 	var plays_scene := level.has_entrance and not has_met_chief
-	if plays_scene and not arena.hero.is_at_rest():
+	if plays_scene and not (may_meet_chief and arena.hero.is_at_rest()):
 		return
 	has_met_chief = true
 	_lock_in(level.length() - VIEW / 2.0)

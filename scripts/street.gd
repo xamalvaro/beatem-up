@@ -141,11 +141,9 @@ func _physics_process(_delta: float) -> void:
 		_button_pressed = false
 		_lesson.tick()
 		return
-	if Input.is_action_just_pressed("pause"):
-		if _ended_for == 0:
-			_open_pause()
-		else:
-			quit.emit()
+	# At the end of a run, pause counts as any button.
+	if Input.is_action_just_pressed("pause") and _ended_for == 0:
+		_open_pause()
 		return
 	if _shows_lesson():
 		return
@@ -156,7 +154,11 @@ func _physics_process(_delta: float) -> void:
 	if Input.is_action_just_pressed("toggle_help") and _ended_for == 0 and not is_scene:
 		_open_move_list()
 		return
-	_restart.tick(Input.is_action_pressed("restart"))
+	if is_watching:
+		_restart.wait_for_release()
+	else:
+		_restart.tick(Input.is_action_pressed("restart"))
+	run.may_meet_chief = _lessons.is_empty()
 	var frame := InputFrame.from_devices()
 	run.step(frame)
 	_hud.show_input(frame)
@@ -234,6 +236,8 @@ func _open_move_list() -> void:
 func _open_pause() -> void:
 	if run == null or _ended_for > 0 or _move_list.visible or _bag.visible or _lesson.visible or _pause.visible:
 		return
+	if _fakes_the_end():
+		return
 	_pause.open()
 
 
@@ -275,7 +279,7 @@ func _tick_bag() -> void:
 	if Input.is_action_just_pressed("attack_b"):
 		_bag.drop()
 	_bag.tick()
-	if Input.is_action_just_pressed("open_bag"):
+	if Input.is_action_just_pressed("open_bag") or Input.is_action_just_pressed("pause"):
 		_bag.visible = false
 
 
@@ -455,9 +459,12 @@ func _on_hit_bounced_off(at: Vector2) -> void:
 
 func _on_restart_asked() -> void:
 	# He isn't really dead, so there is nothing to restart.
-	if run.visit and run.visit.scene and run.visit.scene.fakes_the_end():
-		return
-	_start_run()
+	if not _fakes_the_end():
+		_start_run()
+
+
+func _fakes_the_end() -> bool:
+	return run.visit != null and run.visit.scene != null and run.visit.scene.fakes_the_end()
 
 
 func _visit_trader() -> void:
@@ -476,6 +483,7 @@ func _visit_chief() -> void:
 
 
 func _close_menus() -> void:
+	_was_paused = false
 	_move_list.visible = false
 	_bag.visible = false
 	_lesson.visible = false

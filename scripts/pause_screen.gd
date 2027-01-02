@@ -4,10 +4,14 @@ extends MenuScreen
 
 enum Choice { RESUME, MOVES, RESTART, QUIT }
 
+const CLICK_DELAY := 20
 const NAMES: Array[String] = ["Resume", "Moves", "Restart level", "Start screen"]
 
 var _list: ChoiceList
 var _clicked := -1
+## The click that brings the player back to the window must not pick anything.
+var _ignores_clicks_for := 0
+var _has_focus := true
 
 
 func _init() -> void:
@@ -23,13 +27,25 @@ func open() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and _ignores_clicks_for > 0:
+		return
 	if visible and event is InputEventMouse:
 		_clicked = maxi(_clicked, _list.mouse(event))
+
+
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT]:
+		_has_focus = false
+		_ignores_clicks_for = CLICK_DELAY
+	elif what in [NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_WM_WINDOW_FOCUS_IN]:
+		_has_focus = true
 
 
 ## Returns what the player picked, or -1.
 func tick() -> int:
 	_canvas.queue_redraw()
+	if _has_focus:
+		_ignores_clicks_for = maxi(_ignores_clicks_for - 1, 0)
 	var picked := maxi(_list.tick(), _clicked)
 	_clicked = -1
 	if Input.is_action_just_pressed("pause"):

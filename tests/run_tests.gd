@@ -175,6 +175,7 @@ func _init() -> void:
 	_the_first_level_can_be_won()
 	_the_chief_makes_an_entrance()
 	_the_entrance_can_be_skipped()
+	_the_entrance_waits_for_the_last_card()
 	_the_next_try_has_no_scene()
 	_the_intro_plays_and_can_be_skipped()
 	_the_pause_stops_everything()
@@ -3375,6 +3376,20 @@ func _the_chief_makes_an_entrance() -> void:
 		run.arena.queue_free()
 
 
+func _the_entrance_waits_for_the_last_card() -> void:
+	var run := _first_level()
+	run.skip_to_chief()
+	run.may_meet_chief = false
+	for i in 300:
+		run.step(InputFrame.create(Vector2i(1, 0)))
+	_check(run.entrance == null and run.chief == null, "the scene waits while a card is left to show")
+	run.may_meet_chief = true
+	run.step(InputFrame.new())
+	run.step(InputFrame.new())
+	_check(run.entrance != null, "and starts after it")
+	run.arena.queue_free()
+
+
 func _the_entrance_can_be_skipped() -> void:
 	var run := _before_the_chief()
 	var none: Array[String] = []
@@ -3452,6 +3467,20 @@ func _the_pause_stops_everything() -> void:
 	street._ended_for = 1
 	street._open_pause()
 	_check(not street._pause.visible, "the end screen can't be paused")
+	street._ended_for = 0
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = Vector2(160, 106)
+	street._open_pause()
+	street._pause.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	street._pause.notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+	street._pause._input(click)
+	_check(street._pause.tick() < 0, "the click that comes back to the window picks nothing")
+	for i in PauseScreen.CLICK_DELAY:
+		street._pause.tick()
+	street._pause._input(click)
+	_check(street._pause.tick() == PauseScreen.Choice.RESTART, "a later click does")
 	street.run.arena.free()
 	street.free()
 
