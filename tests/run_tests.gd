@@ -134,6 +134,7 @@ func _init() -> void:
 	_ambushes()
 	_patient_chops_lose_the_street()
 	_he_carries_two_small_weapons()
+	_weapons_keep_their_places()
 	_supplies_go_in_the_bag()
 	_bandaging_takes_a_moment()
 	_the_jacket_softens_hits()
@@ -1080,6 +1081,46 @@ func _he_carries_two_small_weapons() -> void:
 	hero.wear(Hero.PANTS)
 	_play(arena, "5 5e 5", 1)
 	_check(hero.weapons().size() == 4 and arena.guns.is_empty(), "the pants have room for it")
+
+
+## The bag and the bar show places, so a weapon must not move while he swaps.
+func _weapons_keep_their_places() -> void:
+	var arena := _arena(1, 400.0)
+	var hero := arena.hero
+	hero.wear(Hero.PANTS)
+	arena.add_axe(300.0)
+	_play(arena, "5 5e 5", 1)
+	var guns: Array[Gun] = []
+	for i in 3:
+		guns.append(Gun.handgun())
+		arena.add_gun(guns[i], 300.0)
+		_play(arena, "5 5e 5", 1)
+	var bag := BagScreen.new()
+	bag.open(hero)
+	var used: Array[int] = []
+	for swap in 8:
+		_play(arena, "5w 5*%d" % (Hero.SWAP_TICKS + 1), 1)
+		var places := bag._places()
+		for i in 3:
+			_check(places[1 + i].weapon != null and places[1 + i].weapon.gun == guns[i], "gun %d stays in its place after swap %d" % [i + 1, swap + 1])
+		_check(places[0].weapon != null and places[0].weapon.gun == null, "the axe stays in its place after swap %d" % (swap + 1))
+		for i in 4:
+			if places[i].weapon and places[i].weapon not in hero.stowed:
+				used.append(i)
+	_check(used == [0, 1, 2, 3, 0, 1, 2, 3], "the button goes through every place in order: %s" % [used])
+	bag._chosen = 2
+	bag.drop()
+	_check(bag._places()[2].weapon == null and bag._places()[1].weapon.gun == guns[0], "dropping one leaves its place empty")
+	var found := Gun.handgun()
+	arena.guns.clear()
+	arena.add_gun(found, 300.0)
+	_play(arena, "5 5e 5", 1)
+	_check(bag._places()[2].weapon != null and bag._places()[2].weapon.gun == found, "the next one goes in the empty place")
+	var again := _arena(1, 400.0).hero
+	Gear.of(hero).give_to(again)
+	bag.open(again)
+	_check(bag._places()[2].weapon != null and bag._places()[2].weapon.gun == found, "every weapon is in its place on another try")
+	bag.free()
 
 
 func _he_cycles_through_his_weapons(side: int) -> void:

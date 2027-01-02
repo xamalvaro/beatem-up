@@ -9,6 +9,11 @@
 - Scope: https://claude.ai/artifact/Q39274NZE4pncKSpULsE9Y
 
 ## Log (newest first)
+### 2027-01-01: Every weapon keeps its own slot
+- Done: the bar and the bag listed the weapon in use first, so only two slots ever lit up and guns moved around while he swapped (found by Alvaro). Each weapon now stays in its slot until it is dropped, and Q goes through the slots from left to right.
+- Evidence: a test goes around four weapons twice, drops one, and tries again with the same gear. It failed before the fix.
+- Merge danger: two-way door, only the bag and the weapon bar.
+
 ### 2026-12-28: He can leave a room from the wall
 - Done: walking left until the wall stopped him put him 1 px out of the exit's reach, so holding up did nothing (found by Alvaro after the pizza trade, but it was true in every room). The whole left end now counts.
 - Evidence: every room's test now walks to the wall before leaving.

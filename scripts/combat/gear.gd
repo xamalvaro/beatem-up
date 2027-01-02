@@ -17,6 +17,7 @@ static func of(hero: Hero) -> Gear:
 	for weapon in hero.weapons():
 		var copy := CarriedWeapon.of_axe(weapon.axe_wear, weapon.axe_blood)
 		copy.gun = weapon.gun
+		copy.slot = weapon.slot
 		gear._weapons.append(copy)
 		gear._loaded.append(weapon.gun.bullets if weapon.gun else 0)
 	gear._has_weapon_in_use = hero.held_weapon() != null
@@ -37,6 +38,7 @@ func give_to(hero: Hero) -> void:
 	for i in _weapons.size():
 		var copy := CarriedWeapon.of_axe(_weapons[i].axe_wear, _weapons[i].axe_blood)
 		copy.gun = _weapons[i].gun
+		copy.slot = _weapons[i].slot
 		if copy.gun:
 			copy.gun.bullets = _loaded[i]
 		hero.stowed.append(copy)

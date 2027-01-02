@@ -92,19 +92,13 @@ func _can_drop(place: Place) -> bool:
 
 func _places() -> Array[Place]:
 	var places: Array[Place] = []
-	var small: Array[CarriedWeapon] = []
-	var big: CarriedWeapon = null
-	for weapon in _hero.weapons():
-		if weapon.is_big():
-			big = weapon
-		else:
-			small.append(weapon)
-	places.append(_place(0, 172, big))
+	var weapons := _hero.weapon_places()
+	places.append(_place(0, 172, weapons[0]))
 	if _hero.has_sparda:
 		places[0].supply = "sparda"
 	var pockets := 0 if _hero.has_sparda else _hero.small_room()
 	for i in pockets:
-		places.append(_place(i, 316, small[i] if i < small.size() else null))
+		places.append(_place(i, 316, weapons[1 + i]))
 		places[-1].from_pants = i >= Hero.SMALL_ROOM
 	for supply: String in ["bandages", "bullets"]:
 		var place := _place(places.size() - 1 - pockets, 460, null)
