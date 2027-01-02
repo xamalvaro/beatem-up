@@ -444,7 +444,11 @@ func _recover() -> void:
 	_enter(State.IDLE)
 
 
+## A hit without a name, like the boxing gloves hitting back, is not a move the
+## player picks, so there is nothing to learn.
 func _remember(name: String) -> void:
+	if name.is_empty():
+		return
 	var knew := known_moves()
 	_memory.append(name)
 	while _memory.size() > (LONG_MEMORY if _has_second_wind() else MEMORY):

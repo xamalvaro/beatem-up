@@ -14,7 +14,8 @@
 - Done: three rooms (showers, juice bar, the Doc's office), slot machines in the last two, and boxing gloves he wears. At the locked gate he says that the Doc's notes must still be in the gym. K and G keep the gear and points he has.
 - Decided by Alvaro: rooms, slot machines and the gloves; gloves that make parries better, from three options, with "durability of 7 uses"; a story hint about the notes. Approved on video: "looks good to me".
 - Chosen by Claude: the three rooms, the gloves always in one of them, 20 damage for each parry, a parry window of 16 ticks instead of 10, and the lines at the gate. The search spot beside the office door moved to a bin.
-- Evidence: `tools/test.sh`, 3025 checks, 0 failed. Random pressing with parries won 4 of 24 against a crowd with the gloves and 3 of 24 without, and 0 and 1 of 24 against Daniel.
+- Fixed after the browser check: Daniel learned the gloves hitting back as a move without a name. Now he ignores it.
+- Evidence: `tools/test.sh`, 3029 checks, 0 failed. Random pressing with parries won 4 of 24 against a crowd with the gloves and 3 of 24 without, and 0 and 1 of 24 against Daniel.
 - Not done: a hand-played run, a real gamepad.
 - Merge danger: two-way door.
 ### 2027-01-01: The Doc calls after Daniel

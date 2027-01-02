@@ -106,6 +106,12 @@ func _bosses_feel_it_too(side: int) -> void:
 	arena._strike_back()
 	_check.call(rival.health == rival.full_health - HeroMoves.glove_hit.damage, "Daniel is hurt by it, %d" % rival.health)
 	_check.call(rival.state == Zombie.State.STUNNED and not rival.is_open, "but he only staggers")
+	rival._memory.assign(["Jab", "Jab"])
+	for i in Hero.GLOVE_LIFE:
+		rival.is_open = false
+		rival.take_hit(HeroMoves.glove_hit, 1, side)
+	_check.call(rival.known_moves() == ["Jab"], "he reads %s, never the gloves" % [rival.known_moves()])
+	_check.call(rival._memory.count("") == 0, "and no hit without a name is learned")
 	arena.free()
 
 
