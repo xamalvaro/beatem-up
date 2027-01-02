@@ -6,7 +6,15 @@ extends RefCounted
 ## Where the three waves of a block start.
 const WAVE_CENTERS: Array[float] = [400.0, 740.0, 1110.0]
 
+const GYM_LENGTH := 1600.0
+## Losing to the rival starts him here, at the last wave.
+const GYM_RETRY := 810.0
+## The rival comes once the hero is this far from the end, inside the ring.
+const RING_ENTRY := 250.0
+
 var title := ""
+## Inside the gym there are no blocks, doors or hydrant. It is as long as its picture.
+var is_gym := false
 var blocks := 1
 var waves: Array[Wave] = []
 ## After losing to the Chief he tries again from this wave, which is in the
@@ -53,6 +61,22 @@ static func long_night() -> Level:
 	return level
 
 
+## Level 2: the gym he used to train in, and his old rival in the ring.
+static func old_gym() -> Level:
+	var level := Level.new()
+	level.title = "LEVEL 2"
+	level.is_gym = true
+	level.blocks = 0
+	level.waves = [
+		Wave.create(260.0, [12, 90, -200, 300], [], [1]),
+		Wave.create(540.0, [12, -60, 150, -300, 420], [], [0, 2, 4]),
+		Wave.create(800.0, [12, 80, -160, 320, -420, 520], [3], [0, 1, 5]),
+		Wave.create(1060.0, [12, -40, 120, -240, 360, -460, 560], [2, 5], [0, 1, 3, 6]),
+	]
+	level.retry_wave = 4
+	return level
+
+
 static func _first_waves() -> Array[Wave]:
 	return [
 		Wave.create(WAVE_CENTERS[0], [12, 90, -240]),
@@ -62,16 +86,16 @@ static func _first_waves() -> Array[Wave]:
 
 
 func length() -> float:
-	return blocks * StreetRun.BLOCK
+	return GYM_LENGTH if is_gym else blocks * StreetRun.BLOCK
 
 
 func last_block() -> float:
-	return length() - StreetRun.BLOCK
+	return GYM_RETRY if is_gym else length() - StreetRun.BLOCK
 
 
 ## The Chief comes once every wave is cleared and the hero gets here.
 func chief_at() -> float:
-	return length() - 60.0
+	return length() - (RING_ENTRY if is_gym else 60.0)
 
 
 func hydrant_at() -> float:

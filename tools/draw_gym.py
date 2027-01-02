@@ -219,7 +219,6 @@ class Gym(Room):
         self.box(x, 154, 336, 46, (136, 34, 44))
         for at in range(x, x + 336, 8):
             self.box(at, 154, 2, 46, (110, 26, 38))
-        self.text(x + 142, 162, "IRON BELL GYM", (255, 220, 130))
         for y, colour in ((90, RED), (101, CREAM), (112, BLUE)):
             self.box(x + 12, y - 1, 290, 4, INK)
             self.box(x + 12, y, 290, 2, colour)

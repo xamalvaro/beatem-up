@@ -13,7 +13,7 @@ signal went_down
 const SHEET_OF_HIS: Texture2D = preload("res://assets/gym/rival.png")
 const CEL_SIZE := 48
 const CEL_MIDDLE := 20
-const RIVAL_HEALTH := 420
+const RIVAL_HEALTH := 480
 ## A hit that kills anyone else takes this share, and only while he is open.
 const KILLING_SHARE := 0.125
 ## From here on he is faster and remembers longer.
@@ -36,6 +36,8 @@ const LONGEST_STUN := 26
 const HOP_TICKS := 20
 const HOP_SPEED := 3.2
 const SLIP_TICKS := 18
+## His steps stop here, so he doesn't end up inside the hero.
+const CLOSEST := 19.0
 ## Farther away than this he only slips, without punching back.
 const COUNTER_RANGE := 74.0
 const STAGGER := 34
@@ -68,7 +70,7 @@ static var PUNCHES: Dictionary[State, Punch] = {
 	# Low enough to jump over.
 	State.BODY_BLOW: Punch.new(5, 26, 5, 24, 10, Rect2(0, -17, 30, 15), 2.6),
 	State.UPPERCUT: Punch.new(6, 34, 6, 36, 15, Rect2(-2, -46, 24, 42), 2.4),
-	State.COUNTER: Punch.new(4, 16, 5, 30, 13, Rect2(0, -28, 29, 24), 3.6),
+	State.COUNTER: Punch.new(4, 16, 5, 30, 12, Rect2(0, -28, 29, 24), 3.6),
 }
 ## He repeats these in order, so the player can learn them back.
 const PLAN: Array[Array] = [
@@ -93,6 +95,7 @@ var _combo := 0
 var _combo_left := 0
 var _flinch_left := 0
 var _wants_to_taunt := false
+var _hero_x := 0.0
 
 
 func _init() -> void:
@@ -232,6 +235,7 @@ func wash_away() -> void:
 
 
 func tick(hero: Hero, may_attack: bool, in_front: bool) -> void:
+	_hero_x = hero.position.x
 	if hitstop == 0:
 		_combo_left = maxi(_combo_left - 1, 0)
 		_flinch_left = maxi(_flinch_left - 1, 0)
@@ -266,7 +270,9 @@ func _hunt(hero: Hero, may_attack: bool, _in_front: bool) -> void:
 func _tick_own_state() -> void:
 	match state:
 		State.SLIP:
-			if _state_tick >= SLIP_TICKS:
+			if _state_tick >= SLIP_TICKS and absf(_hero_x - position.x) > COUNTER_RANGE:
+				_recover()
+			elif _state_tick >= SLIP_TICKS:
 				_punches_left = [State.COUNTER]
 				_throw_next()
 		State.HOP:
@@ -286,6 +292,8 @@ func _tick_punch() -> void:
 	var tick := _state_tick - _windup_ticks()
 	if tick == 0:
 		velocity.x = punch.leap * facing
+	elif tick > 0 and absf(_hero_x - position.x) < CLOSEST:
+		velocity.x = 0.0
 	elif tick >= punch.strike + punch.follow:
 		if _punches_left:
 			_throw_next()

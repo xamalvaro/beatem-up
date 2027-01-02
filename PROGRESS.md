@@ -10,6 +10,13 @@
 - Scope: https://claude.ai/artifact/Q39274NZE4pncKSpULsE9Y
 
 ## Log (newest first)
+### 2027-01-01: Old Gym, first part (not finished)
+- Done: the gym, the Boxer zombie with his guard up, and the rival who reads the hero's habits. `Level.old_gym()` plays from the lockers to the ring. The game doesn't lead there yet.
+- Decided by Alvaro: the rival, the Boxer, a puzzle with weights that lift a gate, and his old boxing moves as the new moves, each from three options.
+- Chosen by Claude: the rival reads a move after 2 hits in his last 7, a parried counter opens him, one-hit kills work only then, and he gets faster at half health.
+- Evidence: `tools/test.sh`. In simulated fights with the rival, repeating one move without parrying never won, nor did pressing at random (0 of 24). Mixing moves won 3 to 4 of 12, and 11 of 12 with some parries.
+- Not done: the new moves, the puzzle, scenes before and after the rival, a hand-played run.
+- Merge danger: two-way door.
 ### 2027-01-01: The Doc enters the story
 - Decided by Alvaro: the villain of the whole story is the hero's old boxing doctor, whose "vitamins" made the hero immune.
 - Intro: the Doc hands him a green vial before the fight, watches it with his notes, and walks out calmly while the ring burns.

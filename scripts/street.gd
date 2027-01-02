@@ -28,7 +28,7 @@ var run: StreetRun
 ## Makes the level for every new run.
 var make_level := Level.first
 var _camera := Camera2D.new()
-var _backdrop := StreetBackdrop.new()
+var _backdrop: StreetBackdrop
 var _room_backdrop := RoomBackdrop.new()
 var _open_doors: OpenDoors
 var _hydrant: Hydrant
@@ -72,6 +72,7 @@ var _ending: VialSceneView
 func _ready() -> void:
 	# Read each key the moment it changes instead of once per drawn frame.
 	Input.use_accumulated_input = false
+	_backdrop = GymBackdrop.new() if make_level.call().is_gym else StreetBackdrop.new()
 	add_child(_backdrop)
 	add_child(_room_backdrop)
 	var dark_layer := CanvasLayer.new()
@@ -335,6 +336,7 @@ func _start_run() -> void:
 	_backdrop.add_child(_open_doors)
 	_hydrant = Hydrant.new()
 	_hydrant.position = Vector2(run.level.hydrant_at(), HYDRANT_Y)
+	_hydrant.visible = not run.level.is_gym
 	_backdrop.add_child(_hydrant)
 	_hud = CombatHud.new()
 	_hud.show_pot(run.pot)
@@ -387,7 +389,9 @@ func _start_run() -> void:
 	arena.hero_hurt.connect(_on_hero_hurt)
 	arena.hit_shrugged_off.connect(_on_hit_shrugged_off)
 	arena.hit_bounced_off.connect(_on_hit_bounced_off)
+	arena.hit_blocked.connect(_on_hit_blocked)
 	run.chief_arrived.connect(_on_chief_arrived)
+	run.rival_arrived.connect(_on_rival_arrived)
 	arena.hero.parried.connect(_on_parried)
 	arena.zombie_cut.connect(_on_zombie_cut)
 	arena.axe_stuck.connect(func(at: Vector2) -> void: _blood.spray(at, arena.hero.facing, 26, 2.6))
@@ -474,6 +478,21 @@ func _on_chief_arrived(chief: Chief) -> void:
 		_hydrant.lose_hose()
 		_shake = ROAR_SHAKE)
 	chief.fell_to_his_knees.connect(func() -> void: _shake = ROAR_SHAKE)
+
+
+func _on_rival_arrived(rival: Rival) -> void:
+	_hud.show_banner("THE RIVAL", false)
+	_hud.show_rival(rival)
+	rival.slipped.connect(func(_at: Vector2) -> void: _hud.show_slipped())
+	rival.opened_up.connect(func() -> void:
+		_hud.show_big("WIDE OPEN!")
+		_shake = CHOP_SHAKE)
+	rival.went_down.connect(func() -> void: _shake = ROAR_SHAKE)
+
+
+func _on_hit_blocked(at: Vector2) -> void:
+	_sparks.burst(at, false)
+	_hud.show_blocked()
 
 
 func _on_hit_bounced_off(at: Vector2) -> void:

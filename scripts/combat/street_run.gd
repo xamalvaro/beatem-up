@@ -22,11 +22,14 @@ const DOOR_TICKS := 12
 const DOOR_REACH := 11.0
 ## Without a scene, the Chief walks in from this far outside the screen.
 const CHIEF_MARGIN := 30.0
+const GYM_AXE := 660.0
+const GYM_BULLETS := 930.0
 const BULLETS: Array[float] = [660.0, 1000.0]
 
 signal wave_started(number: int)
 signal wave_cleared(number: int)
 signal chief_arrived(chief: Chief)
+signal rival_arrived(rival: Rival)
 signal entrance_started(entrance: ChiefEntrance)
 signal ending_started(ending: VialScene)
 ## He learned a special, and its finisher.
@@ -47,6 +50,8 @@ var best_combo := 0
 var level: Level
 var waves: Array[Wave]
 var chief: Chief
+## The boss of the Old Gym.
+var rival: Rival
 ## The scene he arrives in, while it plays.
 var entrance: ChiefEntrance
 ## The scene after him, while it plays.
@@ -102,11 +107,15 @@ func _init(luck_seed := 0, p_level := Level.long_night()) -> void:
 			arena.add_axe(block * BLOCK + x)
 		for x in BULLETS:
 			arena.add_bullets(block * BLOCK + x)
-	for x in HANDGUNS:
-		arena.add_gun(Gun.handgun(), x)
-	arena.add_armor(Hero.PANTS, PANTS)
-	arena.add_armor(Hero.JACKET, JACKET)
-	arena.add_gun(Gun.rifle(), RIFLE)
+	if level.is_gym:
+		arena.add_axe(GYM_AXE)
+		arena.add_bullets(GYM_BULLETS)
+	else:
+		for x in HANDGUNS:
+			arena.add_gun(Gun.handgun(), x)
+		arena.add_armor(Hero.PANTS, PANTS)
+		arena.add_armor(Hero.JACKET, JACKET)
+		arena.add_gun(Gun.rifle(), RIFLE)
 	_open_street()
 
 
@@ -147,7 +156,7 @@ func step(frame: InputFrame) -> void:
 			retry_points = pot.points
 		if _waves_are_done:
 			if arena.hero.position.x >= level.chief_at():
-				_meet_chief()
+				_meet_boss()
 			else:
 				_use_door(frame)
 		elif arena.hero.position.x >= waves[wave_index].center:
@@ -158,6 +167,9 @@ func step(frame: InputFrame) -> void:
 		_use_door(frame)
 	elif is_in_scene():
 		pass
+	elif rival:
+		if arena.zombies.is_empty():
+			_end(State.WON)
 	elif _faces_chief:
 		if not arena.zombies.is_empty():
 			_chief_fell_at = chief.position.x
@@ -309,6 +321,16 @@ func _start_wave() -> void:
 	wave_started.emit(wave_index + 1)
 
 
+func _meet_boss() -> void:
+	if not level.is_gym:
+		_meet_chief()
+		return
+	has_met_chief = true
+	_lock_in(level.length() - VIEW / 2.0)
+	rival = arena.add_rival(view_left() + VIEW + SPAWN_MARGIN)
+	rival_arrived.emit(rival)
+
+
 ## The scene plays on every try. Whoever has seen it can skip it.
 func _meet_chief() -> void:
 	var plays_scene := level.has_entrance
@@ -374,6 +396,8 @@ func _run_wave() -> void:
 			var x := view_left() + (VIEW + SPAWN_MARGIN if next.from_right else -SPAWN_MARGIN)
 			if next.spits:
 				arena.add_spitter(x)
+			elif next.boxes:
+				arena.add_boxer(x)
 			else:
 				arena.add_zombie(x)
 			_arrived += 1

@@ -14,6 +14,8 @@ const WARNING_COLOR := Color(1.0, 0.55, 0.3)
 const SHRUGGED_OFF := "Shrugged off! Mix it up"
 const USED_TO_HIM := "Too many loose hits! Do a combo"
 const BOUNCED_OFF := "It bounced off! Parry him first"
+const BLOCKED := "His guard is up! Go low or behind"
+const SLIPPED := "He saw it coming! Parry the counter"
 const AXE_BROKE := "The axe broke!"
 
 var _combo := _label(Vector2(8, 20), 14, Color(1.0, 0.84, 0.35))
@@ -26,6 +28,7 @@ var _inputs := InputDisplay.new()
 var _axe := AxeMeter.new()
 var _bullets := BulletMeter.new()
 var _boss := BossMeter.new()
+var _rival := RivalMeter.new()
 var _pot: PotMeter
 var _banner := _centered(56, 16)
 var _finisher := _centered(26, 18)
@@ -58,6 +61,8 @@ func _init() -> void:
 	add_child(_bullets)
 	_boss.position = Vector2(36, 149)
 	add_child(_boss)
+	_rival.position = Vector2(36, 149)
+	add_child(_rival)
 	_inputs.position = Vector2(102, 6)
 	add_child(_inputs)
 	_finisher.add_theme_color_override("font_color", Color(1.0, 0.84, 0.35))
@@ -124,6 +129,18 @@ func show_boss(chief: Chief) -> void:
 	_boss.follow(chief)
 
 
+func show_rival(rival: Rival) -> void:
+	_rival.follow(rival)
+
+
+func show_blocked() -> void:
+	_warn(BLOCKED)
+
+
+func show_slipped() -> void:
+	_warn(SLIPPED)
+
+
 func show_pot(pot: ComboPot) -> void:
 	_pot = PotMeter.new(pot)
 	add_child(_pot)
@@ -168,6 +185,7 @@ func tick(combo_running: bool) -> void:
 	_warning_left = maxi(_warning_left - 1, 0)
 	_banner_left -= 1
 	_boss.tick()
+	_rival.tick()
 	_pot.tick()
 	_finisher_left = maxi(_finisher_left - 1, 0)
 	_finisher.visible = _finisher_left > 0
