@@ -63,7 +63,8 @@
 - **Stunned Chief**: what a parry does to him, longest for the charge. Only then does a one-hit kill hurt him, for an eighth of his health. Otherwise it bounces off.
 - **On fire**: the Chief from half health on. He is faster, and his chop and charge leave flames on the ground for about three seconds.
 - **Hose**: what the Chief fights with once a little over a quarter of his health is left. He tears it off the hydrant, which also puts out his fire, and can't be hurt until he has it.
-- **Lash**: a blow with the hose, from far away. The low lash can be jumped, the high one can't. A parry of either stuns him.
+- **Stagger**: what a parry does to the Chief: about half a second, enough for a few hits. **Stunned** is longer and lets one-hit kills hurt him. It happens when his charge misses and he runs into the wall.
+- **Lash**: a blow with the hose, from far away. The low lash can be jumped, the high one can't. A parry of either makes him stagger.
 - **Thrown hose**: the Chief spins the hose over his head and throws it. It holds the hero and pulls him into a punch, unless he breaks free by mashing. It can be jumped or parried.
 - **Kneel**: the beaten Chief waits on one knee, glowing, until the hero ends it with E. That special kill is his alone and earns no bandage.
 - **Points**: what he earns with combos and spends at the slot machine.

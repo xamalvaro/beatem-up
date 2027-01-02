@@ -20,8 +20,9 @@ const DOOR_AT := 82.0
 const CHIEF_AT := 142.0
 const HERO_AT := 262.0
 const HERO_SPEED := 1.75
-## A line can be tapped away after this long.
-const READ_TICKS := 24
+## A line can be tapped away after this long. Long enough that buttons still
+## being mashed from the last fight don't rush through the scene.
+const READ_TICKS := 75
 
 var beat := ""
 var beat_tick := 0
