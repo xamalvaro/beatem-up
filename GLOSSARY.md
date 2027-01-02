@@ -55,7 +55,11 @@
 - **Ambush**: two zombies that come from both sides of a room. He can't search or leave until they are dead.
 - **Sparda's Sword**: the reward for trading with the pizza trader. The buttons of the combo pick its form: sword, scythe or whip. While he has it he is Dante, and can't use other weapons or wear armor.
 - **Pull**: a hit that brings a zombie to a set distance from him instead of pushing it away.
-- **Chief**: the boss at the end of the street, after wave 12. Hits hurt him but never stop him. He chops, swings low and charges, always in the same order.
+- **Level**: one street: its length, its waves, what he learns, and how the boss arrives. Level 1 has four waves. The long night has twelve, with every combo from the start; only the tests use it now.
+- **Basics**: what he knows at the start: punches, kicks, their chains, the jump, the drop kick and the parry.
+- **Lesson**: the special he learns when a wave is cleared. Its finisher comes with it. A weapon's own combos work as soon as he holds it.
+- **Intro**: the story before level 1. **Entrance**: the scene in which the Chief arrives. In both, a tap goes to the next line and holding jump skips everything.
+- **Chief**: the boss at the end of the street, after the last wave. Hits hurt him but never stop him. He chops, swings low and charges, always in the same order.
 - **Stunned Chief**: what a parry does to him, longest for the charge. Only then does a one-hit kill hurt him, for an eighth of his health. Otherwise it bounces off.
 - **On fire**: the Chief from half health on. He is faster, and his chop and charge leave flames on the ground for about three seconds.
 - **Hose**: what the Chief fights with once a little over a quarter of his health is left. He tears it off the hydrant, which also puts out his fire, and can't be hurt until he has it.

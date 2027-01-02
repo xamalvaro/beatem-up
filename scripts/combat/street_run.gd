@@ -3,18 +3,14 @@ extends RefCounted
 ## One attempt at the street: walk, get locked in with a wave, clear it, go on.
 ## Like the Arena, it only moves when step() is called, so tests can play it.
 
-enum State { WALKING, FIGHTING, INSIDE, WON, LOST }
+enum State { WALKING, FIGHTING, INSIDE, ENTRANCE, WON, LOST }
 
 ## The same buildings come back every block, but other doors are open.
 const BLOCK := 1280.0
-const BLOCKS := 4
-const LENGTH := BLOCK * BLOCKS
 const VIEW := 320.0
 const START_X := 70.0
 const SPAWN_MARGIN := 20.0
 const MAX_SPITTERS := 3
-## Where the three waves of a block start.
-const WAVE_CENTERS: Array[float] = [400.0, 740.0, 1110.0]
 ## Every block has these. The guns and the armor lie on the first one only.
 const AXES: Array[float] = [300.0, 800.0]
 const HANDGUNS: Array[float] = [520.0, 1040.0]
@@ -22,22 +18,20 @@ const RIFLE := 920.0
 const PANTS := 700.0
 const JACKET := 870.0
 ## He holds up this long to go through a door, standing this close to it.
-## The Chief comes once every wave is cleared and the hero is at the end of the
-## street. He walks in from behind.
-const CHIEF_AT := LENGTH - 60.0
-const CHIEF_MARGIN := 30.0
-const HYDRANT_AT := LENGTH - 170.0
-## After losing to the Chief he tries again from this wave, the first of the
-## last block.
-const RETRY_WAVE := 10
-const RETRY_BLOCK := BLOCK * (BLOCKS - 1)
 const DOOR_TICKS := 12
 const DOOR_REACH := 11.0
+## Without a scene, the Chief walks in from this far outside the screen.
+const CHIEF_MARGIN := 30.0
 const BULLETS: Array[float] = [660.0, 1000.0]
 
 signal wave_started(number: int)
 signal wave_cleared(number: int)
 signal chief_arrived(chief: Chief)
+signal entrance_started(entrance: ChiefEntrance)
+## He learned a special, and its finisher.
+signal lesson_learned(special: String)
+## He holds this kind of weapon for the first time.
+signal weapon_found(kind: String)
 signal ended(won: bool)
 signal secret_found
 signal went_inside(visit: RoomVisit)
@@ -48,17 +42,18 @@ var state := State.WALKING
 var wave_index := 0
 var ticks := 0
 var best_combo := 0
-var waves: Array[Wave] = [
-	Wave.create(WAVE_CENTERS[0], [12, 90, -240]),
-	Wave.create(WAVE_CENTERS[1], [12, -36, 180, -360, 480], [2]),
-	Wave.create(WAVE_CENTERS[2], [12, -30, 90, -240, 360, -540, 660], [2, 5]),
-]
+var level: Level
+var waves: Array[Wave]
 var chief: Chief
-## What the hero had on the way to RETRY_WAVE.
+## The scene he arrives in, while it plays.
+var entrance: ChiefEntrance
+## What the hero had on the way to the retry wave.
 var retry_gear: Gear
 ## Stays true on later tries, also when he loses before he is back at him.
 var has_met_chief := false
 var rooms: Array[Room] = []
+## Off while a card still has to be shown, so the scene can't push it away.
+var may_meet_chief := true
 ## The room he is in, or null on the street.
 var visit: RoomVisit
 var _door_ticks := 0
@@ -76,22 +71,21 @@ var _arrived := 0
 
 
 ## The same seed always opens the same doors.
-func _init(luck_seed := 0) -> void:
+func _init(luck_seed := 0, p_level := Level.long_night()) -> void:
+	level = p_level
+	waves = level.waves
+	arena.hero.skills = level.skills.copy()
 	var luck := RandomNumberGenerator.new()
 	luck.seed = luck_seed
-	for block in BLOCKS:
+	for block in level.blocks:
 		rooms.append_array(Room.pick_three(luck, block))
 	var fate := RandomNumberGenerator.new()
 	fate.seed = hash([luck_seed, "trader"])
 	for room in rooms:
 		room.roll_trader(fate)
-	for block in range(1, BLOCKS):
-		for center in WAVE_CENTERS:
-			var number := waves.size() + 1
-			waves.append(Wave.crowd(block * BLOCK + center, number + 4, number / 2, 4 + (number - 1) / 4))
 	arena.hero.position.x = START_X
 	arena.combo_changed.connect(func(hits: int, _damage: int) -> void: best_combo = maxi(best_combo, hits))
-	for block in BLOCKS:
+	for block in level.blocks:
 		for x in AXES:
 			arena.add_axe(block * BLOCK + x)
 		for x in BULLETS:
@@ -112,22 +106,27 @@ func step(frame: InputFrame) -> void:
 		fight_frame = InputFrame.new()
 	elif state == State.INSIDE:
 		fight_frame = visit.step(frame)
+	elif state == State.ENTRANCE:
+		fight_frame = InputFrame.new()
+		if entrance.step(frame):
+			_end_entrance()
 	arena.step(fight_frame)
 	if state == State.WON or state == State.LOST:
 		return
 	ticks += 1
-	if _secret.tick(frame) and not _secret_is_out:
+	if state != State.ENTRANCE and _secret.tick(frame) and not _secret_is_out:
 		_drop_bazooka()
+	_notice_weapon()
 	# A trade after his gear was kept counts too, or another try would undo it.
 	if retry_gear and arena.hero.has_sparda and not retry_gear.has_sparda:
 		retry_gear = Gear.of(arena.hero)
 	if arena.hero.state == Hero.State.KNOCKED_OUT:
 		_end(State.LOST)
 	elif state == State.WALKING:
-		if not retry_gear and wave_index == RETRY_WAVE - 1 and arena.hero.position.x >= RETRY_BLOCK:
+		if not retry_gear and wave_index == level.retry_wave - 1 and arena.hero.position.x >= level.last_block():
 			retry_gear = Gear.of(arena.hero)
 		if _waves_are_done:
-			if arena.hero.position.x >= CHIEF_AT:
+			if arena.hero.position.x >= level.chief_at():
 				_meet_chief()
 			else:
 				_use_door(frame)
@@ -137,6 +136,8 @@ func step(frame: InputFrame) -> void:
 			_use_door(frame)
 	elif state == State.INSIDE:
 		_use_door(frame)
+	elif state == State.ENTRANCE:
+		pass
 	elif chief:
 		if arena.zombies.is_empty():
 			_end(State.WON)
@@ -221,7 +222,14 @@ func view_left() -> float:
 	if _screen_locked:
 		return _locked_center - VIEW / 2.0
 	var hero := arena.hero
-	return clampf(hero.position.x + hero.facing * 20.0 - VIEW / 2.0, _street_start, LENGTH - VIEW)
+	return clampf(hero.position.x + hero.facing * 20.0 - VIEW / 2.0, _street_start, level.length() - VIEW)
+
+
+func _notice_weapon() -> void:
+	var hero := arena.hero
+	var kind := Skills.GUN if hero.gun else Skills.AXE if hero.has_axe else ""
+	if kind != "" and hero.skills.find_weapon(kind):
+		weapon_found.emit(kind)
 
 
 ## Goes straight to the pizza trader, with something to trade.
@@ -236,25 +244,27 @@ func skip_to_trader(scene: SwordScene.Kind) -> void:
 func skip_to_chief() -> void:
 	_waves_are_done = true
 	wave_index = waves.size() - 1
-	_put_hero(CHIEF_AT - VIEW / 2.0)
+	for special: String in level.lessons.values():
+		arena.hero.skills.learn(special)
+	_put_hero(level.chief_at() - VIEW / 2.0)
 
 
 func can_retry() -> bool:
 	return state == State.LOST and has_met_chief and retry_gear != null
 
 
-## Goes on from a run that he lost: at RETRY_WAVE, with the gear he had there.
+## Goes on from a run that he lost: at the retry wave, with the gear he had there.
 ## The street behind him is closed, or he could collect all of it again.
 func retry(lost: StreetRun) -> void:
 	retry_gear = lost.retry_gear
 	has_met_chief = true
 	ticks = lost.ticks
 	best_combo = lost.best_combo
-	wave_index = RETRY_WAVE - 1
-	_street_start = RETRY_BLOCK
+	wave_index = level.retry_wave - 1
+	_street_start = level.last_block()
 	_open_street()
 	retry_gear.give_to(arena.hero)
-	_put_hero(RETRY_BLOCK + START_X)
+	_put_hero(level.last_block() + START_X)
 
 
 func _start_wave() -> void:
@@ -264,11 +274,31 @@ func _start_wave() -> void:
 	wave_started.emit(wave_index + 1)
 
 
+## The scene plays once. On another try he walks in, so the fight starts sooner.
 func _meet_chief() -> void:
+	var plays_scene := level.has_entrance and not has_met_chief
+	if plays_scene and not (may_meet_chief and arena.hero.is_at_rest()):
+		return
 	has_met_chief = true
-	_lock_in(LENGTH - VIEW / 2.0)
-	chief = arena.add_chief(view_left() - CHIEF_MARGIN)
-	chief.hydrant_x = HYDRANT_AT
+	_lock_in(level.length() - VIEW / 2.0)
+	if not plays_scene:
+		_add_chief(view_left() - CHIEF_MARGIN)
+		return
+	state = State.ENTRANCE
+	entrance = ChiefEntrance.new(arena.hero, view_left())
+	entrance_started.emit(entrance)
+
+
+func _end_entrance() -> void:
+	entrance = null
+	state = State.FIGHTING
+	_add_chief(view_left() + ChiefEntrance.CHIEF_AT)
+	chief.facing = 1
+
+
+func _add_chief(x: float) -> void:
+	chief = arena.add_chief(x)
+	chief.hydrant_x = level.hydrant_at()
 	chief_arrived.emit(chief)
 
 
@@ -303,6 +333,9 @@ func _spitters_alive() -> int:
 
 func _clear_wave() -> void:
 	wave_cleared.emit(wave_index + 1)
+	var lesson: String = level.lessons.get(wave_index + 1, "")
+	if lesson != "" and arena.hero.skills.learn(lesson):
+		lesson_learned.emit(lesson)
 	if wave_index == waves.size() - 1:
 		_waves_are_done = true
 	else:
@@ -314,7 +347,7 @@ func _clear_wave() -> void:
 func _open_street() -> void:
 	_screen_locked = false
 	arena.left_wall = _street_start + Arena.EDGE
-	arena.right_wall = LENGTH - Arena.EDGE
+	arena.right_wall = level.length() - Arena.EDGE
 
 
 func _end(how: State) -> void:

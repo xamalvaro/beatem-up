@@ -10,6 +10,8 @@ var _armor: Array[String] = []
 var _bandages := 0
 var _bag_bullets := 0
 var has_sparda := false
+## What he had learned by then.
+var skills := Skills.everything()
 
 
 static func of(hero: Hero) -> Gear:
@@ -24,11 +26,13 @@ static func of(hero: Hero) -> Gear:
 	gear._bandages = hero.bandages
 	gear._bag_bullets = hero.bag_bullets
 	gear.has_sparda = hero.has_sparda
+	gear.skills = hero.skills.copy()
 	return gear
 
 
 ## For a hero who carries nothing yet. It can be given more than once.
 func give_to(hero: Hero) -> void:
+	hero.skills = skills.copy()
 	if has_sparda:
 		hero.take_sparda()
 	hero.armor = _armor.duplicate()

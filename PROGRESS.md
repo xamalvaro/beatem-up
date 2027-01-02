@@ -2,13 +2,21 @@
 
 ## Now
 - Runs in: Claude Projects
-- In progress: PR 18 (guns, bag, special kills, rooms, 12 waves), waiting for Alvaro to try it and merge
-- Not picked yet from the QA sweep: no pause when the window loses focus, KICK! prompt without a button
-- Next up: the pizza trader and Sparda's Sword inside the rooms (storyboards first), then puzzles
+- In progress: level 1 with its story, waiting for Alvaro to see the video and merge
+- Not picked yet from the QA sweep: KICK! prompt without a button
+- Later, not started: a point counter and slot machine (mock-ups first), puzzles, and training, endless and story modes
+- Test shortcuts to remove before a release: P (`test_trader`) and O (`test_chief`)
 - Final polish: not yet
 - Scope: https://claude.ai/artifact/Q39274NZE4pncKSpULsE9Y
 
 ## Log (newest first)
+### 2027-01-01: Level 1 with its story
+- Done: start screen, pause menu (Esc or Start, and by itself when the window loses focus or the gamepad disconnects), an intro, a level of four waves, the Chief's entrance, and combos that are learned: one special with its finisher after each wave, and a weapon's combos with the weapon.
+- Decided by Alvaro: the order, story unlocks, one special per wave, the amateur boxer, the Chief after wave 4, and the lines of the scene. Claude's choices, easy to change: the Chief once saved him from a burning ring, the fire engine, the order shove, spinning sweep, flying kick, uppercut, and losing to the Chief restarts at wave 4 without the scene.
+- Name: Alvaro picked "Dumpster Fire". Not checked yet: whether someone else already uses it.
+- Evidence: tests for both scenes (untouched, mashed and skipped), every lesson both ways, the pause and the next try. In 12 simulated runs, random pressing reached the Chief once and never won, and a player who used what he learned reached him 9 times.
+- Merge danger: two-way door, only the game. The twelve waves are kept as `Level.long_night()`.
+
 ### 2026-12-28: He can leave a room from the wall
 - Done: walking left until the wall stopped him put him 1 px out of the exit's reach, so holding up did nothing (found by Alvaro after the pizza trade, but it was true in every room). The whole left end now counts.
 - Evidence: every room's test now walks to the wall before leaving.

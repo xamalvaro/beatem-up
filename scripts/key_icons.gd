@@ -11,8 +11,8 @@ const RED := Color("ff6a4d")
 const GREEN := Color("8fe08a")
 const VIOLET := Color("c79bff")
 const COLORS: Dictionary[String, Color] = {"S": BLUE, "D": RED, "E": GREEN, "T": GREEN, "A": VIOLET, "F": VIOLET, "Q": GREEN}
-const KEYBOARD: Dictionary[String, String] = {"J": "SPACE", "TAB": "TAB"}
-const GAMEPAD: Dictionary[String, String] = {"S": "X", "D": "Y", "J": "A", "E": "B", "T": "RB", "A": "LB", "TAB": "BACK", "R": "START", "F": "RT", "Q": "LT", "I": "RS"}
+const KEYBOARD: Dictionary[String, String] = {"J": "SPACE", "TAB": "TAB", "ESC": "ESC"}
+const GAMEPAD: Dictionary[String, String] = {"S": "X", "D": "Y", "J": "A", "E": "B", "T": "RB", "A": "LB", "TAB": "BACK", "ESC": "START", "F": "RT", "Q": "LT", "I": "RS"}
 const GAP := 0.13
 const ARROWS: Dictionary[String, Vector2i] = {
 	"r": Vector2i(1, 0), "dr": Vector2i(1, 1), "d": Vector2i(0, 1), "dl": Vector2i(-1, 1),
@@ -21,9 +21,20 @@ const ARROW_SHAPE: Array[Vector2] = [
 	Vector2(-0.3, -0.1), Vector2(0.0, -0.1), Vector2(0.0, -0.29), Vector2(0.32, 0.0),
 	Vector2(0.0, 0.29), Vector2(0.0, 0.1), Vector2(-0.3, 0.1)]
 
+## The same as the dead zone of the actions.
+const STICK_MOVED := 0.4
+
 ## Set by whichever the player touched last.
 static var for_gamepad := false
 static var bold: Font = _bold()
+
+
+## Call with every input, so the pictures match what the player is holding.
+static func notice(event: InputEvent) -> void:
+	if event is InputEventKey:
+		for_gamepad = false
+	elif event is InputEventJoypadButton or event is InputEventJoypadMotion and absf(event.axis_value) > STICK_MOVED:
+		for_gamepad = true
 
 
 static func arrow_for(direction: Vector2i) -> String:
