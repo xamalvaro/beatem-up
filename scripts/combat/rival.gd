@@ -165,7 +165,7 @@ func known_moves() -> Array[String]:
 func slips(hit: Hit) -> bool:
 	if is_open or not is_alive() or state == State.QUAKE:
 		return false
-	return hit.kills or not _is_staggered and _memory.count(hit.title) >= KNOWN_AFTER
+	return hit.kills and not hit.is_knockout or not _is_staggered and _memory.count(hit.title) >= KNOWN_AFTER
 
 
 ## Near enough he parries the blow. Kicks that kill and shots he slips.
@@ -244,7 +244,7 @@ func get_parried(away: int) -> void:
 func damage_from(hit: Hit, damage: int) -> int:
 	if not hit.kills:
 		return damage
-	return ceili(full_health * KILLING_SHARE) if is_open else 0
+	return ceili(full_health * KILLING_SHARE) if is_open or hit.is_knockout else 0
 
 
 func take_hit(hit: Hit, damage: int, away: int) -> void:

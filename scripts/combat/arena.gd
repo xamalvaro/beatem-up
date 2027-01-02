@@ -264,8 +264,8 @@ func _offer_weapon() -> void:
 	for pickup in near:
 		if best == null or best == _just_dropped or (pickup != _just_dropped and _gap_to(pickup) < _gap_to(best)):
 			best = pickup
-	# Sparda's Sword takes both hands, for good.
-	if hero.has_sparda:
+	# Sparda's Sword takes both hands, and so do the coach's gloves.
+	if hero.is_transformed():
 		best = null
 	for pickup in near:
 		pickup.set("in_reach", pickup == best)
@@ -304,7 +304,7 @@ func _pick_up_supplies() -> void:
 			bullet_boxes.pop_at(i).queue_free()
 	for i in range(armor.size() - 1, -1, -1):
 		armor[i].tick()
-		if not hero.has_sparda and armor[i].is_touching(hero):
+		if not hero.is_transformed() and armor[i].is_touching(hero):
 			hero.wear(armor[i].id)
 			armor.pop_at(i).queue_free()
 

@@ -28,6 +28,8 @@ func _physics_process(_delta: float) -> void:
 		_leave_for(_test_gym.bind(true, false))
 	if Input.is_action_just_pressed("test_gate"):
 		_leave_for(_test_gym.bind(false, true))
+	if Input.is_action_just_pressed("test_coach"):
+		_leave_for(_test_coach)
 	var is_leaving := _next.is_valid()
 	_dark.modulate.a = move_toward(_dark.modulate.a, 1.0 if is_leaving else 0.0, FADE)
 	if is_leaving and _dark.modulate.a == 1.0:
@@ -82,13 +84,18 @@ func _test_gym(at_the_boss: bool, at_the_gate: bool) -> void:
 	_show_gym(gear, points, at_the_boss, at_the_gate)
 
 
+func _test_coach() -> void:
+	_show_gym(null, 0, false, false, true)
+
+
 ## Level 2. He keeps what he had at the end of level 1.
-func _show_gym(gear: Gear, points: int, at_the_boss: bool, at_the_gate := false) -> void:
+func _show_gym(gear: Gear, points: int, at_the_boss: bool, at_the_gate := false, at_the_coach := false) -> void:
 	var street := STREET.instantiate()
 	street.make_level = Level.old_gym
 	street.start_gear = gear
 	street.start_points = points
 	street.starts_at_boss = at_the_boss
 	street.starts_at_gate = at_the_gate
+	street.starts_at_coach = at_the_coach
 	street.quit.connect(_leave_for.bind(_show_title))
 	_show(street)

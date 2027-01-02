@@ -16,6 +16,7 @@ const HELP: Dictionary[String, String] = {
 	"ray": "Washes away everyone in the line. %d of %d shots left, and it can't be loaded.",
 	"bazooka": "One rocket for everyone around where it lands.",
 	"sparda": "It takes both hands: no other weapons and no armor. Never breaks.",
+	"coach": "Fists only: no weapons and no armor. Good boxing fills the KO Meter.",
 	"bandages": "Heals about a third. Takes a second, and a hit interrupts it.",
 	"bullets": "They load any gun by themselves. A rifle shot takes two."}
 
@@ -98,7 +99,9 @@ func _places() -> Array[Place]:
 	places.append(_place(0, 172, weapons[0]))
 	if _hero.has_sparda:
 		places[0].supply = "sparda"
-	var pockets := 0 if _hero.has_sparda else _hero.small_room()
+	elif _hero.has_coach:
+		places[0].supply = "coach"
+	var pockets := 0 if _hero.is_transformed() else _hero.small_room()
 	for i in pockets:
 		places.append(_place(i, 316, weapons[1 + i]))
 		places[-1].from_pants = i >= Hero.SMALL_ROOM
@@ -124,8 +127,8 @@ func _draw_page() -> void:
 	_box(Rect2(80, 108, 1120, 480), false)
 	_draw_armor()
 	_draw_him(Rect2(440, 144, 210, 408))
-	_write("On his back", Vector2(RIGHT, 162), 18, SOFT)
-	if not _hero.has_sparda:
+	_write("On his hands" if _hero.has_coach else "On his back", Vector2(RIGHT, 162), 18, SOFT)
+	if not _hero.is_transformed():
 		_write("On his hips", Vector2(RIGHT, 306), 18, SOFT)
 	_write("Supplies, as many as he finds", Vector2(RIGHT, 450), 18, SOFT)
 	var places := _places()
@@ -146,13 +149,13 @@ func _draw_armor() -> void:
 		if on and ARMOR[i][0] == Hero.GLOVES:
 			_write_right(str(_hero.glove_uses), box.end - Vector2(12, 10))
 		_write(ARMOR[i][1], box.position + Vector2(114, 44), 20, TEXT if on else KeyIcons.QUIET)
-		_write(ARMOR[i][2] if on else "not with the sword" if _hero.has_sparda else "not found yet", box.position + Vector2(114, 70), 16, SOFT, ThemeDB.fallback_font)
+		_write(ARMOR[i][2] if on else "not with the sword" if _hero.has_sparda else "not with these gloves" if _hero.has_coach else "not found yet", box.position + Vector2(114, 70), 16, SOFT, ThemeDB.fallback_font)
 
 
 func _draw_him(box: Rect2) -> void:
 	_canvas.draw_rect(box, Color("0b0b20c0"))
 	_canvas.draw_rect(box, CARD_EDGE, false, 2.0)
-	var cel := Cel.at(HeroMoves.idle, _tick, true)
+	var cel := Cel.at(CoachMoves.idle if _hero.has_coach else HeroMoves.idle, _tick, true)
 	_canvas.draw_set_transform(Vector2(box.get_center().x, box.end.y - 50), 0.0, Vector2(9, 9))
 	_hero.draw_look(_canvas, cel)
 	_canvas.draw_set_transform(Vector2.ZERO)
@@ -170,6 +173,9 @@ func _draw_place(place: Place, chosen: bool) -> void:
 			_write("IN USE", place.box.position + Vector2(8, 20), 14, GOLD)
 	elif place.supply == "sparda":
 		WeaponPictures.draw_sparda(_canvas, middle, 1.5)
+		_write("IN USE", place.box.position + Vector2(8, 20), 14, GOLD)
+	elif place.supply == "coach":
+		_draw_picture(CoachMoves.GLOVES, Rect2(0, 0, 16, 12), middle - Vector2(40, 30), 5.0)
 		_write("IN USE", place.box.position + Vector2(8, 20), 14, GOLD)
 	elif place.supply == "bandages" and _hero.bandages > 0:
 		_draw_picture(WeaponPictures.BANDAGE, Rect2(6, 2, 22, 22), middle - Vector2(33, 36), 3.0)
@@ -199,7 +205,7 @@ func _draw_help(place: Place) -> void:
 		if gun and not gun.is_bazooka:
 			help = help % [gun.bullets, gun.capacity]
 	elif place.supply != "":
-		title = "Sparda's Sword" if place.supply == "sparda" else place.supply.capitalize()
+		title = "Sparda's Sword" if place.supply == "sparda" else "The Coach's Gloves" if place.supply == "coach" else place.supply.capitalize()
 		help = HELP[place.supply]
 	_write(title, Vector2(100, 634), 24, TEXT)
 	_write(help, Vector2(100, 666), 19, SOFT, ThemeDB.fallback_font)

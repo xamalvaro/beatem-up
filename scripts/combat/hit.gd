@@ -15,6 +15,8 @@ var push := 1.0
 var launch := Vector2.ZERO
 ## Takes all of the target's health, however long the combo is.
 var kills := false
+## From a full KO Meter. Bosses feel it at any time, not only while they are open.
+var is_knockout := false
 ## Stops at the nearest target instead of going through a crowd.
 var one_target := false
 var both_sides := false

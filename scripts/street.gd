@@ -37,6 +37,8 @@ var start_points := 0
 var starts_at_boss := false
 ## For testing: the first run starts at the gate to the ring, with every wave beaten.
 var starts_at_gate := false
+## For testing: the first run starts in a room with the coach.
+var starts_at_coach := false
 var _camera := Camera2D.new()
 var _backdrop: StreetBackdrop
 var _room_backdrop := RoomBackdrop.new()
@@ -57,6 +59,8 @@ var _sparks: HitSparks
 var _blood: Blood
 var _finisher_effects: FinisherEffects
 var _sparda_effects: SpardaEffects
+var _coach_effects: CoachEffects
+var _coach: CoachView
 var _struggle: StrugglePrompt
 var _parry_meter: ParryMeter
 var _gun_effects: GunEffects
@@ -119,6 +123,8 @@ func _ready() -> void:
 	if starts_at_boss:
 		run.skip_to_chief()
 		_show_place()
+	elif starts_at_coach:
+		run.skip_to_coach()
 	elif starts_at_gate:
 		run.skip_to_gate()
 		_show_place()
@@ -206,6 +212,10 @@ func _physics_process(_delta: float) -> void:
 	_finisher_effects.tick()
 	_sparda_effects.tick()
 	_shake = maxf(_shake, _sparda_effects.floor_shake)
+	_coach_effects.tick()
+	_shake = maxf(_shake, _coach_effects.shake)
+	_coach.tick()
+	_shake = maxf(_shake, _coach.shake)
 	_sword_scene.tick()
 	_broken_screen.tick()
 	_shake = maxf(_shake, _sword_scene.shake)
@@ -221,8 +231,8 @@ func _physics_process(_delta: float) -> void:
 		_thought.tick()
 	_speech.tick(run.skip_share())
 	_hud.visible = not run.is_in_scene()
-	_backdrop.modulate = _sparda_effects.light()
-	_room_backdrop.modulate = _sparda_effects.light() * _sword_scene.light
+	_backdrop.modulate = _sparda_effects.light() * _coach_effects.light()
+	_room_backdrop.modulate = _backdrop.modulate * _sword_scene.light * _coach.light
 	_struggle.tick()
 	_parry_meter.tick()
 	_gun_effects.tick()
@@ -269,6 +279,12 @@ func _move_closer() -> void:
 	if _rival_entrance.closeness > 0.0:
 		_zoom(1.0 + _rival_entrance.closeness, _rival_entrance.close_to())
 		return
+	if _coach.closeness > 0.0:
+		_zoom(1.0 + _coach.closeness, _coach.close_to())
+		return
+	if _coach_effects.closeness > 0.005:
+		_zoom(1.0 + _coach_effects.closeness, _coach_effects.close_to)
+		return
 	var in_scene := _sword_scene.closeness > 0.0
 	var zoom := 1.0 + (_sword_scene.closeness if in_scene else _sparda_effects.closeness)
 	_zoom(zoom, _sword_scene.close_to() if in_scene else _sparda_effects.close_to)
@@ -291,7 +307,7 @@ func _tick_move_list() -> void:
 
 func _open_move_list() -> void:
 	var hero := run.arena.hero
-	_move_list.open(hero.has_sparda, hero.skills, run.level)
+	_move_list.open(MoveListScreen.secret_page_of(hero), hero.skills, run.level)
 
 
 func _open_pause() -> void:
@@ -421,6 +437,12 @@ func _start_run(brings_gear := true) -> void:
 	arena.add_child(_finisher_effects)
 	_sparda_effects = SpardaEffects.new(arena)
 	arena.add_child(_sparda_effects)
+	_coach_effects = CoachEffects.new(arena)
+	arena.add_child(_coach_effects)
+	_coach = CoachView.new(run)
+	arena.add_child(_coach)
+	# Behind everyone who fights.
+	arena.move_child(_coach, 0)
 	_sword_scene = SwordSceneView.new(run)
 	arena.add_child(_sword_scene)
 	_room_backdrop.material = _sword_scene.gray
@@ -470,6 +492,8 @@ func _start_run(brings_gear := true) -> void:
 	arena.axe_stuck.connect(func(at: Vector2) -> void: _blood.spray(at, arena.hero.facing, 26, 2.6))
 	arena.hero.axe_kicked_free.connect(func() -> void: _blood.spray(_wound(), arena.hero.facing, 34, 3.2))
 	arena.hero.axe_worn.connect(_hud.show_axe)
+	arena.hero.ko_changed.connect(_hud.show_ko)
+	arena.hero.shook_off.connect(func(at: Vector2) -> void: _sparks.ring(at))
 	arena.hero.gloves_worn.connect(_hud.show_gloves)
 	arena.hero.gloves_torn.connect(_hud.show_gloves_tore)
 	arena.hero.axe_broke.connect(_on_axe_broke)
@@ -507,6 +531,7 @@ func _on_went_inside(visit: RoomVisit) -> void:
 		_room_backdrop.queue_redraw())
 	_sword_scene.forget()
 	visit.scene_started.connect(_on_scene_started)
+	visit.coaching_started.connect(_coach.play)
 	visit.prize_dropped.connect(_room_prompt.tell_prize)
 	visit.paid_back.connect(_room_prompt.tell_paid_back)
 	visit.ambushed.connect(func() -> void: _hud.show_banner("AMBUSH!", false))

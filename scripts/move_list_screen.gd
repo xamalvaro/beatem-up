@@ -1,20 +1,22 @@
 class_name MoveListScreen
 extends MenuScreen
-## The move list: five pages of moves, and one more for Sparda's Sword, each played by the hero next to its keys.
+## The move list: five pages of moves, and one more for Sparda's Sword or the coach's gloves, each played by the hero next to its keys.
 
-const PAGES: Array[String] = ["MOVES", "COMBOS", "BOXING", "AXE", "GUNS", "SPARDA'S SWORD"]
+const PAGES: Array[String] = ["MOVES", "COMBOS", "BOXING", "AXE", "GUNS", "SPARDA'S SWORD", "KO METER"]
 const HINTS: Array[String] = [
 	"Hold down to crouch. Grabbed? Mash any button to break free.",
 	"Zombies shrug off repeats and loose hits. Do chains and specials.",
 	"Bare hands only: put the axe or gun away first.",
 	"It breaks after 10 hits. Dripping blood? The next hit sticks: kick.",
 	"Shots alone won't save you: mix them into combos.",
-	"The buttons pick its form. End any combo with a finisher. No other weapons and no armor."]
+	"The buttons pick its form. End any combo with a finisher. No other weapons and no armor.",
+	"Combos, parries and blows he takes fill the meter. Mashing adds nothing. When it's full, any special is a knockout."]
 const BOXING_PAGE := 2
 const AXE_PAGE := 3
 const GUN_PAGE := 4
 const LAST_PAGE := GUN_PAGE
 const SPARDA_PAGE := 5
+const COACH_PAGE := 6
 const POWER: Array[Array] = [["2 hits", 0.66, "x2"], ["3 hits", 0.83, "x2.5"], ["4 hits", 1.0, "x3"]]
 const TAB_COLOR := Color("d63030")
 ## Skips most of the first rest, so something moves right away.
@@ -28,7 +30,8 @@ const GAP := 14.0
 const AXE_ROOM := 152.0
 
 var page := 0
-var _has_sparda := false
+## The page of what he turned into, or -1.
+var _secret_page := -1
 ## What he has learned. Null shows everything.
 var _skills: Skills
 var _level: Level
@@ -37,14 +40,14 @@ var _tick := FIRST_TICK
 var _gun := Gun.handgun()
 
 
-## Opens on the sword's page while he has it.
-func open(has_sparda := false, skills: Skills = null, level: Level = null) -> void:
+## Opens on the secret page while he has the sword or the coach's gloves.
+func open(secret_page := -1, skills: Skills = null, level: Level = null) -> void:
 	visible = true
 	_skills = skills
 	_level = level
-	if has_sparda != _has_sparda:
-		page = SPARDA_PAGE if has_sparda else 0
-	_has_sparda = has_sparda
+	if secret_page != _secret_page:
+		page = maxi(secret_page, 0)
+	_secret_page = secret_page
 	_tick = FIRST_TICK
 	_canvas.queue_redraw()
 
@@ -58,12 +61,21 @@ func read_buttons() -> bool:
 
 func turn_page(by: int) -> void:
 	if by != 0:
-		page = clampi(page + by, 0, _last_page())
+		var pages := _pages()
+		page = pages[clampi(pages.find(page) + by, 0, pages.size() - 1)]
 		_tick = FIRST_TICK
 
 
-func _last_page() -> int:
-	return SPARDA_PAGE if _has_sparda else LAST_PAGE
+func _pages() -> Array[int]:
+	var pages: Array[int] = []
+	pages.assign(range(LAST_PAGE + 1))
+	if _secret_page >= 0:
+		pages.append(_secret_page)
+	return pages
+
+
+static func secret_page_of(hero: Hero) -> int:
+	return SPARDA_PAGE if hero.has_sparda else COACH_PAGE if hero.has_coach else -1
 
 
 func tick() -> void:
@@ -93,13 +105,15 @@ func _draw_page() -> void:
 			_draw_guns()
 			_lock_page(Skills.GUN, "Pick up a gun to learn these")
 		SPARDA_PAGE:
-			_draw_sparda()
+			_draw_secret(MoveList.SPARDA_COMBOS, MoveList.SPARDA_FINISHERS, 1.5, SpardaMoves.ready_at(SpardaMoves.READY_TICKS))
+		COACH_PAGE:
+			_draw_secret(MoveList.COACH_COMBOS, MoveList.COACH_KNOCKOUTS, 3.0, CoachMoves.idle[0])
 	_draw_footer()
 
 
 func _draw_header() -> void:
 	var x := LEFT
-	for i in _last_page() + 1:
+	for i in _pages():
 		var wide := KeyIcons.bold.get_string_size(PAGES[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 40.0
 		if i == page:
 			_canvas.draw_rect(Rect2(x, 26, wide, 42), TAB_COLOR)
@@ -126,7 +140,7 @@ func _draw_footer() -> void:
 	x = maxf(x, 1052.0) if KeyIcons.for_gamepad else x + 14.0
 	x += KeyIcons.draw_key(_canvas, "TAB", Vector2(x, 652), 34) + 8.0
 	_write("open / close", Vector2(x, 676), 18, SOFT)
-	_write("For testing: P goes to the pizza trader, O to the Chief, G to the gym's gate, K to Daniel, and L to a slot machine with 5,000 points.", Vector2(LEFT, 708), 16, SOFT, ThemeDB.fallback_font)
+	_write("For testing: P goes to the pizza trader, O to the Chief, G to the gym's gate, C to the coach, K to Daniel, and L to a slot machine with 5,000 points.", Vector2(LEFT, 708), 16, SOFT, ThemeDB.fallback_font)
 
 
 func _draw_special_action(entry: Dictionary, cels: Array[Cel], card: Rect2) -> void:
@@ -197,10 +211,10 @@ func _draw_guns() -> void:
 		_write(note[3], box.position + Vector2(36 + wide, 135), 18, SOFT, ThemeDB.fallback_font)
 
 
-func _draw_sparda() -> void:
+func _draw_secret(combos: Array[Dictionary], finishers: Array[Dictionary], zoom: float, rest: Cel) -> void:
 	var size := Vector2((WIDE - 2.0 * GAP) / 3.0, 235)
 	for row in 2:
-		var entries := MoveList.SPARDA_COMBOS if row == 0 else MoveList.SPARDA_FINISHERS
+		var entries := combos if row == 0 else finishers
 		for i in entries.size():
 			var entry := entries[i]
 			var card := Rect2(Vector2(LEFT, TOP) + Vector2(i, row) * (size + Vector2(GAP, GAP)), size)
@@ -212,13 +226,12 @@ func _draw_sparda() -> void:
 			for id: String in entry.moves:
 				var move := HeroMoves.named(id)
 				cels += move.startup + move.active + move.recovery
-			var cel := MoveLoop.play(cels, _tick, SpardaMoves.ready_at(SpardaMoves.READY_TICKS))
-			_draw_sword_cel(cel, card.position + Vector2(size.x * 0.46, 196))
+			_draw_secret_cel(MoveLoop.play(cels, _tick, rest), card.position + Vector2(size.x * 0.46, 196), zoom)
 
 
-func _draw_sword_cel(cel: Cel, feet: Vector2) -> void:
+func _draw_secret_cel(cel: Cel, feet: Vector2, zoom: float) -> void:
 	var size := Vector2(cel.size, cel.size)
-	var place := Rect2(feet + Vector2(-cel.middle, cel.below - cel.size) * 1.5, size * 1.5)
+	var place := Rect2(feet + Vector2(-cel.middle, cel.below - cel.size) * zoom, size * zoom)
 	_canvas.draw_texture_rect_region(cel.sheet, place, Rect2(Vector2(cel.column, cel.row) * cel.size, size))
 
 

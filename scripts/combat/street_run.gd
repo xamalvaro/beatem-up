@@ -115,6 +115,10 @@ func _init(luck_seed := 0, p_level := Level.long_night()) -> void:
 	fate.seed = hash([luck_seed, "trader"])
 	for room in rooms:
 		room.roll_trader(fate)
+	var chance := RandomNumberGenerator.new()
+	chance.seed = hash([luck_seed, "coach"])
+	for room in rooms:
+		room.roll_coach(chance)
 	var care := RandomNumberGenerator.new()
 	care.seed = hash([luck_seed, "bandages"])
 	for room in rooms:
@@ -186,7 +190,7 @@ func step(frame: InputFrame) -> void:
 		_drop_bazooka()
 	_notice_weapon()
 	# A trade after his gear was kept counts too, or another try would undo it.
-	if retry_gear and arena.hero.has_sparda and not retry_gear.has_sparda:
+	if retry_gear and arena.hero.is_transformed() and not (retry_gear.has_sparda or retry_gear.has_coach):
 		retry_gear = Gear.of(arena.hero)
 	if arena.hero.state == Hero.State.KNOCKED_OUT:
 		_end(State.LOST)
@@ -324,6 +328,16 @@ func skip_to_trader(scene: SwordScene.Kind) -> void:
 	_go_inside(rooms[0])
 
 
+## Goes straight to the coach, with something to give up.
+func skip_to_coach() -> void:
+	var room := rooms[1]
+	room.bring_coach()
+	arena.hero.has_axe = true
+	arena.hero.wear(Hero.JACKET)
+	_go_inside(room)
+	_put_hero(visit.coach_x() - 60.0)
+
+
 ## Goes straight to a slot machine, with points to spend.
 func skip_to_slots(points: int) -> void:
 	pot.points = points
@@ -455,7 +469,8 @@ func _find_vial() -> void:
 
 ## A scene plays and nobody can fight. Pausing still works.
 func is_in_scene() -> bool:
-	return entrance != null or rival_entrance != null or ending != null or phone_call != null or thought != null
+	return entrance != null or rival_entrance != null or ending != null or phone_call != null or thought != null \
+			or visit != null and visit.coaching != null
 
 
 ## How far the player is with skipping it.
@@ -466,6 +481,8 @@ func skip_share() -> float:
 		return rival_entrance.skip.share()
 	if thought:
 		return thought.skip.share()
+	if visit and visit.coaching:
+		return visit.coaching.skip.share()
 	if phone_call:
 		return phone_call.skip.share()
 	return ending.skip.share() if ending else 0.0

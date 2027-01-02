@@ -133,7 +133,7 @@ static func is_motion(move: Move) -> bool:
 		return true
 	if move.bare_hands:
 		return true
-	return SPECIALS.any(func(special: Dictionary) -> bool: return special["move"] == move.id)
+	return (SPECIALS + CoachMoves.SPECIALS).any(func(special: Dictionary) -> bool: return special["move"] == move.id)
 
 
 static func _build() -> Dictionary[String, Move]:
@@ -242,12 +242,13 @@ static func _build() -> Dictionary[String, Move]:
 	_add_boxing(moves)
 	_add_axe_finishers(moves)
 	SpardaMoves.add_to(moves)
+	CoachMoves.add_to(moves)
 	for move: Move in moves.values():
 		if move.hit:
 			move.hit.title = move.title
 		if move.last_hit:
 			move.last_hit.title = move.title
-	for id in STOPPED_BY_GLOVES:
+	for id in STOPPED_BY_GLOVES + CoachMoves.STOPPED_BY_GLOVES:
 		moves[id].hit.is_punch = true
 	return moves
 

@@ -1774,12 +1774,12 @@ func _the_fake_end_is_not_the_end() -> void:
 	street._bag.open(hero)
 	_check(street._bag._places().size() == 3, "the bag has the sword and his supplies, and no pockets for weapons")
 	street._bag.visible = false
-	street._move_list.open(true)
+	street._move_list.open(MoveListScreen.SPARDA_PAGE)
 	_check(street._move_list.page == MoveListScreen.SPARDA_PAGE, "the move list opens on the sword's page")
 	street._visit_trader()
 	_check(run != street.run and street.run.visit.room.trader_scene == SwordScene.Kind.AMULET, "P again brings the other scene")
 	_check(not street.run.arena.hero.has_sparda, "a new run starts without the sword")
-	street._move_list.open(false)
+	street._move_list.open()
 	_check(street._move_list.page == 0, "without the sword its page is hidden")
 	street.free()
 
