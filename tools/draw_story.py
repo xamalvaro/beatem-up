@@ -290,6 +290,96 @@ def human_chief():
     return sheet
 
 
+# What the Doc needs: standing, and the frames of a walk.
+DOC_FRAMES = [(0, 0), (0, 0), (1, 6), (1, 7), (1, 8), (1, 9), (1, 10), (2, 0), (2, 1), (2, 2)]
+COAT, COAT_SHADE = (232, 236, 244, 255), (176, 184, 206, 255)
+POISON, POISON_LIGHT, POISON_DARK = (112, 220, 96, 255), (206, 255, 170, 255), (44, 138, 74, 255)
+
+
+def doctor(sheets):
+    """The Doc in a white coat: with his notes, holding out a vial, and walking."""
+    row = Image.new("RGBA", (32 * len(DOC_FRAMES), 32))
+    for i, (line, column) in enumerate(DOC_FRAMES):
+        body = cell(sheets["body"], line, column)
+        data = body.load()
+        top = body.getbbox()[1]
+        for y in range(32):
+            for x in range(32):
+                if data[x, y] == SHIRT:
+                    shaded = x and data[x - 1, y] == BLACK
+                    data[x, y] = (COAT_SHADE if shaded else COAT) if y - top < 21 else (62, 62, 88, 255)
+                elif data[x, y] == BLACK and y - top < 5 and all(data[x + a, y + b][3] for a, b in ((-1, 0), (1, 0), (0, -1))):
+                    data[x, y] = (150, 152, 166, 255)
+        arms = [(x, y) for y in range(top + 7, 32) for x in range(32) if data[x, y] == SKIN]
+        ends = (min(x for x, _ in arms), max(x for x, _ in arms))
+        for x, y in arms:  # long sleeves, down to his hands
+            if y < top + 15 if i < 2 else ends[0] + 2 < x < ends[1] - 2:
+                data[x, y] = COAT_SHADE
+        draw = ImageDraw.Draw(body)
+        face = max((x for x in range(32) if data[x, top + 4] == SKIN), default=17)
+        draw.line([face - 2, top + 3, face, top + 3], fill=(170, 236, 255, 255))  # glasses
+        if i == 0:
+            draw.rectangle([17, 12, 23, 20], fill=BLACK)
+            draw.rectangle([18, 13, 22, 19], fill=(240, 228, 190, 255))
+            for y in (14, 16, 18):
+                draw.line([19, y, 21, y], fill=(120, 110, 120, 255))
+        elif i == 1:
+            draw.rectangle([15, 10, 26, 15], fill=BLACK)
+            draw.rectangle([15, 11, 22, 14], fill=COAT)
+            draw.rectangle([23, 11, 25, 14], fill=SKIN)
+            draw.rectangle([23, 4, 26, 11], fill=BLACK)
+            draw.rectangle([24, 6, 25, 10], fill=POISON)
+            draw.rectangle([24, 5, 25, 5], fill=(236, 236, 244, 255))
+        row.alpha_composite(body, (i * 32, 0))
+    return row
+
+
+def vial():
+    """The Doc's "vitamins", close enough to read."""
+    image = Image.new("RGBA", (50, 94))
+    draw = ImageDraw.Draw(image)
+    draw.rectangle([14, 0, 35, 13], fill=INK)
+    draw.rectangle([15, 1, 34, 12], fill=(150, 156, 178, 255))
+    draw.rectangle([15, 1, 34, 3], fill=(222, 226, 240, 255))
+    for x in range(17, 34, 3):
+        draw.line([x, 5, x, 11], fill=(104, 108, 136, 255))
+    draw.rectangle([17, 13, 32, 20], fill=INK)
+    draw.rectangle([18, 13, 31, 20], fill=(168, 206, 214, 255))
+    draw.rounded_rectangle([1, 18, 48, 93], 6, fill=INK)
+    draw.rounded_rectangle([2, 19, 47, 92], 5, fill=(150, 196, 208, 255))
+    draw.rounded_rectangle([4, 30, 45, 90], 4, fill=POISON)
+    draw.rectangle([4, 30, 45, 31], fill=POISON_LIGHT)
+    draw.rectangle([40, 32, 45, 86], fill=POISON_DARK)
+    for x, y, size in ((10, 83, 2), (18, 86, 1), (27, 82, 2), (35, 85, 1), (13, 36, 1), (31, 35, 2)):
+        draw.rectangle([x, y, x + size, y + size], fill=POISON_LIGHT)
+    draw.rectangle([2, 39, 47, 78], fill=INK)
+    draw.rectangle([2, 40, 47, 77], fill=(244, 236, 214, 255))
+    draw.rectangle([2, 40, 47, 42], fill=(206, 40, 44, 255))
+    draw.rectangle([2, 75, 47, 77], fill=(206, 40, 44, 255))
+
+    def words(x, y, text, scale, colour):
+        for letter in text:
+            if letter == "'":
+                draw.rectangle([x, y, x + scale - 1, y + scale * 2 - 1], fill=colour)
+                x += scale * 2
+                continue
+            for dot, filled in enumerate(FONT[letter]):
+                if filled == "1":
+                    left, up = x + dot % 3 * scale, y + dot // 3 * scale
+                    draw.rectangle([left, up, left + scale - 1, up + scale - 1], fill=colour)
+            x += scale * 4
+
+    words(8, 46, "DOC'S", 2, INK + (255,))
+    words(10, 60, "VITAMINS", 1, (168, 30, 40, 255))
+    draw.line([8, 69, 20, 69], fill=(150, 140, 130, 255))
+    draw.line([28, 69, 41, 69], fill=(150, 140, 130, 255))
+    draw.rectangle([23, 67, 25, 73], fill=(206, 40, 44, 255))  # a red cross
+    draw.rectangle([21, 69, 27, 71], fill=(206, 40, 44, 255))
+    for up, down in ((25, 36), (81, 86)):  # light on the glass
+        draw.rectangle([7, up, 8, down], fill=(240, 252, 255, 255))
+    return image
+
+
 ENGINE = (176, 76)
 DOOR = (22, 38)
 
@@ -452,6 +542,8 @@ def main():
     academy().save(OUT / "academy.png")
     boxers(sheets).save(OUT / "boxers.png")
     recruits(sheets).save(OUT / "recruits.png")
+    doctor(sheets).save(OUT / "doctor.png")
+    vial().save(OUT / "vial.png")
     human_chief().save(OUT / "human_chief.png")
     fire_engine().save(OUT / "fire_engine.png")
     dumpster().save(OUT / "dumpster.png")

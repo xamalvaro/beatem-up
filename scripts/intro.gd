@@ -8,6 +8,7 @@ signal finished
 const RING: Texture2D = preload("res://assets/story/ring.png")
 const ACADEMY: Texture2D = preload("res://assets/story/academy.png")
 const BOXERS: Texture2D = preload("res://assets/story/boxers.png")
+const DOCTOR: Texture2D = preload("res://assets/story/doctor.png")
 const BOXER_CELL := 40.0
 const MARGIN := Vector2(16, 16)
 const GROUND := 142.0
@@ -21,6 +22,7 @@ const READ_TICKS := 24
 enum Place { RING, ACADEMY, CITY, STATION }
 ## Each beat: its name, where it is, its ticks, who speaks, and the words.
 const BEATS: Array[Array] = [
+	["vitamins", Place.RING, 230, "THE DOC", "Here, champ. Take your vitamins. Big night."],
 	["boxing", Place.RING, 232, "ROOKIE", "Before all this, I was a boxer. Just an amateur, but a good one."],
 	["knockout", Place.RING, 150, "", ""],
 	["ring_burns", Place.RING, 190, "ROOKIE", "Then my best night went up in flames."],
@@ -39,8 +41,11 @@ const SPARRING: Array[Array] = [
 	[0, 0, 0], [26, 0, 1], [30, 0, 2], [38, 0, 0], [58, 1, 0], [61, 2, 9], [70, 0, 9], [78, 1, 0], [81, 2, 9], [90, 0, 0],
 	[118, 0, 3], [123, 0, 5], [134, 0, 0], [150, 3, 0], [154, 4, 9], [156, 5, 9], [166, 0, 9], [178, 0, 0], [200, 1, 0], [203, 2, 9], [212, 0, 0]]
 const UPPERCUT: Array[Array] = [[0, 0, 0], [12, 6, 0], [24, 7, 0], [27, 8, 10], [32, 8, 11], [46, 0, 11], [56, 0, 12], [66, 0, 13], [84, 14, 13]]
+## Where the Doc watches from, behind the ropes.
+const DOC_AT := Vector2(92, 126)
 const HERO_X := 146.0
 const RIVAL_X := 170.0
+const DOC_SHADE := Color(0.62, 0.6, 0.78)
 const NIGHT_LIGHT := Color(0.52, 0.56, 0.95)
 const DOOM_LIGHT := Color(1.0, 0.72, 0.66)
 
@@ -157,6 +162,9 @@ func _look() -> void:
 	var middle := 160.0
 	var zoom := 1.0
 	match _beat:
+		"vitamins":
+			middle = 134.0
+			zoom = lerpf(1.9, 2.1, _progress())
 		"boxing":
 			middle = 158.0
 			zoom = lerpf(1.45, 1.7, _progress())
@@ -236,7 +244,10 @@ func _drawing_at(plan: Array[Array]) -> Array:
 func _draw_ring() -> void:
 	_stage.draw_texture(RING, -MARGIN)
 	match _beat:
+		"vitamins":
+			_draw_vitamins()
 		"boxing":
+			_draw_doctor(0, DOC_AT, 1, DOC_SHADE)
 			_draw_camera_flashes(90)
 			var now := _drawing_at(SPARRING)
 			var bounce := absf(sin(_tick * 0.12)) * 1.5
@@ -244,6 +255,7 @@ func _draw_ring() -> void:
 			_draw_boxer(0, now[1], Vector2(HERO_X + (3.0 if now[1] in [2, 4, 5] else 0.0), GROUND - bounce), 1)
 			_draw_hit_star(Vector2(RIVAL_X - 5.0, GROUND - 23.0), [61, 81, 154, 203])
 		"knockout":
+			_draw_doctor(0, DOC_AT, 1, DOC_SHADE)
 			_draw_camera_flashes(12 if _beat_tick > 30 else 90)
 			var now := _drawing_at(UPPERCUT)
 			var flight := clampf((_beat_tick - 27) / 29.0, 0.0, 1.0)
@@ -257,6 +269,25 @@ func _draw_ring() -> void:
 			_draw_burning_ring()
 
 
+## The Doc hands it over, and he drinks it like before every fight.
+func _draw_vitamins() -> void:
+	var at := Vector2(HERO_X - 22.0, GROUND)
+	var is_drinking := _beat_tick > 95 and _beat_tick < 165
+	_draw_doctor(1 if _beat_tick > 24 and _beat_tick <= 95 else 0, at, 1)
+	var bounce := 0.0 if is_drinking else absf(sin(_tick * 0.12)) * 1.5
+	_draw_boxer(0, 9 if is_drinking else 0, Vector2(HERO_X, GROUND - bounce), -1)
+	if is_drinking:
+		StoryArt.glow(_stage, Rect2(HERO_X - 17, GROUND - 40, 26, 26), Color(0.5, 1.0, 0.45, 0.35))
+		_stage.draw_rect(Rect2(HERO_X - 9, GROUND - 29, 7, 4), Color(0.05, 0.03, 0.1))
+		_stage.draw_rect(Rect2(HERO_X - 8, GROUND - 28, 5, 2), Color(0.44, 0.86, 0.38))
+	elif _beat_tick > 24 and _beat_tick <= 95:
+		StoryArt.glow(_stage, Rect2(at + Vector2(-5, -38), Vector2(28, 28)), Color(0.5, 1.0, 0.45, 0.35))
+
+
+func _draw_doctor(drawing: int, feet: Vector2, facing: int, color := Color.WHITE) -> void:
+	StoryArt.cel(_stage, Cel.new(DOCTOR, 0, drawing), feet, facing, color)
+
+
 func _draw_burning_ring() -> void:
 	var is_rescue := _beat == "rescue"
 	var heat := 1.0 if is_rescue else smoothstep(0.0, 0.5, _progress())
@@ -265,6 +296,9 @@ func _draw_burning_ring() -> void:
 		var tall := (26.0 + i * 17 % 23) * clampf(heat * 1.6 - float(i * 7 % 16) / 16.0, 0.0, 1.0)
 		if tall > 2.0:
 			StoryArt.flame(_stage, Rect2(-4 + i * 21, 122 - tall, 24, tall), _tick + i * 11)
+	# The Doc is in no hurry. He walks out as if he knew.
+	if not is_rescue:
+		_draw_doctor(2 + _beat_tick / 9 % 8, DOC_AT - Vector2(maxf(_beat_tick - 30.0, 0.0) * 0.42, 0), -1, DOC_SHADE)
 	_draw_smoke(heat)
 	_draw_boxer(1, 13, Vector2(RIVAL_X + 34.0, GROUND), -1)
 	if not is_rescue:
@@ -353,7 +387,7 @@ func _draw_city() -> void:
 		var tall := (22.0 + i * 13 % 26) * clampf((fallen - wait * 0.75) * 4.0, 0.0, 1.0)
 		if tall > 2.0:
 			var x := i * 23.0 - 6.0
-			_stage.draw_rect(Rect2(x - 4, 142 - tall * 1.3, 32, tall * 1.3), Color(1.0, 0.42, 0.1, 0.1))
+			StoryArt.glow(_stage, Rect2(x - 22, 142 - tall * 1.7, 68, tall * 2.6), Color(1.0, 0.42, 0.1, 0.32))
 			StoryArt.flame(_stage, Rect2(x, 142 - tall, 24, tall), _tick + i * 9)
 	_draw_smoke(fallen * 0.9)
 	_stage.draw_rect(Rect2(-20, 141, 360, 80), Color("0d0818"))

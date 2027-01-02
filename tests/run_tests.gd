@@ -161,7 +161,8 @@ func _init() -> void:
 		_the_chief_does_not_flinch(side)
 		_the_chief_warns_before_he_hits(side)
 		_the_chief_can_be_dodged(side)
-		_a_parry_stuns_the_chief(side)
+		_a_parry_staggers_the_chief(side)
+		_a_missed_charge_ends_at_the_wall(side)
 		_one_hit_kills_need_a_stunned_chief(side)
 		_the_chief_catches_fire_at_half_health(side)
 		_the_chief_fetches_the_hose(side)
@@ -178,7 +179,8 @@ func _init() -> void:
 	_the_chief_makes_an_entrance()
 	_the_entrance_can_be_skipped()
 	_the_entrance_waits_for_the_last_card()
-	_the_next_try_has_no_scene()
+	_the_vial_ends_the_level()
+	_the_next_try_plays_the_scene_too()
 	_the_intro_plays_and_can_be_skipped()
 	_the_pause_stops_everything()
 	_lessons_wait_for_a_quiet_moment()
@@ -2985,20 +2987,39 @@ func _the_chief_can_be_dodged(side: int) -> void:
 	_check(signf(_chief_of(charged).position.x - 300.0) == -side, "the charge runs on past him (side %d)" % side)
 
 
-func _a_parry_stuns_the_chief(side: int) -> void:
-	var stuns: Array[int] = []
+func _a_parry_staggers_the_chief(side: int) -> void:
 	for attack: Zombie.State in [Zombie.State.CHOP, Zombie.State.SWING, Zombie.State.CHARGE_WINDUP]:
 		var arena := _chief_arena(side, 30.0 if attack != Zombie.State.CHARGE_WINDUP else 90.0, attack)
 		_parry_the_chief(arena, side)
 		var chief := _chief_of(arena)
-		_check(chief.is_stunned(), "a parry stuns him out of attack %d (side %d)" % [attack, side])
+		_check(_is_staggered(chief), "a parry staggers him out of attack %d, without stunning him (side %d)" % [attack, side])
 		_check(arena.hero.health == Hero.MAX_HEALTH, "a parry of attack %d costs nothing (side %d)" % [attack, side])
 		var ticks := 0
-		while chief.is_stunned() and ticks < 400:
+		while chief.state == Zombie.State.STUNNED and ticks < 400:
 			_play(arena, "5", side)
 			ticks += 1
-		stuns.append(ticks)
-	_check(stuns[2] > stuns[0] + 60, "the parried charge stuns him longest, got %s (side %d)" % [stuns, side])
+		_check(ticks > 10 and ticks <= Chief.STAGGER + Hero.PARRY_FREEZE, "he is soon back from attack %d, after %d ticks (side %d)" % [attack, ticks, side])
+
+
+func _is_staggered(chief: Chief) -> bool:
+	return chief.state == Zombie.State.STUNNED and not chief.is_stunned()
+
+
+func _a_missed_charge_ends_at_the_wall(side: int) -> void:
+	for jumps: bool in [true, false]:
+		var arena := _chief_arena(side, 110.0, Zombie.State.CHARGE_WINDUP)
+		arena.left_wall = 180.0
+		arena.right_wall = 420.0
+		var chief := _chief_of(arena)
+		var was_stunned := false
+		var jumped := false
+		for i in 280:
+			var now := jumps and not jumped and chief.state == Zombie.State.CHARGE and absf(_gap_to_nearest(arena)) < 60.0
+			jumped = jumped or now
+			_play(arena, "5j" if now else "5", side)
+			was_stunned = was_stunned or chief.is_stunned()
+		_check(was_stunned == jumps, "only a charge that missed stuns him at the wall (jumped %s, side %d)" % [jumps, side])
+		_check(not chief.is_stunned(), "he comes back from it (side %d)" % side)
 
 
 func _one_hit_kills_need_a_stunned_chief(side: int) -> void:
@@ -3012,7 +3033,12 @@ func _one_hit_kills_need_a_stunned_chief(side: int) -> void:
 		_check(_chief_of(arena).health == Chief.CHIEF_HEALTH and bounced[0] == 1, "%s bounces off him, %d times (side %d)" % [kick, bounced[0], side])
 		_check(arena.hero.state == Hero.State.DOWN, "%s still leaves the hero down (side %d)" % [kick, side])
 		var stunned := _chief_arena(side, 40.0)
-		_chief_of(stunned).get_parried(side)
+		var staggered := _chief_arena(side, 40.0)
+		_chief_of(staggered).get_parried(side)
+		_chief_of(staggered)._stun_left = 200
+		_play(staggered, kick, side)
+		_check(_chief_of(staggered).health == Chief.CHIEF_HEALTH, "%s bounces off while he only staggers (side %d)" % [kick, side])
+		_chief_of(stunned)._hit_the_wall()
 		_chief_of(stunned)._stun_left = 200
 		_play(stunned, kick, side)
 		_check(_chief_of(stunned).health == Chief.CHIEF_HEALTH - ceili(Chief.CHIEF_HEALTH / 8.0), "%s takes an eighth while he is stunned, left %d (side %d)" % [kick, _chief_of(stunned).health, side])
@@ -3090,7 +3116,7 @@ func _the_lashes_can_be_answered(side: int) -> void:
 			_check(ticks >= 24 and ticks < 100, "lash %d hits from %.0f after a clear warning, got %d ticks (side %d)" % [attack, distance, ticks, side])
 			var parried := _hose_arena(side, distance, attack)
 			_play(parried, "5*%d 5p 5*12" % (_chief_of(parried)._windup_ticks() - 4), side)
-			_check(_chief_of(parried).is_stunned() and parried.hero.health == Hero.MAX_HEALTH, "a parry stuns him out of lash %d from %.0f (side %d)" % [attack, distance, side])
+			_check(_is_staggered(_chief_of(parried)) and parried.hero.health == Hero.MAX_HEALTH, "a parry staggers him out of lash %d from %.0f (side %d)" % [attack, distance, side])
 		var far := _hose_arena(side, 125.0, attack)
 		_play(far, "5*60", side)
 		_check(far.hero.health == Hero.MAX_HEALTH, "lash %d can't reach further than the hose (side %d)" % [attack, side])
@@ -3107,7 +3133,7 @@ func _the_lashes_can_be_answered(side: int) -> void:
 			break
 		_play(rushed, "6", side)
 	_play(rushed, "5a 5*11", side)
-	_check(_chief_of(rushed).is_stunned() and _chief_of(rushed).health < Chief.CHIEF_HEALTH, "after a parry from afar there is time to reach him (side %d)" % side)
+	_check(_is_staggered(_chief_of(rushed)) and _chief_of(rushed).health < Chief.CHIEF_HEALTH, "after a parry from afar there is time to reach him (side %d)" % side)
 
 
 func _the_hose_grabs(side: int) -> void:
@@ -3122,13 +3148,13 @@ func _the_hose_grabs(side: int) -> void:
 		var freed := _hose_arena(side, distance, Zombie.State.LASSO)
 		_play(freed, until_thrown + " 5a 5*5 5b 5*5 5a 5*5 5b 5*5 5a 5*5 5b 5*5 5a", side)
 		_check(freed.hero.state != Hero.State.GRABBED and freed.hero.health == Hero.MAX_HEALTH, "mashing breaks free in time from %.0f (side %d)" % [distance, side])
-		_check(_chief_of(freed).is_stunned(), "breaking free leaves him open (side %d)" % side)
+		_check(_is_staggered(_chief_of(freed)), "breaking free leaves him open (side %d)" % side)
 	var jumped := _hose_arena(side, 70.0, Zombie.State.LASSO)
 	_play(jumped, "5*%d 5j 5*40" % (Chief.LASSO_TICKS - 9), side)
 	_check(jumped.hero.health == Hero.MAX_HEALTH and jumped.hero.state != Hero.State.GRABBED, "a jump clears the thrown hose (side %d)" % side)
 	var parried := _hose_arena(side, 90.0, Zombie.State.LASSO)
 	_play(parried, "5*%d 5p 5*12" % (Chief.LASSO_TICKS - 4), side)
-	_check(_chief_of(parried).is_stunned(), "a parry stops the thrown hose (side %d)" % side)
+	_check(_is_staggered(_chief_of(parried)), "a parry stops the thrown hose (side %d)" % side)
 	var dying := _hose_arena(side, 60.0, Zombie.State.LASSO)
 	dying.hero.health = 5
 	_play(dying, "5*200", side)
@@ -3473,6 +3499,43 @@ func _the_entrance_waits_for_the_last_card() -> void:
 	run.arena.queue_free()
 
 
+func _the_vial_ends_the_level() -> void:
+	# Untouched, mashed, skipped, and with the Chief falling at either end of the screen.
+	for how: String in ["waits", "mashes", "skips", "left", "right"]:
+		var run := _first_level()
+		run.skip_to_chief()
+		run.state = StreetRun.State.FIGHTING
+		run._lock_in(run.level.length() - StreetRun.VIEW / 2.0)
+		run._add_chief(run.view_left() + (20.0 if how == "left" else 300.0 if how == "right" else 150.0))
+		run.arena.hero.position.x = run.view_left() + 160.0
+		run.chief.health = 1
+		run.step(InputFrame.new())
+		_check(run.ending == null, "no scene while he stands (%s)" % how)
+		run.arena.zombies.erase(run.chief)
+		run.chief.free()
+		var ticks := 0
+		var beats: Array[String] = []
+		run.ending_started.connect(func(ending: VialScene) -> void: ending.beat_started.connect(beats.append))
+		var none: Array[String] = []
+		var jump: Array[String] = ["jump"]
+		while run.state != StreetRun.State.WON and ticks < 3000:
+			ticks += 1
+			var mashed: Array[String] = []
+			if how == "mashes" and ticks % 3 == 0:
+				mashed.assign(InputFrame.BUTTONS)
+			run.step(InputFrame.create(Vector2i.ZERO, mashed, jump if how == "skips" and ticks > 5 else none))
+		_check(run.state == StreetRun.State.WON and run.ending == null, "the level ends after the scene (%s)" % how)
+		if how == "skips":
+			_check(ticks <= SkipHold.HOLD_TICKS + 10, "holding jump skips it, %d ticks" % ticks)
+		else:
+			_check(beats.size() == VialScene.BEATS.size(), "he sees all of it (%s), got %s" % [how, beats])
+		if how == "waits":
+			_check(absi(ticks - VialScene.total_ticks()) <= 3, "it takes as long as planned, %d" % ticks)
+		var at := run.arena.hero.position.x - run.view_left()
+		_check(at > 40.0 and at < StreetRun.VIEW - 40.0 and run.arena.hero.is_at_rest(), "he stands well in view at the end (%s), at %.0f" % [how, at])
+		run.arena.queue_free()
+
+
 func _the_entrance_can_be_skipped() -> void:
 	var run := _before_the_chief()
 	var none: Array[String] = []
@@ -3487,7 +3550,7 @@ func _the_entrance_can_be_skipped() -> void:
 	run.arena.queue_free()
 
 
-func _the_next_try_has_no_scene() -> void:
+func _the_next_try_plays_the_scene_too() -> void:
 	var lost := _first_level()
 	lost.wave_index = lost.level.retry_wave - 1
 	for special in ["shove", "spin_sweep", "flying_kick"]:
@@ -3506,10 +3569,10 @@ func _the_next_try_has_no_scene() -> void:
 	_check(again.arena.hero.skills.specials.size() == 3, "he still knows what waves 1 to 3 taught him, got %s" % [again.arena.hero.skills.specials])
 	again.skip_to_chief()
 	for i in 300:
-		if again.chief:
+		if again.entrance:
 			break
 		again.step(InputFrame.create(Vector2i(1, 0)))
-	_check(again.chief != null and again.entrance == null, "the Chief walks in without the scene")
+	_check(again.entrance != null and again.chief == null, "the scene plays again on the next try")
 	again.arena.queue_free()
 	lost.arena.queue_free()
 

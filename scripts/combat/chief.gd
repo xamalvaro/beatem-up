@@ -42,13 +42,17 @@ const BURNING_WAIT := 48
 const BURNING_HASTE := 0.75
 const CHARGE_SPEED := 3.2
 const BURNING_CHARGE_SPEED := 4.0
-const CHARGE_TICKS := 85
+## Enough to cross the whole screen.
+const CHARGE_TICKS := 100
 ## He backs away a little to get a run-up.
 const RUN_UP_SPEED := 0.5
 const SKID_TICKS := 38
 const IGNITE_TICKS := 76
-const SWING_STUN := 60
-const CHARGE_STUN := 150
+## A parry only makes him stagger.
+const STAGGER := 34
+## Running into the wall after a charge that missed is what really stuns him.
+const WALL_STUN := 110
+const WALL_BOUNCE := 2.6
 ## A combo goes on if the next hit lands within this many ticks.
 const COMBO_TICKS := 40
 const HIT_FREEZE := 4
@@ -65,12 +69,16 @@ const HOSE_STAND_OFF := 58.0
 const FETCH_SPEED := 1.7
 ## Where he stands to tear the hose off, left of the hydrant.
 const BESIDE_HYDRANT := 22.0
-const TAKING_TICKS := 70
-const TORN_OFF_AT := 40
-## Long enough to run to him from the end of the hose.
-const LASH_STUN := 95
+const TAKING_TICKS := 152
+const GRIPS_HOSE_AT := 12
+const TORN_OFF_AT := 50
+## Then he swings it over his head and cracks it on the street. That hurts nobody.
+const HELD_HIGH_AT := 70
+const CRACKS_AT := 112
+## A little longer, to reach him from the end of the hose.
+const LASH_STAGGER := 50
 ## A parry yanks the hose, and him with it.
-const LASH_YANK := 2.4
+const LASH_YANK := 4.2
 const HOSE_COMES_AROUND := 3
 const LASSO_TICKS := 46
 const LASSO_THROW_TICKS := 8
@@ -144,7 +152,8 @@ static var _igniting: Array[Cel] = [
 	_chief(7, 0, 10), _chief(7, 1, 10), _chief(7, 2, 12), _chief(7, 3, 12), _chief(7, 4, 14), _chief(7, 5, 18)]
 static var _kneeling: Array[Cel] = [_chief(8, 0, 20), _chief(8, 1, 20)]
 static var _taking: Array[Cel] = [
-	_with_hose(7, 0, 12), _with_hose(7, 1, 12), _with_hose(7, 2, 16), _with_hose(7, 3, 8), _with_hose(7, 4, 10), _with_hose(7, 5, 12)]
+	_with_hose(7, 0, 12), _with_hose(7, 1, 12), _with_hose(7, 2, 22), _with_hose(7, 3, 10), _with_hose(7, 4, 14), _with_hose(7, 5, 42),
+	_with_hose(2, 3, 3), _with_hose(2, 4, 5), _with_hose(2, 5, 14), _with_hose(2, 6, 9), _with_hose(2, 7, 9)]
 static var _spinning: Array[Cel] = [_with_hose(4, 0, 5), _with_hose(4, 1, 5), _with_hose(4, 2, 5), _with_hose(4, 3, 5)]
 static var _throwing: Array[Cel] = [_with_hose(4, 4, 4), _with_hose(4, 5)]
 static var _hauling: Array[Cel] = [_with_hose(4, 6, 8), _with_hose(4, 7, 8), _with_hose(4, 8, 8), _with_hose(4, 9, 8)]
@@ -152,6 +161,8 @@ static var _punching: Array[Cel] = [
 	_with_hose(4, 10, PUNCH_HITS_AT), _with_hose(4, 11, 5), _with_hose(4, 12, 6), _with_hose(4, 13, 7), _with_hose(4, 14, 7)]
 
 ## Shapes of the hose, from his fist to the nozzle.
+## Hooked on the hydrant, before he tears it off.
+static var _hose_hooked: Array[Vector2] = [Vector2(16, -17), Vector2(20, -14), Vector2(24, -12), Vector2(28, -13), Vector2(32, -15)]
 static var _hose_rest: Array[Vector2] = [Vector2(10, -20), Vector2(16, -7), Vector2(4, -2), Vector2(-16, -3), Vector2(-34, -3)]
 static var _hose_high_back: Array[Vector2] = [Vector2(-6, -46), Vector2(-20, -62), Vector2(-44, -60), Vector2(-60, -42), Vector2(-68, -22)]
 static var _hose_high_up: Array[Vector2] = [Vector2(8, -46), Vector2(20, -72), Vector2(48, -82), Vector2(78, -72), Vector2(94, -50)]
@@ -170,6 +181,8 @@ var _prey: Hero
 var _hose := Hose.new()
 var _plan_step := 0
 var _has_struck := false
+## Ran into a wall, so he sees stars. A stagger is shorter and not an opening.
+var _sees_stars := false
 var _combo_left := 0
 var _flinch_left := 0
 var _last_fire_x := 0.0
@@ -189,7 +202,7 @@ func _init() -> void:
 
 
 func is_stunned() -> bool:
-	return state == State.STUNNED
+	return state == State.STUNNED and _sees_stars
 
 
 func is_beaten() -> bool:
@@ -263,6 +276,7 @@ func shake_off(_away: int) -> void:
 	_prey = null
 	hitstop = 0
 	_stun_left = ESCAPE_STUN
+	_sees_stars = false
 	_enter(State.STUNNED)
 
 
@@ -278,11 +292,11 @@ func on_strike_landed(freeze: int) -> void:
 	_has_struck = true
 
 
-## The charge is the big opening: its parry stuns him longest.
+## Time for a few hits, not for the big ones.
 func get_parried(away: int) -> void:
-	var stun := CHARGE_STUN if state == State.CHARGE else LASH_STUN if has_hose else SWING_STUN
 	super(away)
-	_stun_left = stun
+	_sees_stars = false
+	_stun_left = LASH_STAGGER if has_hose else STAGGER
 	if has_hose:
 		velocity.x = -LASH_YANK * away
 
@@ -334,9 +348,10 @@ func tick(hero: Hero, may_attack: bool, in_front: bool) -> void:
 		_flinch_left = maxi(_flinch_left - 1, 0)
 	super(hero, may_attack, in_front)
 	_hose.visible = state not in [State.KNEELING, State.SPECIAL_KILL, State.DEAD]
+	_hose.has_nozzle = has_hose or _state_tick >= TORN_OFF_AT
 	_hose.scale.x = facing
 	_hose.tick()
-	if has_hose and _hose.visible:
+	if _hose.visible and (has_hose or state == State.TAKING_HOSE and _state_tick >= GRIPS_HOSE_AT):
 		var shape := _hose_shape()
 		if HOSE_HANDS.has(_cel.row):
 			shape[0] = HOSE_HANDS[_cel.row][_cel.column]
@@ -407,6 +422,8 @@ func _tick_own_state() -> void:
 			if _state_tick == TORN_OFF_AT:
 				took_hose.emit()
 				_hose.splash(Vector2(BESIDE_HYDRANT, 0))
+			elif _state_tick == CRACKS_AT + 8:
+				_splash()
 			if _state_tick >= TAKING_TICKS:
 				is_burning = false
 				has_hose = true
@@ -464,8 +481,20 @@ func _charge() -> void:
 	if is_burning and absf(position.x - _last_fire_x) >= FIRE_EVERY:
 		_last_fire_x = position.x
 		fire_dropped.emit(position.x)
-	if hit_a_wall or _state_tick >= CHARGE_TICKS:
+	if hit_a_wall and not _has_struck:
+		_hit_the_wall()
+	elif hit_a_wall or _state_tick >= CHARGE_TICKS:
 		_enter(State.SKID)
+
+
+## He bounces off, back into view.
+func _hit_the_wall() -> void:
+	velocity.x = -WALL_BOUNCE * facing
+	hitstop = HIT_FREEZE
+	_sees_stars = true
+	_stun_left = WALL_STUN
+	_enter(State.STUNNED)
+	struck_ground.emit(position + Vector2(10 * facing, -24))
 
 
 func _hit_the_ground() -> void:
@@ -537,12 +566,37 @@ func _hose_shape() -> Array[Vector2]:
 			if thrown_for <= 16:
 				return Hose.between(_hose_spinning(LASSO_TICKS), _hose_thrown, thrown_for / 5.0)
 			return Hose.between(_hose_thrown, _hose_rest, (thrown_for - 16) / 20.0)
+		State.TAKING_HOSE:
+			return _hose_taken()
 		State.HAULING:
 			return _hose_around(_prey)
 		State.PUNCH:
 			if _prey:
 				return _hose_around(_prey)
 	return _hose_rest.duplicate()
+
+
+## Off the hydrant, up behind him, and down on the street.
+func _hose_taken() -> Array[Vector2]:
+	var tick := _state_tick
+	if tick < TORN_OFF_AT:
+		return _hose_hooked.duplicate()
+	if tick < HELD_HIGH_AT:
+		var share := float(tick - TORN_OFF_AT) / (HELD_HIGH_AT - TORN_OFF_AT)
+		if share < 0.5:
+			return Hose.between(_hose_hooked, _hose_high_up, share * 2.0)
+		return Hose.between(_hose_high_up, _hose_high_back, share * 2.0 - 1.0)
+	if tick < CRACKS_AT:
+		# It sways while he holds it up.
+		var shape := _hose_high_back.duplicate()
+		for i in shape.size():
+			shape[i].y += sin(tick * 0.2 + i) * i * 0.8
+		return shape
+	if tick < CRACKS_AT + 3:
+		return Hose.between(_hose_high_back, _hose_high_up, (tick - CRACKS_AT) / 3.0)
+	if tick < CRACKS_AT + 20:
+		return Hose.between(_hose_high_up, _hose_high_out, (tick - CRACKS_AT - 3) / 4.0)
+	return Hose.between(_hose_high_out, _hose_rest, (tick - CRACKS_AT - 20) / 18.0)
 
 
 ## Round and round over his head.
@@ -575,7 +629,7 @@ func _show() -> void:
 			show_cel(Cel.at(_stride, int(_state_tick * pace), true))
 		State.STUNNED:
 			var reeling_for := Cel.length_of(_reeling)
-			show_cel(Cel.at(_reeling, _state_tick) if _state_tick < reeling_for else Cel.at(_dizzy, _state_tick - reeling_for, true))
+			show_cel(Cel.at(_reeling, _state_tick) if _state_tick < reeling_for or not _sees_stars else Cel.at(_dizzy, _state_tick - reeling_for, true))
 		_:
 			super()
 

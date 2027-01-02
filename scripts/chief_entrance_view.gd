@@ -54,7 +54,6 @@ func tick() -> void:
 		spark.speed.y += 0.16
 		spark.at += spark.speed
 	_sparks = _sparks.filter(func(spark: Dictionary) -> bool: return spark.age < 26 and spark.at.y < 2.0)
-	_speech.tick(entrance.skip.share() if entrance else 0.0)
 	queue_redraw()
 	_front.queue_redraw()
 
@@ -163,7 +162,7 @@ func _draw_beacon(at: Vector2, strength: float) -> void:
 	var side := _tick / 9 % 2
 	var lamp := at + Vector2(117 + side * 9, 12)
 	for reach: float in [30.0, 18.0, 9.0]:
-		draw_rect(Rect2(lamp - Vector2(reach, reach * 0.7), Vector2(reach * 2.0, reach * 1.4)), Color(SIREN[side], 0.09 * strength))
+		StoryArt.glow(self, Rect2(lamp - Vector2(reach, reach * 0.7) * 1.4, Vector2(reach * 2.0, reach * 1.4) * 1.4), Color(SIREN[side], 0.3 * strength))
 
 
 func _draw_headlights() -> void:
