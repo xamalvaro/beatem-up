@@ -207,6 +207,7 @@ const ALL: Dictionary[Texture2D, Dictionary] = {
 }
 const UPRIGHT: Array[int] = [0, 5, -4, 0, 13, -4, 0, 1, -3, 0]
 const HOLSTERS: Texture2D = preload("res://assets/guns/holsters.png")
+const RAY_HOLSTERS: Texture2D = preload("res://assets/guns/ray_holsters.png")
 const HOLSTER_SIZE := 16
 const RIFLE: Texture2D = preload("res://assets/guns/rifle_on_back.png")
 const RIFLE_SIZE := 36
@@ -214,7 +215,7 @@ const RIFLE_SIZE := 36
 const POCKET := Vector2(-4, 2)
 
 
-static func holster(hero: Cel, number: int, is_empty: bool) -> HeldCel:
+static func holster(hero: Cel, number: int, is_empty: bool, is_ray := false) -> HeldCel:
 	var places := _of(hero)
 	var from := number % 2 * 3
 	if places[from] < 0:
@@ -222,7 +223,7 @@ static func holster(hero: Cel, number: int, is_empty: bool) -> HeldCel:
 	var at := Vector2(places[from + 1], places[from + 2])
 	if number >= 2:
 		at += POCKET
-	return HeldCel.new(_part(HOLSTERS, int(is_empty), places[from], HOLSTER_SIZE), at, number % 2 == 1)
+	return HeldCel.new(_part(RAY_HOLSTERS if is_ray else HOLSTERS, int(is_empty), places[from], HOLSTER_SIZE), at, number % 2 == 1)
 
 
 static func rifle(hero: Cel) -> HeldCel:

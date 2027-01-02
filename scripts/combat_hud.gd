@@ -17,15 +17,16 @@ const BOUNCED_OFF := "It bounced off! Parry him first"
 const AXE_BROKE := "The axe broke!"
 
 var _combo := _label(Vector2(8, 20), 14, Color(1.0, 0.84, 0.35))
-var _damage := _label(Vector2(8, 38), 7, Color.WHITE)
-var _warning := _label(Vector2(8, 58), 7, WARNING_COLOR)
-var _move := _label(Vector2(8, 48), 7, MOVE_COLOR)
+var _damage := _label(Vector2(8, 64), 7, Color.WHITE)
+var _warning := _label(Vector2(8, 84), 7, WARNING_COLOR)
+var _move := _label(Vector2(8, 74), 7, MOVE_COLOR)
 ## The lines below the health bar, and how far down each one sits.
-var _lines: Dictionary[Label, float] = {_combo: 20.0, _damage: 38.0, _move: 48.0, _warning: 58.0}
+var _lines: Dictionary[Label, float] = {_combo: 20.0, _damage: 64.0, _move: 74.0, _warning: 84.0}
 var _inputs := InputDisplay.new()
 var _axe := AxeMeter.new()
 var _bullets := BulletMeter.new()
 var _boss := BossMeter.new()
+var _pot: PotMeter
 var _banner := _centered(56, 16)
 var _finisher := _centered(26, 18)
 var _finisher_left := 0
@@ -123,6 +124,12 @@ func show_boss(chief: Chief) -> void:
 	_boss.follow(chief)
 
 
+func show_pot(pot: ComboPot) -> void:
+	_pot = PotMeter.new(pot)
+	add_child(_pot)
+	move_child(_pot, 1)
+
+
 func show_axe(hits_left: int) -> void:
 	_axe.show_hits(hits_left)
 
@@ -133,6 +140,8 @@ func show_bullets(gun: Gun) -> void:
 	var room := BULLET_ROOM if gun else 0.0
 	for label: Label in _lines:
 		label.position.y = _lines[label] + room
+	if _pot:
+		_pot.position.y = room
 
 
 func show_spare_bullets(count: int) -> void:
@@ -159,6 +168,7 @@ func tick(combo_running: bool) -> void:
 	_warning_left = maxi(_warning_left - 1, 0)
 	_banner_left -= 1
 	_boss.tick()
+	_pot.tick()
 	_finisher_left = maxi(_finisher_left - 1, 0)
 	_finisher.visible = _finisher_left > 0
 	_banner.visible = _banner_left > 0 or (_banner_stays and _banner_left / 20 % 2 == 0)

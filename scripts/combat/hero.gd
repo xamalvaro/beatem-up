@@ -132,6 +132,7 @@ var safe_ticks := 0
 var parry_cooldown := 0
 var _free_parry_ticks := 0
 var has_axe := false
+var skills := Skills.everything()
 ## He is Dante, with Sparda's Sword in both hands: no other weapon and no armor.
 var has_sparda := false
 var _sparda_ready_ticks := 0
@@ -225,7 +226,7 @@ func tick(frame: InputFrame) -> void:
 	if state not in [State.ATTACK, State.STUCK]:
 		_break_worn_axe()
 	if state != State.AIM:
-		_throw_empty_bazooka_away()
+		_throw_used_up_gun_away()
 		_load_gun()
 	_wish_ticks = maxi(_wish_ticks - 1, 0)
 	_reload_left = maxi(_reload_left - 1, 0)
@@ -444,6 +445,12 @@ func end_scene() -> void:
 	history.forget_presses()
 	history.forget_button("pickup")
 	_enter(State.FREE)
+
+
+## For a scene where he just stands there, with his weapons where they hang.
+func show_standing(cel: Cel) -> void:
+	modulate.a = 1.0
+	_show_body(cel)
 
 
 func show_special_kill(cel: Cel) -> void:
@@ -808,7 +815,7 @@ func _forget_old_chain() -> void:
 func _tick_aim(frame: InputFrame) -> void:
 	velocity.x = 0.0
 	_shot_ticks = maxi(_shot_ticks - 1, 0)
-	if _shot_ticks == 0 and _throw_empty_bazooka_away():
+	if _shot_ticks == 0 and _throw_used_up_gun_away():
 		_enter(State.FREE)
 		_tick_free(frame)
 		return
@@ -831,8 +838,8 @@ func _tick_aim(frame: InputFrame) -> void:
 			return
 
 
-func _throw_empty_bazooka_away() -> bool:
-	if gun == null or not gun.is_bazooka or gun.bullets > 0:
+func _throw_used_up_gun_away() -> bool:
+	if gun == null or not gun.is_used_up():
 		return false
 	gun = null
 	bullets_changed.emit(null)
@@ -1106,22 +1113,30 @@ func _start_special(press: InputHistory.Press) -> bool:
 			found = history.match_motion_either_way(special["motion"], press)
 		else:
 			found = history.match_motion(special["motion"], press)
-		if found:
+		if found and skills.allows(special["move"], _with_finisher(HeroMoves.named(special["move"]))):
 			_start(HeroMoves.named(special["move"]), found.facing)
 			return true
 	return false
+
+
+## What this special turns into after a chain, or the special itself.
+func _with_finisher(special: Move) -> Move:
+	if special.finisher == "" or _chain_hits < FINISHER_CHAIN:
+		return special
+	if has_sparda and special.sword_finisher != "":
+		return HeroMoves.named(special.sword_finisher)
+	if _can_swing() and special.axe_finisher != "":
+		return HeroMoves.named(special.axe_finisher)
+	return HeroMoves.named(special.finisher)
 
 
 func _start(new_move: Move, new_facing: int) -> void:
 	# The last swing shows its axe until the next move.
 	_break_worn_axe()
 	power = 1.0
-	if new_move.finisher != "" and _chain_hits >= FINISHER_CHAIN:
-		var with_axe := _can_swing() and new_move.axe_finisher != ""
-		var finisher := new_move.axe_finisher if with_axe else new_move.finisher
-		if has_sparda and new_move.sword_finisher != "":
-			finisher = new_move.sword_finisher
-		new_move = HeroMoves.named(finisher)
+	var finished := _with_finisher(new_move)
+	if finished != new_move:
+		new_move = finished
 		power += FINISHER_POWER * mini(_chain_hits, FINISHER_MAX_CHAIN)
 	_enter(State.ATTACK)
 	move = new_move
@@ -1288,7 +1303,7 @@ func _on_body(cel: Cel, hands_full: bool) -> Array[HeldCel]:
 		var in_hand := hands_full and i == 0 and (gun or has_axe)
 		var part: HeldCel = null
 		if not weapon.is_big():
-			part = BodyPlaces.holster(cel, small, in_hand)
+			part = BodyPlaces.holster(cel, small, in_hand, weapon.gun.is_ray)
 			small += 1
 		elif not in_hand:
 			part = _on_back(cel, weapon)

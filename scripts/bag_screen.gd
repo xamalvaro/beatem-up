@@ -12,6 +12,7 @@ const HELP: Dictionary[String, String] = {
 	"axe": "Heavy swings that kill. %d hits left before it breaks.",
 	"handgun": "Light shots that keep a combo going. %d of %d loaded.",
 	"rifle": "Slow, but goes through the whole line. %d of %d loaded.",
+	"ray": "Washes away everyone in the line. %d of %d shots left, and it can't be loaded.",
 	"bazooka": "One rocket for everyone around where it lands.",
 	"sparda": "It takes both hands: no other weapons and no armor. Never breaks.",
 	"bandages": "Heals about a third. Takes a second, and a hit interrupts it.",

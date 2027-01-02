@@ -1,6 +1,9 @@
 extends Node2D
 ## The game screen: draws a StreetRun, follows the hero, and starts it over.
 
+## Back to the start screen.
+signal quit
+
 const GROUND_Y := 142.0
 ## A little behind the fighters.
 const HYDRANT_Y := 126.0
@@ -16,12 +19,14 @@ const CHOP_SHAKE := 5.0
 const ROAR_SHAKE := 7.0
 ## Mashing at the end of a fight must not skip the end screen.
 const RESTART_DELAY := 70
-## The same as the dead zone of the actions.
-const STICK_MOVED := 0.4
 ## How long the dark after a door takes to clear.
 const FADE_TICKS := 18
+## For testing: L starts a run at a slot machine with this much to spend.
+const TEST_POINTS := 5000
 
 var run: StreetRun
+## Makes the level for every new run.
+var make_level := Level.first
 var _camera := Camera2D.new()
 var _backdrop := StreetBackdrop.new()
 var _room_backdrop := RoomBackdrop.new()
@@ -32,6 +37,7 @@ var _dark := ColorRect.new()
 var _hud: CombatHud
 var _move_list := MoveListScreen.new()
 var _bag := BagScreen.new()
+var _slot_screen := SlotScreen.new()
 var _weapon_bar: WeaponBar
 var _bandage_meter: BandageMeter
 var _kill_prompt: KillPrompt
@@ -50,6 +56,16 @@ var _shake := 0.0
 var _ended_for := 0
 var _button_pressed := false
 var _restart := RestartButton.new()
+var _pause := PauseScreen.new()
+var _pause_button := PauseButton.new()
+## Opens the move list on top of the pause menu, which comes back afterward.
+var _was_paused := false
+var _lesson := LessonScreen.new()
+## What he learned and hasn't been shown yet.
+var _lessons: Array[String] = []
+var _knows_basics := false
+var _speech := SpeechBox.new()
+var _entrance: ChiefEntranceView
 
 
 func _ready() -> void:
@@ -68,25 +84,56 @@ func _ready() -> void:
 	add_child(_move_list)
 	_bag.visible = false
 	add_child(_bag)
+	_slot_screen.visible = false
+	add_child(_slot_screen)
 	add_child(_restart)
 	_restart.restarted.connect(_on_restart_asked)
 	add_child(_broken_screen)
+	add_child(_speech)
+	add_child(_lesson)
+	add_child(_pause)
+	add_child(_pause_button)
+	_pause_button.pressed.connect(_open_pause)
+	Input.joy_connection_changed.connect(_on_gamepad_changed)
+	_move_list.visible = make_level.call().lessons.is_empty()
 	_start_run()
 
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventKey:
-		KeyIcons.for_gamepad = false
-	elif event is InputEventJoypadButton or event is InputEventJoypadMotion and absf(event.axis_value) > STICK_MOVED:
-		KeyIcons.for_gamepad = true
+	KeyIcons.notice(event)
 	if (event is InputEventKey or event is InputEventJoypadButton) and event.is_pressed() and not event.is_echo():
 		_button_pressed = true
 
 
+## Nobody gets hurt while the player is in another window.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		_open_pause()
+
+
+func _on_gamepad_changed(_device: int, is_connected_now: bool) -> void:
+	if not is_connected_now and KeyIcons.for_gamepad:
+		_open_pause()
+
+
 func _physics_process(_delta: float) -> void:
-	_restart.visible = not _move_list.visible and not _bag.visible
+	var is_reading := _move_list.visible or _bag.visible or _pause.visible or _lesson.visible
+	var is_watching := run.entrance != null
+	_restart.visible = not is_reading and not is_watching and not KeyIcons.for_gamepad
+	_pause_button.visible = not is_reading and not is_watching
+	_pause_button.tick()
+	if _pause.visible:
+		_restart.wait_for_release()
+		_tick_pause()
+		return
 	if Input.is_action_just_pressed("test_trader"):
 		_visit_trader()
+		return
+	if Input.is_action_just_pressed("test_slots"):
+		_visit_slots()
+		return
+	if Input.is_action_just_pressed("test_chief"):
+		_visit_chief()
 		return
 	# The fight waits while the player reads.
 	if _move_list.visible:
@@ -97,14 +144,29 @@ func _physics_process(_delta: float) -> void:
 		_restart.wait_for_release()
 		_tick_bag()
 		return
-	var is_scene := run.visit != null and run.visit.scene != null
-	if Input.is_action_just_pressed("open_bag") and _ended_for == 0 and not is_scene:
+	if _lesson.visible:
+		_restart.wait_for_release()
+		_button_pressed = false
+		_lesson.tick()
+		return
+	# At the end of a run, pause counts as any button.
+	if Input.is_action_just_pressed("pause") and _ended_for == 0:
+		_open_pause()
+		return
+	if _shows_lesson():
+		return
+	var is_busy := run.entrance != null or run.visit != null and run.visit.is_busy()
+	if Input.is_action_just_pressed("open_bag") and _ended_for == 0 and not is_busy:
 		_bag.open(run.arena.hero)
 		return
-	if Input.is_action_just_pressed("toggle_help") and _ended_for == 0 and not is_scene:
-		_move_list.open(run.arena.hero.has_sparda)
+	if Input.is_action_just_pressed("toggle_help") and _ended_for == 0 and not is_busy:
+		_open_move_list()
 		return
-	_restart.tick(Input.is_action_pressed("restart"))
+	if is_watching:
+		_restart.wait_for_release()
+	else:
+		_restart.tick(Input.is_action_pressed("restart"))
+	run.may_meet_chief = _lessons.is_empty()
 	var frame := InputFrame.from_devices()
 	run.step(frame)
 	_hud.show_input(frame)
@@ -117,6 +179,9 @@ func _physics_process(_delta: float) -> void:
 	_sword_scene.tick()
 	_broken_screen.tick()
 	_shake = maxf(_shake, _sword_scene.shake)
+	_entrance.tick()
+	_shake = maxf(_shake, _entrance.shake)
+	_hud.visible = run.entrance == null
 	_backdrop.modulate = _sparda_effects.light()
 	_room_backdrop.modulate = _sparda_effects.light() * _sword_scene.light
 	_struggle.tick()
@@ -126,6 +191,8 @@ func _physics_process(_delta: float) -> void:
 	_bandage_meter.tick()
 	_kill_prompt.tick()
 	_room_prompt.tick()
+	_room_backdrop.tick()
+	_slot_screen.tick(run.visit.slots if run.visit else null)
 	_dark.modulate.a = maxf(_dark.modulate.a - 1.0 / FADE_TICKS, 0.0)
 	_hud.show_spare_bullets(run.arena.hero.bag_bullets)
 	_hud.tick(run.arena.combo_hits > 0)
@@ -138,6 +205,9 @@ func _physics_process(_delta: float) -> void:
 	if run.state in [StreetRun.State.WON, StreetRun.State.LOST]:
 		_ended_for += 1
 		if _ended_for > RESTART_DELAY and _button_pressed:
+			if run.state == StreetRun.State.WON:
+				quit.emit()
+				return
 			_try_again()
 	_button_pressed = false
 
@@ -145,19 +215,68 @@ func _physics_process(_delta: float) -> void:
 ## Zooms in on a heavy hit of the sword, and on the scene it comes from. The camera is held by its top left
 ## corner, so it also moves to keep that spot where it is on the screen.
 func _move_closer() -> void:
+	if _entrance.closeness > 0.0:
+		_zoom(1.0 + _entrance.closeness, _entrance.close_to())
+		return
 	var in_scene := _sword_scene.closeness > 0.0
 	var zoom := 1.0 + (_sword_scene.closeness if in_scene else _sparda_effects.closeness)
-	var spot := (_sword_scene.close_to() if in_scene else _sparda_effects.close_to) + Vector2(-_camera.position.x, GROUND_Y)
+	_zoom(zoom, _sword_scene.close_to() if in_scene else _sparda_effects.close_to)
+
+
+func _zoom(zoom: float, at: Vector2) -> void:
+	var spot := at + Vector2(-_camera.position.x, GROUND_Y)
 	_camera.zoom = Vector2(zoom, zoom)
 	_camera.offset += spot * (1.0 - 1.0 / zoom)
 
 
 func _tick_move_list() -> void:
 	_button_pressed = false
-	_move_list.turn_page(int(Input.is_action_just_pressed("move_right")) - int(Input.is_action_just_pressed("move_left")))
-	_move_list.tick()
-	if Input.is_action_just_pressed("toggle_help") or Input.is_action_just_pressed("jump"):
+	if _move_list.read_buttons():
 		_move_list.visible = false
+		if _was_paused:
+			_open_pause()
+	_was_paused = _was_paused and _move_list.visible
+
+
+func _open_move_list() -> void:
+	var hero := run.arena.hero
+	_move_list.open(hero.has_sparda, hero.skills, run.level)
+
+
+func _open_pause() -> void:
+	if run == null or _ended_for > 0 or _move_list.visible or _bag.visible or _lesson.visible or _pause.visible:
+		return
+	if _fakes_the_end():
+		return
+	_pause.open()
+
+
+func _tick_pause() -> void:
+	_button_pressed = false
+	var picked := _pause.tick()
+	if picked < 0:
+		return
+	_pause.visible = false
+	# The button that picked it must not also make him jump or punch.
+	run.arena.hero.history.forget_presses()
+	match picked:
+		PauseScreen.Choice.MOVES:
+			_was_paused = true
+			_open_move_list()
+		PauseScreen.Choice.RESTART:
+			_start_run()
+		PauseScreen.Choice.QUIT:
+			quit.emit()
+
+
+## Shows what he learned as soon as nothing is after him.
+func _shows_lesson() -> bool:
+	if _lessons.is_empty() or run.state not in [StreetRun.State.WALKING, StreetRun.State.INSIDE]:
+		return false
+	if not run.arena.is_quiet() or not run.arena.hero.is_at_rest() or run.visit and run.visit.scene:
+		return false
+	_lesson.open(_lessons.pop_front())
+	return true
 
 
 func _tick_bag() -> void:
@@ -170,7 +289,7 @@ func _tick_bag() -> void:
 	if Input.is_action_just_pressed("attack_b"):
 		_bag.drop()
 	_bag.tick()
-	if Input.is_action_just_pressed("open_bag"):
+	if Input.is_action_just_pressed("open_bag") or Input.is_action_just_pressed("pause"):
 		_bag.visible = false
 
 
@@ -188,17 +307,30 @@ func _start_run() -> void:
 	_restart.wait_for_release()
 	if run:
 		run.arena.queue_free()
+		_entrance.queue_free()
 		_open_doors.queue_free()
 		_hydrant.queue_free()
 		_hud.queue_free()
 	_ended_for = 0
-	run = StreetRun.new(randi())
+	run = StreetRun.new(randi(), make_level.call())
+	_backdrop.blocks = run.level.blocks
+	_speech.close()
+	_lessons.clear()
+	_entrance = ChiefEntranceView.new(run, _speech)
+	_entrance.position.y = GROUND_Y
+	add_child(_entrance)
+	if not _knows_basics and not run.level.lessons.is_empty():
+		_lessons.append(LessonScreen.BASICS)
+		_knows_basics = true
+	run.lesson_learned.connect(_lessons.append)
+	run.weapon_found.connect(_on_weapon_found)
 	_open_doors = OpenDoors.new(run.rooms)
 	_backdrop.add_child(_open_doors)
 	_hydrant = Hydrant.new()
-	_hydrant.position = Vector2(StreetRun.HYDRANT_AT, HYDRANT_Y)
+	_hydrant.position = Vector2(run.level.hydrant_at(), HYDRANT_Y)
 	_backdrop.add_child(_hydrant)
 	_hud = CombatHud.new()
+	_hud.show_pot(run.pot)
 	add_child(_hud)
 	var arena := run.arena
 	arena.position.y = GROUND_Y
@@ -235,6 +367,7 @@ func _start_run() -> void:
 	arena.special_kill_landed.connect(_on_special_kill_landed)
 	arena.hero.bandage_earned.connect(_hud.show_big.bind("+1 BANDAGE"))
 	arena.bullet_flew.connect(_gun_effects.shot)
+	arena.zombie_washed.connect(_gun_effects.splash)
 	arena.exploded.connect(_on_exploded)
 	arena.hero.shot_fired.connect(func(gun: Gun, _from: Vector2, _way: Vector2) -> void: _shake = maxf(_shake, RIFLE_SHAKE if gun.pierces or gun.is_bazooka else GUN_SHAKE))
 	arena.hero.bullets_changed.connect(_hud.show_bullets)
@@ -267,6 +400,7 @@ func _start_run() -> void:
 ## Cuts to the room he is in, or to the street, out of the dark.
 func _show_place() -> void:
 	_room_backdrop.show_room(run.visit.room if run.visit else null)
+	_entrance.visible = run.visit == null
 	_backdrop.visible = run.visit == null
 	_dark.modulate.a = 1.0
 	_camera.position.x = run.view_left()
@@ -280,6 +414,8 @@ func _on_went_inside(visit: RoomVisit) -> void:
 		_room_backdrop.queue_redraw())
 	_sword_scene.forget()
 	visit.scene_started.connect(_on_scene_started)
+	visit.prize_dropped.connect(_room_prompt.tell_prize)
+	visit.paid_back.connect(_room_prompt.tell_paid_back)
 	visit.ambushed.connect(func() -> void: _hud.show_banner("AMBUSH!", false))
 	_show_place()
 
@@ -308,7 +444,16 @@ func _on_wave_cleared(_number: int) -> void:
 	_hud.show_banner("GO  >>", true)
 
 
+## He can use it at once. The card with the buttons waits until the fight is over.
+func _on_weapon_found(kind: String) -> void:
+	if run.level.lessons.is_empty():
+		return
+	_lessons.append(kind)
+	_hud.show_big("AXE COMBOS!" if kind == Skills.AXE else "GUN COMBOS!")
+
+
 func _on_chief_arrived(chief: Chief) -> void:
+	_speech.close()
 	_hud.show_banner("THE CHIEF", false)
 	_hud.show_boss(chief)
 	chief.struck_ground.connect(func(at: Vector2) -> void:
@@ -328,17 +473,41 @@ func _on_hit_bounced_off(at: Vector2) -> void:
 
 func _on_restart_asked() -> void:
 	# He isn't really dead, so there is nothing to restart.
-	if run.visit and run.visit.scene and run.visit.scene.fakes_the_end():
-		return
-	_start_run()
+	if not _fakes_the_end():
+		_start_run()
+
+
+func _fakes_the_end() -> bool:
+	return run.visit != null and run.visit.scene != null and run.visit.scene.fakes_the_end()
 
 
 func _visit_trader() -> void:
-	_move_list.visible = false
-	_bag.visible = false
+	_close_menus()
 	_start_run()
 	run.skip_to_trader(_next_trader)
 	_next_trader = SwordScene.Kind.DELIVERY if _next_trader == SwordScene.Kind.AMULET else SwordScene.Kind.AMULET
+
+
+func _visit_slots() -> void:
+	_close_menus()
+	_start_run()
+	_lessons.clear()
+	run.skip_to_slots(TEST_POINTS)
+
+
+func _visit_chief() -> void:
+	_close_menus()
+	_start_run()
+	_lessons.clear()
+	run.skip_to_chief()
+	_show_place()
+
+
+func _close_menus() -> void:
+	_was_paused = false
+	_move_list.visible = false
+	_bag.visible = false
+	_lesson.visible = false
 
 
 func _on_scene_started(scene: SwordScene) -> void:
@@ -368,12 +537,12 @@ func _on_ended(won: bool) -> void:
 	var seconds := run.ticks / 60
 	var next := "Press any button to try again"
 	if won:
-		next = "Press any button to play again"
+		next = "Press any button for the start screen"
 	elif run.can_retry():
-		next = "Press any button to try again from wave %d" % StreetRun.RETRY_WAVE
+		next = "Press any button to try again from wave %d" % run.level.retry_wave
 	_hud.show_end(
-		"STREET CLEAR" if won else "KNOCKED OUT",
-		"Time %d:%02d     Best combo %d" % [seconds / 60, seconds % 60, run.best_combo],
+		run.level.title + " CLEAR" if won else "KNOCKED OUT",
+		"Time %d:%02d     Best combo %d     Points %s" % [seconds / 60, seconds % 60, run.best_combo, PotMeter.with_commas(run.pot.points)],
 		next)
 
 

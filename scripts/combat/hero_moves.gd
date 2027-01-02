@@ -12,6 +12,7 @@ const WHIRLWIND: Texture2D = preload("res://assets/axe/axe_whirlwind.png")
 const CHOP: Texture2D = preload("res://assets/axe/falling_chop.png")
 const HANDGUN_HIT: Texture2D = preload("res://assets/guns/handgun_hit.png")
 const RIFLE_HIT: Texture2D = preload("res://assets/guns/rifle_hit.png")
+const RAY_DRAW: Texture2D = preload("res://assets/guns/ray_draw.png")
 const HANDGUN_DRAW: Texture2D = preload("res://assets/guns/handgun_draw.png")
 const RIFLE_DRAW: Texture2D = preload("res://assets/guns/rifle_draw.png")
 const AIM: Texture2D = preload("res://assets/hero/aim.png")
@@ -67,6 +68,10 @@ static var fall: Array[Cel] = [_body(2, 6)]
 static var land: Array[Cel] = [_body(2, 4, 3)]
 static var hurt: Array[Cel] = [_new(5, 0, 7), _new(5, 1, 8), _new(5, 2, 5)]
 static var knocked_out: Array[Cel] = [_new(6, 0, 7), _new(6, 1, 12), _new(6, 2, 6), _new(6, 3)]
+## For scenes: shielding his face, arms crossed, and fists up.
+static var flinch := _body(0, 4)
+static var arms_crossed := _new(5, 1)
+static var guard := _new(0, 0)
 ## Flat on the ground after a drop kick, then slowly back up.
 static var get_up: Array[Cel] = [
 	_body(3, 1, 3), _body(3, 2, 26), _body(3, 3, 12), _body(3, 8, 12), _body(3, 9, 11), _body(3, 10, 10)]
@@ -498,6 +503,8 @@ static func drawing_steps(weapon: CarriedWeapon) -> Array[Cel]:
 		return [axe_reach, axe_reach, shouldered, shouldered]
 	var sheet := RIFLE_DRAW if weapon.is_big() else HANDGUN_DRAW
 	var bodies: Array[Cel] = [_new(1, 1), _new(1, 1), Cel.new(AIM, 0, 2), Cel.new(BODY, 7, 1)]
+	if weapon.gun.is_ray:
+		sheet = RAY_DRAW
 	if weapon.is_big():
 		bodies = [axe_reach, axe_reach, Cel.new(AIM, 0, 6), Cel.new(BODY, 7, 1)]
 	for step in range(1, 4):

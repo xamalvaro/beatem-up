@@ -26,19 +26,31 @@ const AXE_ROOM := 152.0
 
 var page := 0
 var _has_sparda := false
+## What he has learned. Null shows everything.
+var _skills: Skills
+var _level: Level
 var _tick := FIRST_TICK
 ## Only for the pictures.
 var _gun := Gun.handgun()
 
 
 ## Opens on the sword's page while he has it.
-func open(has_sparda := false) -> void:
+func open(has_sparda := false, skills: Skills = null, level: Level = null) -> void:
 	visible = true
+	_skills = skills
+	_level = level
 	if has_sparda != _has_sparda:
 		page = SPARDA_PAGE if has_sparda else 0
 	_has_sparda = has_sparda
 	_tick = FIRST_TICK
 	_canvas.queue_redraw()
+
+
+## Turns the pages. Returns true when the player wants to close it.
+func read_buttons() -> bool:
+	turn_page(int(Input.is_action_just_pressed("move_right")) - int(Input.is_action_just_pressed("move_left")))
+	tick()
+	return ["toggle_help", "jump", "pause"].any(func(action: String) -> bool: return Input.is_action_just_pressed(action))
 
 
 func turn_page(by: int) -> void:
@@ -71,8 +83,10 @@ func _draw_page() -> void:
 			_draw_combos()
 		2:
 			_draw_axe()
+			_lock_page(Skills.AXE, "Pick up an axe to learn these")
 		3:
 			_draw_guns()
+			_lock_page(Skills.GUN, "Pick up a gun to learn these")
 		SPARDA_PAGE:
 			_draw_sparda()
 	_draw_footer()
@@ -107,7 +121,7 @@ func _draw_footer() -> void:
 	x = maxf(x, 1052.0) if KeyIcons.for_gamepad else x + 14.0
 	x += KeyIcons.draw_key(_canvas, "TAB", Vector2(x, 652), 34) + 8.0
 	_write("open / close", Vector2(x, 676), 18, SOFT)
-	_write("For testing: P goes straight to the pizza trader. Press it again for his other scene.", Vector2(LEFT, 708), 16, SOFT, ThemeDB.fallback_font)
+	_write("For testing: P goes to the pizza trader, O to the Chief, and L to a slot machine with 5,000 points.", Vector2(LEFT, 708), 16, SOFT, ThemeDB.fallback_font)
 
 
 func _draw_special_action(entry: Dictionary, cels: Array[Cel], card: Rect2) -> void:
@@ -249,6 +263,33 @@ func _draw_card(entry: Dictionary, card: Rect2, gold: bool) -> void:
 	KeyIcons.draw_row(_canvas, keys, at + Vector2(0, 34), KEY)
 	if has_note:
 		_write(entry.note, at + Vector2(0, 97), 17, SOFT, ThemeDB.fallback_font)
+	if _missing(entry.move) != "":
+		_cover(card, _wave_for(_missing(entry.move)), 20)
+
+
+## The special he has to learn before this move works, or "" if it works now.
+func _missing(move_id: String) -> String:
+	var move := HeroMoves.named(move_id)
+	var special := move.finishes if move.finishes != "" else move_id
+	if _skills == null or special not in Skills.SPECIALS or _skills.allows(special, move):
+		return ""
+	return special
+
+
+func _wave_for(special: String) -> String:
+	var wave: Variant = _level.lessons.find_key(special) if _level else null
+	return "Learn it after wave %d" % wave if wave != null else "Not learned yet"
+
+
+func _cover(box: Rect2, text: String, size: int) -> void:
+	_canvas.draw_rect(box, Color(0.04, 0.035, 0.1, 0.84))
+	_canvas.draw_rect(box, CARD_EDGE, false, 2.0)
+	_canvas.draw_string(KeyIcons.bold, Vector2(box.position.x, box.get_center().y + size * 0.36), text, HORIZONTAL_ALIGNMENT_CENTER, box.size.x, size, KeyIcons.QUIET)
+
+
+func _lock_page(weapon: String, text: String) -> void:
+	if _skills and weapon not in _skills.weapons:
+		_cover(Rect2(LEFT, TOP, WIDE, 484), text, 30)
 
 
 func _draw_hero(move_id: String, feet: Vector2, with_axe: bool, zoom := 3.0) -> void:
