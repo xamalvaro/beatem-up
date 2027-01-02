@@ -10,6 +10,10 @@
 - Scope: https://claude.ai/artifact/Q39274NZE4pncKSpULsE9Y
 
 ## Log (newest first)
+### 2027-01-01: Every weapon keeps its own slot
+- Done: the bar and the bag listed the weapon in use first, so only two slots ever lit up and guns moved around while he swapped (found by Alvaro). Each weapon now stays in its slot until it is dropped, and Q goes through the slots from left to right.
+- Evidence: a test goes around four weapons twice, drops one, and tries again with the same gear. It failed before the fix.
+- Merge danger: two-way door, only the bag and the weapon bar.
 ### 2027-01-01: Points, the slot machine and the Hydro ray
 - Done: the hits of a combo fill a pot (10, 20, 30 up to 50 a hit). A finisher doubles it, a dropped combo pays half, and getting hit loses it. One room in every block has a slot machine: 500 points a spin, three of a kind wins. Its rarest prize is the Hydro ray, which shoots rings of water. `tools/draw_slots.py` draws all of it.
 - Decided by Alvaro: the combo pot, the slot machine and its prizes as in the mock-up, 2 in 100 for the ray, and shots that look like rings. Claude's choices, easy to change: the price, the other chances, 10 shots, one machine per block, pants or the points back when he already has the jacket, nothing for Dante, and another try at the Chief starts with the points he had at that wave.

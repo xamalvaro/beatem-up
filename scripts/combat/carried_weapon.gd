@@ -5,6 +5,8 @@ extends RefCounted
 var gun: Gun
 var axe_wear := 0
 var axe_blood := 0
+## Which of the small places it has, as long as he carries it.
+var slot := 0
 
 
 static func of_gun(p_gun: Gun) -> CarriedWeapon:

@@ -143,6 +143,8 @@ var gun: Gun
 var prey: Zombie
 ## Weapons he carries besides the one in use, the next one first.
 var stowed: Array[CarriedWeapon] = []
+## The place that the weapon in use came from.
+var _slot := 0
 var bandages := 0
 var bag_bullets := 0
 var armor: Array[String] = []
@@ -569,9 +571,11 @@ func on_hit_landed(target: Fighter) -> void:
 
 ## The weapon in use, or null.
 func held_weapon() -> CarriedWeapon:
-	if gun:
-		return CarriedWeapon.of_gun(gun)
-	return CarriedWeapon.of_axe(_axe_wear, _axe_hits) if has_axe else null
+	if gun == null and not has_axe:
+		return null
+	var weapon := CarriedWeapon.of_gun(gun) if gun else CarriedWeapon.of_axe(_axe_wear, _axe_hits)
+	weapon.slot = _slot
+	return weapon
 
 
 ## Everything he carries, the weapon in use first.
@@ -581,6 +585,19 @@ func weapons() -> Array[CarriedWeapon]:
 		all.append(held_weapon())
 	all.append_array(stowed)
 	return all
+
+
+## Every place for a weapon: the one on his back, then the small ones. Null is
+## an empty place. A weapon stays in its place while he uses it.
+func weapon_places() -> Array[CarriedWeapon]:
+	var places: Array[CarriedWeapon] = []
+	places.resize(1 + small_room())
+	for weapon in weapons():
+		var at := 0 if weapon.is_big() else 1 + weapon.slot
+		if places[at] and not weapon.is_big():
+			at = places.find(null, 1)
+		places[at] = weapon
+	return places
 
 
 func carries_axe() -> bool:
@@ -619,6 +636,7 @@ func _equip(weapon: CarriedWeapon) -> void:
 	if weapon == null:
 		return
 	stowed.erase(weapon)
+	_slot = weapon.slot
 	gun = weapon.gun
 	has_axe = gun == null
 	if gun:
@@ -647,7 +665,10 @@ func _take(weapon: CarriedWeapon) -> void:
 	_break_worn_axe()
 	var same := weapons().filter(func(other: CarriedWeapon) -> bool: return other.is_big() == weapon.is_big())
 	if same.size() >= (1 if weapon.is_big() else small_room()):
+		weapon.slot = same[0].slot
 		drop(same[0])
+	elif not weapon.is_big():
+		weapon.slot = weapon_places().find(null, 1) - 1
 	_equip(weapon)
 
 
@@ -701,8 +722,22 @@ func swap_to(weapon: CarriedWeapon) -> void:
 func _swap_to_next() -> bool:
 	if stowed.is_empty() and not has_axe:
 		return false
-	swap_to(null if stowed.is_empty() else stowed[0])
+	swap_to(_next_weapon())
 	return true
+
+
+## The one in the next place that isn't empty.
+func _next_weapon() -> CarriedWeapon:
+	var places := weapon_places()
+	var from := -1
+	for i in places.size():
+		if places[i] and places[i] not in stowed:
+			from = i
+	for i in places.size():
+		var next := places[(from + 1 + i) % places.size()]
+		if next in stowed:
+			return next
+	return null
 
 
 func _tick_swap(frame: InputFrame) -> void:
