@@ -36,6 +36,7 @@ func run() -> void:
 	_the_gate_stays_open_on_another_try()
 	_the_gym_teaches_his_boxing()
 	_the_gym_can_be_won()
+	_the_doc_calls_after_daniel()
 	_level_one_leads_to_the_gym()
 	_the_test_key_leads_to_daniel()
 	_the_other_test_key_leads_to_the_gate()
@@ -452,6 +453,31 @@ func _the_gate_stays_open_on_another_try() -> void:
 	_check.call(again.gate.is_open() and again.arena.right_wall > GatePuzzle.WALL, "losing to Daniel doesn't bring the puzzle back")
 	again.arena.free()
 	run.arena.free()
+
+
+func _the_doc_calls_after_daniel() -> void:
+	for skips: bool in [false, true]:
+		var run := StreetRun.new(2, Level.old_gym())
+		_root.add_child(run.arena)
+		run.skip_to_chief()
+		run._lock_in(run.level.length() - StreetRun.VIEW / 2.0)
+		run._end_rival_entrance()
+		run.rival.free()
+		run.arena.zombies.clear()
+		run.step(InputFrame.new())
+		_check.call(run.phone_call != null and run.is_in_scene(), "the phone rings once Daniel is gone")
+		var said: Array[String] = []
+		run.phone_call.beat_started.connect(func(beat: String) -> void: said.append(beat))
+		var ticks := 0
+		while run.state == StreetRun.State.ENDING and ticks < PhoneCall.total_ticks() + 60:
+			run.step(InputFrame.create(Vector2i.ZERO, [], ["jump"]) if skips and ticks > 0 else InputFrame.new())
+			ticks += 1
+		_check.call(run.state == StreetRun.State.WON and run.arena.hero.is_at_rest(), "the level ends after the call")
+		if skips:
+			_check.call(ticks < PhoneCall.total_ticks() / 2, "holding the button skips it, took %d" % ticks)
+		else:
+			_check.call(said.has("hospital") and said.has("book"), "the Doc says where he is, and the hero answers")
+		run.arena.free()
 
 
 func _the_gym_teaches_his_boxing() -> void:

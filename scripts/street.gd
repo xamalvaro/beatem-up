@@ -80,6 +80,7 @@ var _speech := SpeechBox.new()
 var _entrance: ChiefEntranceView
 var _rival_entrance: RivalEntranceView
 var _ending: VialSceneView
+var _phone: PhoneCallView
 
 
 func _ready() -> void:
@@ -214,6 +215,8 @@ func _physics_process(_delta: float) -> void:
 	if run.arena.spikes.any(func(wave: SpikeWave) -> bool: return wave.is_running()):
 		_shake = maxf(_shake, RUMBLE_SHAKE)
 	_ending.tick()
+	if _phone:
+		_phone.tick()
 	_speech.tick(run.skip_share())
 	_hud.visible = not run.is_in_scene()
 	_backdrop.modulate = _sparda_effects.light()
@@ -361,6 +364,8 @@ func _start_run(brings_gear := true) -> void:
 		_hydrant.queue_free()
 		if _gate:
 			_gate.queue_free()
+		if _phone:
+			_phone.queue_free()
 		_hud.queue_free()
 	_ended_for = 0
 	run = StreetRun.new(randi(), make_level.call())
@@ -385,6 +390,11 @@ func _start_run(brings_gear := true) -> void:
 	_hydrant.visible = not run.level.is_gym
 	_backdrop.add_child(_hydrant)
 	_gate = null
+	_phone = null
+	if run.level.is_gym:
+		_phone = PhoneCallView.new(run)
+		_phone.position.y = GROUND_Y
+		_backdrop.add_child(_phone)
 	if run.gate:
 		_gate = GateView.new(run.gate)
 		_gate.position.y = GROUND_Y

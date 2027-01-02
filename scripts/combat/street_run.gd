@@ -59,9 +59,12 @@ var entrance: ChiefEntrance
 var rival_entrance: RivalEntrance
 ## The scene after him, while it plays.
 var ending: VialScene
+## The Doc's call after the rival, while it plays.
+var phone_call: PhoneCall
 var _chief_fell_at := 0.0
 ## Stays true once he is gone, unlike `chief`.
 var _faces_chief := false
+var _faces_rival := false
 ## What the hero had on the way to the retry wave.
 var retry_gear: Gear
 var retry_points := 0
@@ -149,7 +152,8 @@ func step(frame: InputFrame) -> void:
 			_end_entrance()
 	elif state == State.ENDING:
 		fight_frame = InputFrame.new()
-		if ending.step(frame):
+		if phone_call.step(frame) if phone_call else ending.step(frame):
+			phone_call = null
 			ending = null
 			_end(State.WON)
 			return
@@ -189,9 +193,10 @@ func step(frame: InputFrame) -> void:
 		_use_door(frame)
 	elif is_in_scene():
 		pass
-	elif rival:
-		if arena.zombies.is_empty():
-			_end(State.WON)
+	elif _faces_rival:
+		if arena.zombies.is_empty() and arena.hero.is_at_rest():
+			state = State.ENDING
+			phone_call = PhoneCall.new(arena.hero, view_left())
 	elif _faces_chief:
 		if not arena.zombies.is_empty():
 			_chief_fell_at = chief.position.x
@@ -374,6 +379,7 @@ func _end_rival_entrance() -> void:
 	rival_entrance = null
 	state = State.FIGHTING
 	rival = arena.add_rival(view_left() + RivalEntrance.DANIEL_AT)
+	_faces_rival = true
 	rival_arrived.emit(rival)
 
 
@@ -407,7 +413,7 @@ func _find_vial() -> void:
 
 ## A scene plays and nobody can fight. Pausing still works.
 func is_in_scene() -> bool:
-	return entrance != null or rival_entrance != null or ending != null
+	return entrance != null or rival_entrance != null or ending != null or phone_call != null
 
 
 ## How far the player is with skipping it.
@@ -416,6 +422,8 @@ func skip_share() -> float:
 		return entrance.skip.share()
 	if rival_entrance:
 		return rival_entrance.skip.share()
+	if phone_call:
+		return phone_call.skip.share()
 	return ending.skip.share() if ending else 0.0
 
 
