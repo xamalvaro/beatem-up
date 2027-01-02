@@ -297,10 +297,10 @@ def gym():
     room.photo(972, 72)
     room.cabinet(1030)
     room.doc_door(1084)
-    room.sign(1122, 56, "DOC IS IN", SICK)
-    for x, colour, light in ((1140, RED, (236, 110, 100)), (1176, (196, 190, 176), (240, 236, 220)), (1212, BLUE, (130, 160, 236))):
+    room.sign(1076, 56, "DOC IS IN", SICK)
+    for x, colour, light in ((1140, RED, (236, 110, 100)),):  # the hooks of the gate hang next to it
         room.heavy_bag(x, colour, light)
-    room.poster(1236, 64, CREAM, BLUE, "LAST", "FIGHT")
+    room.poster(RING + 96, 52, CREAM, BLUE, "LAST", "FIGHT")
     for x in (990, 1186):
         room.lamp(x)
     # 5. The ring.
@@ -313,9 +313,55 @@ def gym():
     return room
 
 
+PLATES = [(70, 170, 120), (222, 214, 190), (230, 190, 70), (70, 120, 210), (150, 90, 190), (226, 120, 50)]
+
+
+def shade(colour, by):
+    return tuple(max(0, min(255, c + by)) for c in colour)
+
+
+def plates():
+    """One plate of iron and rubber per weight, lightest first. Heavy ones are bigger."""
+    sheet = Image.new("RGBA", (20 * len(PLATES), 20))
+    draw = ImageDraw.Draw(sheet)
+    for i, colour in enumerate(PLATES):
+        r = 6 + i // 2
+        x, y = i * 20 + 10, 19 - r
+        draw.ellipse((x - r, y - r, x + r, y + r), fill=INK)
+        draw.ellipse((x - r + 1, y - r + 1, x + r - 1, y + r - 1), fill=shade(colour, -50))
+        draw.ellipse((x - r + 1, y - r + 1, x + r - 2, y + r - 2), fill=colour)
+        draw.arc((x - r + 2, y - r + 2, x + r - 2, y + r - 2), 180, 280, fill=shade(colour, 50))
+        draw.ellipse((x - 4, y - 4, x + 4, y + 4), fill=(38, 34, 48))
+    return sheet
+
+
+def gate():
+    """Steel bars between two posts, seen a little from the side. The bars are apart, so they can rise."""
+    sheet = Image.new("RGBA", (64, 128))
+    draw = ImageDraw.Draw(sheet)
+    for x in range(2, 28, 6):  # bars
+        draw.rectangle((x, 0, x + 3, 119), fill=INK)
+        draw.rectangle((x + 1, 0, x + 1, 118), fill=(150, 156, 180))
+        draw.rectangle((x + 2, 0, x + 2, 118), fill=(92, 96, 122))
+        draw.polygon(((x, 119), (x + 3, 119), (x + 1, 124)), fill=(110, 114, 140))
+    for y in (6, 44, 82, 110):
+        draw.rectangle((0, y, 29, y + 5), fill=INK)
+        draw.rectangle((0, y + 1, 29, y + 3), fill=(120, 126, 150))
+        draw.rectangle((0, y + 1, 29, y + 1), fill=(176, 182, 204))
+    for x in (34, 54):  # posts
+        draw.rectangle((x, 0, x + 6, 127), fill=INK)
+        draw.rectangle((x + 1, 0, x + 5, 126), fill=(74, 62, 84))
+        draw.rectangle((x + 1, 0, x + 1, 126), fill=(122, 106, 130))
+        for y in range(6, 126, 16):
+            draw.point((x + 3, y), fill=(176, 160, 170))
+    return sheet
+
+
 def main():
     OUT.mkdir(exist_ok=True)
     gym().lit_picture().save(OUT / "gym.png")
+    plates().save(OUT / "plates.png")
+    gate().save(OUT / "gate.png")
 
 
 if __name__ == "__main__":

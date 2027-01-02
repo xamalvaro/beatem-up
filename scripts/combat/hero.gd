@@ -160,6 +160,8 @@ var parry_cooldown := 0
 var _free_parry_ticks := 0
 var has_axe := false
 var skills := Skills.everything()
+## Below 1 while he carries something heavy.
+var walk_share := 1.0
 ## He is Dante, with Sparda's Sword in both hands: no other weapon and no armor.
 var has_sparda := false
 var _sparda_ready_ticks := 0
@@ -979,7 +981,7 @@ func _tick_free(frame: InputFrame) -> void:
 		return
 	if frame.direction.x != 0:
 		facing = frame.direction.x
-	velocity.x = 0.0 if frame.direction.y > 0 else frame.direction.x * WALK_SPEED
+	velocity.x = 0.0 if frame.direction.y > 0 else frame.direction.x * WALK_SPEED * walk_share
 	move_body()
 
 

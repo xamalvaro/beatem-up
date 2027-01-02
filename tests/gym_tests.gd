@@ -27,10 +27,18 @@ func run() -> void:
 		_boxing_has_to_be_learned(side)
 		_boxing_needs_bare_hands(side)
 		_a_longer_charge_hits_harder(side)
+	_the_chart_is_hidden_well()
+	_every_spot_can_be_searched()
+	_the_chart_opens_when_he_finds_it()
+	_the_right_plates_lift_the_gate()
+	_wrong_plates_fall_off()
+	_he_lets_go_of_a_plate()
+	_the_gate_stays_open_on_another_try()
 	_the_gym_teaches_his_boxing()
 	_the_gym_can_be_won()
 	_level_one_leads_to_the_gym()
 	_the_test_key_leads_to_daniel()
+	_the_other_test_key_leads_to_the_gate()
 
 
 func _gloves_stop_punches(side: int) -> void:
@@ -188,6 +196,8 @@ func _the_gym_can_be_won() -> void:
 	var scenes: Array[RivalEntrance] = []
 	run.rival_entrance_started.connect(scenes.append)
 	for i in 60 * 120:
+		if run._waves_are_done and not run.gate.is_solved:
+			_solve(run)
 		run.step(right)
 		run.arena.hero.health = Hero.MAX_HEALTH
 		for zombie in run.arena.zombies:
@@ -275,6 +285,175 @@ func _a_longer_charge_hits_harder(side: int) -> void:
 	_check.call(damage[0] < damage[1] and damage[1] < damage[2], "holding longer hits harder (side %d), got %s" % [side, damage])
 
 
+func _the_chart_is_hidden_well() -> void:
+	var places := {}
+	for luck in 80:
+		var run := StreetRun.new(luck, Level.old_gym())
+		var gate := run.gate
+		var halves := gate.spots.filter(func(spot: GatePuzzle.Spot) -> bool: return spot.half != null)
+		var asked := gate.hooks[0].answer + gate.hooks[1].answer
+		if halves.size() != 2 or halves[0].half == halves[1].half or halves[1].x - halves[0].x < 250.0 or asked.size() != 4 or asked.any(func(plate: GatePuzzle.Plate) -> bool: return plate not in gate.plates or asked.count(plate) > 1):
+			_check.call(false, "chart %d has two halves and asks for four plates" % luck)
+		for spot in halves:
+			places[spot.x] = true
+		run.arena.free()
+	_check.call(places.size() == GatePuzzle.FAR_SPOTS.size() + GatePuzzle.NEAR_SPOTS.size(), "the halves can be in every spot")
+
+
+## In front of the gate, with every wave beaten.
+func _at_the_gate() -> StreetRun:
+	var run := StreetRun.new(5, Level.old_gym())
+	_root.add_child(run.arena)
+	run._waves_are_done = true
+	run.wave_index = run.waves.size() - 1
+	run._put_hero(900.0)
+	run.step(InputFrame.new())
+	return run
+
+
+func _walk_to(run: StreetRun, x: float) -> void:
+	for i in 1200:
+		var gap := x - run.arena.hero.position.x
+		if absf(gap) < 2.0:
+			break
+		run.step(InputFrame.create(Vector2i(int(signf(gap)), 0)))
+	run.step(InputFrame.new())
+
+
+func _press_take(run: StreetRun) -> void:
+	run.step(InputFrame.create(Vector2i.ZERO, ["pickup"]))
+	run.step(InputFrame.new())
+
+
+func _search(run: StreetRun, spot: GatePuzzle.Spot) -> void:
+	_walk_to(run, spot.x)
+	for i in GatePuzzle.SEARCH_TICKS:
+		run.step(InputFrame.create(Vector2i.ZERO, [], ["pickup"]))
+	run.step(InputFrame.new())
+
+
+func _hang_up(run: StreetRun, plate: GatePuzzle.Plate, hook: GatePuzzle.Hook) -> void:
+	_walk_to(run, plate.x)
+	_press_take(run)
+	_walk_to(run, hook.x)
+	_press_take(run)
+
+
+func _without_zombies(run: StreetRun) -> void:
+	for zombie in run.arena.zombies:
+		zombie.free()
+	run.arena.zombies.clear()
+
+
+func _solve(run: StreetRun) -> void:
+	for hook in run.gate.hooks:
+		for plate in hook.answer:
+			_hang_up(run, plate, hook)
+
+
+func _every_spot_can_be_searched() -> void:
+	var run := _at_the_gate()
+	var gate := run.gate
+	var found: Array[String] = []
+	gate.found_half.connect(func(hook: GatePuzzle.Hook) -> void: found.append(hook.who))
+	_check.call(gate.hint() == null and gate.clue() == "", "no hint at first")
+	for i in GatePuzzle.HINT_TICKS:
+		run.step(InputFrame.new())
+	_check.call(gate.hint() != null and gate.hint().half != null, "after a while a missing half glints")
+	for spot in gate.spots:
+		_walk_to(run, spot.x)
+		_check.call(gate.spot_in_reach() == spot, "he can reach the spot at %d" % spot.x)
+		_search(run, spot)
+		_check.call(spot.is_searched and gate.spot_in_reach() == null, "holding the button searches it, once")
+		if found.size() == 1 and spot.half:
+			var other: GatePuzzle.Spot = gate.spots.filter(func(one: GatePuzzle.Spot) -> bool: return one.half != null and one != spot)[0]
+			_check.call(gate.clue() == other.clue, "the first half says where the other one is")
+		_check.call(run.arena.zombies.size() == int(spot.hides_zombie), "only the two traps bring a zombie")
+		_without_zombies(run)
+	_check.call(found.size() == 2 and "ROOKIE" in found and "DANIEL" in found, "he finds both halves, got %s" % [found])
+	_check.call(gate.hint() == null, "nothing is left to hint at")
+	_check.call(gate.clue() == "", "no clue once he has both")
+	run.arena.free()
+
+
+func _the_right_plates_lift_the_gate() -> void:
+	var run := _at_the_gate()
+	for i in 400:
+		run.step(InputFrame.create(Vector2i.RIGHT))
+	_check.call(run.state == StreetRun.State.WALKING and run.arena.hero.position.x <= GatePuzzle.WALL, "the closed gate stops him")
+	_solve(run)
+	_check.call(run.gate.is_solved and run.gate.slips == 0 and run.arena.zombies.is_empty(), "the plates on the chart open it, and call nobody")
+	for i in 300:
+		run.step(InputFrame.create(Vector2i.RIGHT))
+	_check.call(run.rival_entrance != null, "then he can walk to Daniel")
+	run.arena.free()
+
+
+func _wrong_plates_fall_off() -> void:
+	var run := _at_the_gate()
+	var gate := run.gate
+	var mine := gate.hooks[0]
+	var his := gate.hooks[1]
+	_hang_up(run, his.answer[0], mine)
+	_press_take(run)
+	_check.call(gate.carried == his.answer[0] and mine.plates.is_empty(), "he can take a plate off the hook again")
+	_press_take(run)
+	_hang_up(run, mine.answer[0], mine)
+	_check.call(gate.slips == 1 and mine.plates.is_empty() and gate.plates.size() == GatePuzzle.PLACES.size(), "the wrong plates fall off, and none is lost")
+	_check.call(gate.plates.all(func(plate: GatePuzzle.Plate) -> bool: return plate.x == plate.home), "they are back where they were")
+	_check.call(run.arena.zombies.size() == 2, "the noise brings two zombies, got %d" % run.arena.zombies.size())
+	_without_zombies(run)
+	_solve(run)
+	_check.call(gate.is_solved, "it can still be solved after a mistake")
+	run.arena.free()
+
+
+func _he_lets_go_of_a_plate() -> void:
+	for how: String in ["attack_a", "jump", "parry", "hurt"]:
+		var run := _at_the_gate()
+		_walk_to(run, run.gate.plates[0].x)
+		_press_take(run)
+		var from := run.arena.hero.position.x
+		for i in 20:
+			run.step(InputFrame.create(Vector2i.RIGHT))
+		var carried := run.gate.carried
+		_check.call(carried != null and run.arena.hero.position.x - from < 20 * Hero.WALK_SPEED * 0.8, "he walks slower with a plate")
+		if how == "hurt":
+			run.arena.hero.take_hit(5, -1, 2)
+		else:
+			run.step(InputFrame.create(Vector2i.ZERO, [how]))
+		run.step(InputFrame.new())
+		_check.call(run.gate.carried == null and carried in run.gate.plates and run.arena.hero.walk_share == 1.0, "%s makes him let go" % how)
+		run.arena.free()
+
+
+## The fight waits while he reads it.
+func _the_chart_opens_when_he_finds_it() -> void:
+	var gym: Node2D = load("res://scenes/street.tscn").instantiate()
+	gym.make_level = Level.old_gym
+	gym._ready()
+	var gate: GatePuzzle = gym.run.gate
+	gate.hooks[1].has_chart = true
+	gate.found_half.emit(gate.hooks[1])
+	_check.call(gym._chart.visible, "the chart opens")
+	var ticks: int = gym.run.ticks
+	gym._physics_process(0.0)
+	_check.call(gym.run.ticks == ticks, "the fight waits while he reads")
+	gym.free()
+
+
+func _the_gate_stays_open_on_another_try() -> void:
+	var run := _at_the_gate()
+	run.gate.open_now()
+	run.retry_gear = Gear.of(run.arena.hero)
+	var again := StreetRun.new(6, Level.old_gym())
+	_root.add_child(again.arena)
+	again.retry(run)
+	_check.call(again.gate.is_open() and again.arena.right_wall > GatePuzzle.WALL, "losing to Daniel doesn't bring the puzzle back")
+	again.arena.free()
+	run.arena.free()
+
+
 func _the_gym_teaches_his_boxing() -> void:
 	var level := Level.old_gym()
 	_check.call(level.lessons.values() == Skills.BOXING, "the gym teaches every boxing move")
@@ -351,6 +530,19 @@ func _the_test_key_leads_to_daniel() -> void:
 	for i in 240:
 		run.step(InputFrame.create(Vector2i.RIGHT, []))
 	_check.call(run.rival_entrance != null, "the test key leads to Daniel's scene")
+	gym.free()
+
+
+func _the_other_test_key_leads_to_the_gate() -> void:
+	var gym: Node2D = load("res://scenes/street.tscn").instantiate()
+	gym.make_level = Level.old_gym
+	gym.starts_at_gate = true
+	gym._ready()
+	var run: StreetRun = gym.run
+	for i in 120:
+		run.step(InputFrame.create(Vector2i.RIGHT, []))
+	_check.call(run.gate.is_on and not run.gate.is_solved and run.state == StreetRun.State.WALKING, "the test key leads to the closed gate")
+	_check.call("haymaker" in run.arena.hero.skills.specials, "he knows what the waves taught him")
 	gym.free()
 
 

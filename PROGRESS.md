@@ -2,14 +2,21 @@
 
 ## Now
 - Runs in: Claude Projects
-- In progress: the Old Gym. Next: the puzzle with weights that lift the gate
+- In progress: the Old Gym. Next: a scene after Daniel
 - Not picked yet from the QA sweep: KICK! prompt without a button
 - Later, not started: a point counter and slot machine (mock-ups first), puzzles, and training, endless and story modes
-- Test shortcuts to remove before a release: P (`test_trader`), O (`test_chief`), K (`test_rival`) and L (slot machine)
+- Test shortcuts to remove before a release: P (`test_trader`), O (`test_chief`), G (`test_gate`), K (`test_rival`) and L (slot machine)
 - Final polish: not yet
 - Scope: https://claude.ai/artifact/Q39274NZE4pncKSpULsE9Y
 
 ## Log (newest first)
+### 2027-01-01: The Doc's torn chart opens the gate
+- Done: after the last wave of the Old Gym a gate closes off the ring. He finds both halves of the Doc's training chart, then hangs up the plates it shows for him and for Daniel. The chart is also the record of the Doc's vitamin test. For testing, G goes straight to the gate.
+- Decided by Alvaro: a puzzle with weights that lift a gate. A first version, three plates that add up to a number, was built and rejected on video. The chart replaced it, then had to be "a bit more difficult to find". Approved on video: "yes add it".
+- Chosen by Claude: the twelve spots and their clues, two plates for each name, wrong plates fall off and bring two zombies, two spots with a zombie, a glow after 90 seconds, and the Doc's notes.
+- Evidence: `tools/test.sh` searches every spot, and plays right, wrong and interrupted tries.
+- Not done: a hand-played run, a real gamepad, a scene after Daniel.
+- Merge danger: two-way door.
 ### 2027-01-01: His old boxing moves
 - Done: the Weave, the Flurry and the Haymaker, each with a finisher, all with new drawings and old red gloves. The first three waves of the Old Gym teach one each, and the fourth is for trying them before Daniel. They have a page in the move list and stay with him on another try and in later levels.
 - Decided by Alvaro: old boxing moves, from three options. The first version was "a little too similar to the ones we have previously", so each one now does something brand new, also from three options. Approved on video: "i like it, add it to the game".

@@ -35,11 +35,15 @@ var start_gear: Gear
 var start_points := 0
 ## For testing: the first run starts right before the boss.
 var starts_at_boss := false
+## For testing: the first run starts at the gate to the ring, with every wave beaten.
+var starts_at_gate := false
 var _camera := Camera2D.new()
 var _backdrop: StreetBackdrop
 var _room_backdrop := RoomBackdrop.new()
 var _open_doors: OpenDoors
 var _hydrant: Hydrant
+var _gate: GateView
+var _chart := ChartScreen.new()
 var _room_prompt: RoomPrompt
 var _dark := ColorRect.new()
 var _hud: CombatHud
@@ -102,6 +106,7 @@ func _ready() -> void:
 	add_child(_broken_screen)
 	add_child(_speech)
 	add_child(_lesson)
+	add_child(_chart)
 	add_child(_pause)
 	add_child(_pause_button)
 	_pause_button.pressed.connect(_open_pause)
@@ -111,6 +116,9 @@ func _ready() -> void:
 	_start_run()
 	if starts_at_boss:
 		run.skip_to_chief()
+		_show_place()
+	elif starts_at_gate:
+		run.skip_to_gate()
 		_show_place()
 
 
@@ -132,7 +140,7 @@ func _on_gamepad_changed(_device: int, is_connected_now: bool) -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	var is_reading := _move_list.visible or _bag.visible or _pause.visible or _lesson.visible
+	var is_reading := _move_list.visible or _bag.visible or _pause.visible or _lesson.visible or _chart.visible
 	var is_watching := run.is_in_scene()
 	_restart.visible = not is_reading and not is_watching and not KeyIcons.for_gamepad
 	_pause_button.visible = not is_reading and not is_watching
@@ -163,6 +171,11 @@ func _physics_process(_delta: float) -> void:
 		_restart.wait_for_release()
 		_button_pressed = false
 		_lesson.tick()
+		return
+	if _chart.visible:
+		_restart.wait_for_release()
+		_button_pressed = false
+		_chart.tick()
 		return
 	# At the end of a run, pause counts as any button.
 	if Input.is_action_just_pressed("pause") and _ended_for == 0:
@@ -220,6 +233,9 @@ func _physics_process(_delta: float) -> void:
 	_camera.position.x = lerpf(_camera.position.x, run.view_left(), CAMERA_SPEED)
 	_backdrop.tick(_camera.position.x)
 	_hydrant.tick()
+	if _gate:
+		_gate.tick()
+		_shake = maxf(_shake, _gate.shake)
 	_shake *= SHAKE_FADE
 	_camera.offset = Vector2(randf_range(-_shake, _shake), randf_range(-_shake, _shake))
 	_move_closer()
@@ -274,7 +290,7 @@ func _open_move_list() -> void:
 
 
 func _open_pause() -> void:
-	if run == null or _ended_for > 0 or _move_list.visible or _bag.visible or _lesson.visible or _pause.visible:
+	if run == null or _ended_for > 0 or _move_list.visible or _bag.visible or _lesson.visible or _chart.visible or _pause.visible:
 		return
 	if _fakes_the_end():
 		return
@@ -343,6 +359,8 @@ func _start_run(brings_gear := true) -> void:
 		_ending.queue_free()
 		_open_doors.queue_free()
 		_hydrant.queue_free()
+		if _gate:
+			_gate.queue_free()
 		_hud.queue_free()
 	_ended_for = 0
 	run = StreetRun.new(randi(), make_level.call())
@@ -366,6 +384,14 @@ func _start_run(brings_gear := true) -> void:
 	_hydrant.position = Vector2(run.level.hydrant_at(), HYDRANT_Y)
 	_hydrant.visible = not run.level.is_gym
 	_backdrop.add_child(_hydrant)
+	_gate = null
+	if run.gate:
+		_gate = GateView.new(run.gate)
+		_gate.position.y = GROUND_Y
+		_backdrop.add_child(_gate)
+		run.gate.slipped.connect(_on_plates_slipped)
+		run.gate.found_half.connect(func(hook: GatePuzzle.Hook) -> void: _chart.open(run.gate, hook))
+		run.gate.solved.connect(_on_gate_solved)
 	_hud = CombatHud.new()
 	_hud.show_pot(run.pot)
 	add_child(_hud)
@@ -403,6 +429,8 @@ func _start_run(brings_gear := true) -> void:
 	arena.add_child(_kill_prompt)
 	_room_prompt = RoomPrompt.new(run, GROUND_Y)
 	arena.add_child(_room_prompt)
+	if run.gate:
+		arena.add_child(PlateView.new(run.gate, arena.hero))
 	arena.next_kill = randi() % SpecialKill.ALL.size()
 	arena.special_kill_landed.connect(_on_special_kill_landed)
 	arena.hero.bandage_earned.connect(_hud.show_big.bind("+1 BANDAGE"))
@@ -485,6 +513,14 @@ func _drip_blood() -> void:
 
 func _on_wave_started(number: int) -> void:
 	_hud.show_banner("WAVE %d OF %d" % [number, run.waves.size()], false)
+
+
+func _on_plates_slipped(_hook: GatePuzzle.Hook) -> void:
+	_hud.show_banner("WRONG PLATES!", false)
+
+
+func _on_gate_solved() -> void:
+	_hud.show_big("THE GATE OPENS!")
 
 
 func _on_wave_cleared(_number: int) -> void:
@@ -579,6 +615,7 @@ func _close_menus() -> void:
 	_move_list.visible = false
 	_bag.visible = false
 	_lesson.visible = false
+	_chart.visible = false
 
 
 func _on_scene_started(scene: SwordScene) -> void:

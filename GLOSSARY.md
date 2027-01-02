@@ -80,6 +80,10 @@
 - **Weave**: down + parry. Blows go past him while he ducks under them and comes up behind the zombie. S then throws the spinning hook. Finisher: Ghost walk, through the whole crowd. In the code its id is `slip`.
 - **Flurry**: down, down + S. Fast body punches that get under a boxer's gloves; each more S adds two. Finisher: Liver shot. Its id is `body_hook`.
 - **Haymaker**: hold S and let go. Three strengths, and the full one bounces a zombie off the edge of the screen. Finisher: Knockout, which charges by itself.
+- **Gate**: what closes off the rival's ring after the last wave. It opens when both **hooks**, one for the hero and one for Daniel, hold the plates from the chart. Losing to Daniel doesn't close it again.
+- **Chart**: the Doc's training chart, torn in two. Each half shows the two plates that one of them lifted. One half is hidden in each end of the gym, and the first one he finds has a clue to the other.
+- **Spot**: a place in the gym he can search by holding pick up. Twelve of them; two hide a zombie.
+- **Plate**: a weight he can carry. Anything that needs his hands, or a blow, makes him drop it.
 - **Rival**: Daniel, the boss of the Old Gym and the boxer the hero knocks out in the intro. He parries a move he has been hit with twice in his last 7 hits (10 below half health), then counters. A parry only makes him stagger. The screen shows what he reads.
 - **Earthquake**: the rival's special attack. He leaps away and slams the ground, and spikes run at the hero. Only a parry stops them. His fist is stuck afterward, the one time one-hit kills hurt him.
 - **Counter**: the punch right after he slips. A parry of it leaves him wide open, and he forgets what he read. A parry of any other punch only makes him stagger.

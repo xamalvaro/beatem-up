@@ -23,9 +23,11 @@ func _ready() -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	# For testing: K goes straight to Daniel, from anywhere.
+	# For testing, from anywhere: K goes straight to Daniel, and G to the gate before him.
 	if Input.is_action_just_pressed("test_rival"):
 		_leave_for(_show_gym.bind(null, 0, true))
+	if Input.is_action_just_pressed("test_gate"):
+		_leave_for(_show_gym.bind(null, 0, false, true))
 	var is_leaving := _next.is_valid()
 	_dark.modulate.a = move_toward(_dark.modulate.a, 1.0 if is_leaving else 0.0, FADE)
 	if is_leaving and _dark.modulate.a == 1.0:
@@ -69,11 +71,12 @@ func _show_street() -> void:
 
 
 ## Level 2. He keeps what he had at the end of level 1.
-func _show_gym(gear: Gear, points: int, at_the_boss: bool) -> void:
+func _show_gym(gear: Gear, points: int, at_the_boss: bool, at_the_gate := false) -> void:
 	var street := STREET.instantiate()
 	street.make_level = Level.old_gym
 	street.start_gear = gear
 	street.start_points = points
 	street.starts_at_boss = at_the_boss
+	street.starts_at_gate = at_the_gate
 	street.quit.connect(_leave_for.bind(_show_title))
 	_show(street)

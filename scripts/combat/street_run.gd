@@ -72,6 +72,8 @@ var rooms: Array[Room] = []
 var may_meet_chief := true
 ## The room he is in, or null on the street.
 var visit: RoomVisit
+## What keeps the gym's ring closed.
+var gate: GatePuzzle
 var _door_ticks := 0
 ## Holding up through a door must not take him straight back.
 var _let_go_of_up := true
@@ -117,6 +119,10 @@ func _init(luck_seed := 0, p_level := Level.long_night()) -> void:
 	if level.is_gym:
 		arena.add_axe(GYM_AXE)
 		arena.add_bullets(GYM_BULLETS)
+		var weights := RandomNumberGenerator.new()
+		weights.seed = hash([luck_seed, "gate"])
+		gate = GatePuzzle.new(arena.hero, weights)
+		gate.zombies_called.connect(_on_gate_heard)
 	else:
 		for x in HANDGUNS:
 			arena.add_gun(Gun.handgun(), x)
@@ -147,6 +153,12 @@ func step(frame: InputFrame) -> void:
 			ending = null
 			_end(State.WON)
 			return
+	elif gate and state == State.WALKING:
+		gate.is_on = _waves_are_done
+		fight_frame = gate.step(frame)
+		arena.right_wall = _right_wall()
+	elif gate:
+		gate.drop()
 	arena.step(fight_frame)
 	pot.tick()
 	if state == State.WON or state == State.LOST:
@@ -297,11 +309,23 @@ func skip_to_slots(points: int) -> void:
 
 ## Goes straight to the last fight.
 func skip_to_chief() -> void:
+	_skip_waves()
+	if gate:
+		gate.open_now()
+	_put_hero(level.chief_at() - VIEW / 2.0)
+
+
+## Goes straight to the puzzle before the rival.
+func skip_to_gate() -> void:
+	_skip_waves()
+	_put_hero(GatePuzzle.ROOKIE_AT)
+
+
+func _skip_waves() -> void:
 	_waves_are_done = true
 	wave_index = waves.size() - 1
 	for special: String in level.lessons.values():
 		arena.hero.skills.learn(special)
-	_put_hero(level.chief_at() - VIEW / 2.0)
 
 
 func can_retry() -> bool:
@@ -319,6 +343,8 @@ func retry(lost: StreetRun) -> void:
 	best_combo = lost.best_combo
 	wave_index = level.retry_wave - 1
 	_street_start = level.last_block()
+	if gate:
+		gate.open_now()
 	_open_street()
 	retry_gear.give_to(arena.hero)
 	_put_hero(level.last_block() + START_X)
@@ -335,7 +361,7 @@ func _meet_boss() -> void:
 	if not level.is_gym:
 		_meet_chief()
 		return
-	if not (may_meet_chief and arena.hero.is_at_rest()):
+	if not (may_meet_chief and arena.hero.is_at_rest() and arena.is_quiet()):
 		return
 	has_met_chief = true
 	_lock_in(level.length() - VIEW / 2.0)
@@ -447,7 +473,21 @@ func _clear_wave() -> void:
 func _open_street() -> void:
 	_screen_locked = false
 	arena.left_wall = _street_start + Arena.EDGE
-	arena.right_wall = level.length() - Arena.EDGE
+	arena.right_wall = _right_wall()
+
+
+func _right_wall() -> float:
+	return GatePuzzle.WALL if gate and not gate.is_open() else level.length() - Arena.EDGE
+
+
+## They come from behind him, one common zombie and then a boxer.
+func _on_gate_heard(count: int) -> void:
+	for i in count:
+		var x := view_left() - SPAWN_MARGIN - i * 40.0
+		if i % 2 == 0:
+			arena.add_zombie(x)
+		else:
+			arena.add_boxer(x)
 
 
 func _end(how: State) -> void:
