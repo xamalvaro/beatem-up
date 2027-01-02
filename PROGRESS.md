@@ -13,7 +13,7 @@
 ### 2027-01-01: Level 1 with its story
 - Done: start screen, pause menu (Esc or Start, and by itself when the window loses focus or the gamepad disconnects), an intro, a level of four waves, the Chief's entrance, and combos that are learned: one special with its finisher after each wave, and a weapon's combos with the weapon.
 - Decided by Alvaro: the order, story unlocks, one special per wave, the amateur boxer, the Chief after wave 4, and the lines of the scene. Claude's choices, easy to change: the Chief once saved him from a burning ring, the fire engine, the order shove, spinning sweep, flying kick, uppercut, and losing to the Chief restarts at wave 4 without the scene.
-- The name "Dumpster Fire" is a placeholder until Alvaro picks one.
+- Name: Alvaro picked "Dumpster Fire". Not checked yet: whether someone else already uses it.
 - Evidence: tests for both scenes (untouched, mashed and skipped), every lesson both ways, the pause and the next try. In 12 simulated runs, random pressing reached the Chief once and never won, and a player who used what he learned reached him 9 times.
 - Merge danger: two-way door, only the game. The twelve waves are kept as `Level.long_night()`.
 
