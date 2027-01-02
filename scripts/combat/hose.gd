@@ -13,6 +13,8 @@ const STEPS_PER_BEND := 8
 
 static var _splash_ticks: Array[int] = [3, 4, 5, 7]
 
+## Hidden while the end is still on the hydrant.
+var has_nozzle := true
 var _points := PackedVector2Array()
 var _splash_at := Vector2.ZERO
 var _splash_tick := -1
@@ -77,7 +79,8 @@ func _draw_canvas() -> void:
 			from += way * PIECE
 			piece += 1
 	draw_set_transform(from, way.angle())
-	draw_texture(NOZZLE, Vector2(0, -3))
+	if has_nozzle:
+		draw_texture(NOZZLE, Vector2(0, -3))
 	draw_set_transform(Vector2.ZERO)
 
 

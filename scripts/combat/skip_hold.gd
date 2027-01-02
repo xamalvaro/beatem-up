@@ -3,7 +3,7 @@ extends RefCounted
 ## Skips a scene once jump is held for a moment. A tap only goes to the next
 ## line, so nobody misses a scene by pressing once too often.
 
-const HOLD_TICKS := 42
+const HOLD_TICKS := 75
 const TAPS: Array[String] = ["attack_a", "attack_b", "jump", "pickup"]
 
 var _held := 0

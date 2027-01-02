@@ -353,7 +353,7 @@ func _draw_city() -> void:
 		var tall := (22.0 + i * 13 % 26) * clampf((fallen - wait * 0.75) * 4.0, 0.0, 1.0)
 		if tall > 2.0:
 			var x := i * 23.0 - 6.0
-			_stage.draw_rect(Rect2(x - 4, 142 - tall * 1.3, 32, tall * 1.3), Color(1.0, 0.42, 0.1, 0.1))
+			StoryArt.glow(_stage, Rect2(x - 22, 142 - tall * 1.7, 68, tall * 2.6), Color(1.0, 0.42, 0.1, 0.32))
 			StoryArt.flame(_stage, Rect2(x, 142 - tall, 24, tall), _tick + i * 9)
 	_draw_smoke(fallen * 0.9)
 	_stage.draw_rect(Rect2(-20, 141, 360, 80), Color("0d0818"))

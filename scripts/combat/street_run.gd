@@ -293,9 +293,9 @@ func _start_wave() -> void:
 	wave_started.emit(wave_index + 1)
 
 
-## The scene plays once. On another try he walks in, so the fight starts sooner.
+## The scene plays on every try. Whoever has seen it can skip it.
 func _meet_chief() -> void:
-	var plays_scene := level.has_entrance and not has_met_chief
+	var plays_scene := level.has_entrance
 	if plays_scene and not (may_meet_chief and arena.hero.is_at_rest()):
 		return
 	has_met_chief = true
