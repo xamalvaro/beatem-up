@@ -12,6 +12,7 @@ const LETTERS_PER_TICK := 1.1
 ## The bubbles stay this far inside the screen.
 const MARGIN := 8.0
 const LOWEST_DOC := -85.0
+const SKIP_Y := -140.0
 const OVER_HIS_HEAD := -42.0
 const PAPER := Color("f4f1e4")
 const INK := Color(0.05, 0.03, 0.1)
@@ -38,8 +39,9 @@ func _draw() -> void:
 	var call := _run.phone_call
 	var rings := call != null and call.beat == "ring" and call.beat_tick % 55 < 34
 	_draw_phone(Vector2(_x + (float(_tick / 2 % 3) - 1.0 if rings else 0.0), PHONE_Y), call != null and call.beat in ["pick_up", "best", "tests", "hospital"])
-	if call == null:
+	if call == null or _run.state != StreetRun.State.ENDING:
 		return
+	_draw_skip(call.skip.share())
 	if rings:
 		_bubble("", "RING! RING!", Vector2(_x, LOWEST_DOC), 99)
 	elif call.beat == "click":
@@ -65,6 +67,16 @@ func _draw_phone(at: Vector2, talks: bool) -> void:
 	if talks and _tick / 8 % 2 == 0:
 		for side: int in [-1, 1]:
 			draw_rect(Rect2(at + Vector2(side * 10, 0), Vector2(1, 4)), PAPER)
+
+
+func _draw_skip(share: float) -> void:
+	var words := "hold to skip"
+	var wide := KeyIcons.width_of("J", 7.0)
+	var right := _run.view_left() + StreetRun.VIEW - 6.0
+	var left := right - wide - 3.0 - KeyIcons.bold.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 6).x
+	KeyIcons.draw_key(self, "J", Vector2(left, SKIP_Y), 7.0)
+	draw_string(KeyIcons.bold, Vector2(left + wide + 3.0, SKIP_Y + 5.5), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 6, KeyIcons.QUIET)
+	draw_rect(Rect2(left, SKIP_Y + 8.0, (right - left) * share, 1), MenuScreen.GOLD)
 
 
 func _left_edge(x: float) -> float:

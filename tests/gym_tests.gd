@@ -37,6 +37,7 @@ func run() -> void:
 	_the_gym_teaches_his_boxing()
 	_the_gym_can_be_won()
 	_the_doc_calls_after_daniel()
+	_mashing_does_not_rush_a_scene()
 	_level_one_leads_to_the_gym()
 	_the_test_key_leads_to_daniel()
 	_the_other_test_key_leads_to_the_gate()
@@ -477,6 +478,29 @@ func _the_doc_calls_after_daniel() -> void:
 			_check.call(ticks < PhoneCall.total_ticks() / 2, "holding the button skips it, took %d" % ticks)
 		else:
 			_check.call(said.has("hospital") and said.has("book"), "the Doc says where he is, and the hero answers")
+		run.arena.free()
+
+
+## Buttons mashed on from the fight change nothing. A tap by itself goes on.
+func _mashing_does_not_rush_a_scene() -> void:
+	for gap: int in [3, 8, 15, 25, 0]:
+		var run := StreetRun.new(2, Level.old_gym())
+		_root.add_child(run.arena)
+		var call := PhoneCall.new(run.arena.hero, 0.0)
+		var ticks := 0
+		var is_over := false
+		while not is_over and ticks < PhoneCall.total_ticks() + 60:
+			var presses: Array[String] = []
+			if gap > 0 and ticks % gap == 0:
+				presses.append("attack_a" if ticks % 2 == 0 else "jump")
+			elif gap == 0 and call.beat_tick == StreetScene.READ_TICKS + 20:
+				presses.append("attack_a")
+			is_over = call.step(InputFrame.create(Vector2i.ZERO, presses))
+			ticks += 1
+		if gap > 0:
+			_check.call(ticks >= PhoneCall.total_ticks(), "mashing every %d ticks doesn't rush the call, took %d" % [gap, ticks])
+		else:
+			_check.call(ticks < PhoneCall.total_ticks() - 400, "single taps go to the next line, took %d" % ticks)
 		run.arena.free()
 
 

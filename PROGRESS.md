@@ -11,9 +11,9 @@
 
 ## Log (newest first)
 ### 2027-01-01: The Doc calls after Daniel
-- Done: once Daniel is gone, the phone by the ring rings. The Doc says every fighter was a test and that he is at the Hospital. It can be tapped through or skipped. Then the level ends.
+- Done: once Daniel is gone, the phone by the ring rings. The Doc says every fighter was a test and that he is at the Hospital. It can be tapped through or skipped. In every scene inside a level, a tap now only counts after half a second without presses, so mashing on from the fight no longer rushes the lines. Then the level ends.
 - Decided by Alvaro: the call, from three ideas, as "just a text bubble". Approved on video: "add it please". The lines are Claude's.
-- Evidence: `tools/test.sh`, 2939 checks, 0 failed.
+- Evidence: `tools/test.sh`, 2944 checks, 0 failed.
 - Merge danger: two-way door.
 - Not done: a hand-played run, a real gamepad.
 ### 2027-01-01: The Doc's torn chart opens the gate
