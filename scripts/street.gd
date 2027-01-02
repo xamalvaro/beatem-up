@@ -107,7 +107,7 @@ func _ready() -> void:
 	_pause_button.pressed.connect(_open_pause)
 	Input.joy_connection_changed.connect(_on_gamepad_changed)
 	var level: Level = make_level.call()
-	_move_list.visible = level.lessons.is_empty() and not level.is_gym
+	_move_list.visible = level.lessons.is_empty()
 	_start_run()
 	if starts_at_boss:
 		run.skip_to_chief()
@@ -355,7 +355,7 @@ func _start_run(brings_gear := true) -> void:
 	_rival_entrance = RivalEntranceView.new(run, _speech)
 	_rival_entrance.position.y = GROUND_Y
 	add_child(_rival_entrance)
-	if not _knows_basics and not run.level.lessons.is_empty():
+	if not _knows_basics and not run.level.is_gym and not run.level.lessons.is_empty():
 		_lessons.append(LessonScreen.BASICS)
 		_knows_basics = true
 	run.lesson_learned.connect(_lessons.append)
@@ -421,6 +421,8 @@ func _start_run(brings_gear := true) -> void:
 	run.chief_arrived.connect(_on_chief_arrived)
 	run.rival_arrived.connect(_on_rival_arrived)
 	arena.hero.parried.connect(_on_parried)
+	arena.hero.slipped.connect(_on_hero_slipped)
+	arena.hit_edge.connect(_on_hit_edge)
 	arena.zombie_cut.connect(_on_zombie_cut)
 	arena.axe_stuck.connect(func(at: Vector2) -> void: _blood.spray(at, arena.hero.facing, 26, 2.6))
 	arena.hero.axe_kicked_free.connect(func() -> void: _blood.spray(_wound(), arena.hero.facing, 34, 3.2))
@@ -491,7 +493,7 @@ func _on_wave_cleared(_number: int) -> void:
 
 ## He can use it at once. The card with the buttons waits until the fight is over.
 func _on_weapon_found(kind: String) -> void:
-	if run.level.lessons.is_empty() and not run.level.is_gym:
+	if run.level.lessons.is_empty():
 		return
 	_lessons.append(kind)
 	_hud.show_big("AXE COMBOS!" if kind == Skills.AXE else "GUN COMBOS!")
@@ -640,6 +642,16 @@ func _on_parried(at: Vector2) -> void:
 	_sparks.ring(at)
 	_shake = maxf(_shake, PARRY_SHAKE)
 	_hud.show_big("PARRY!")
+
+
+func _on_hit_edge(at: Vector2) -> void:
+	_sparks.ring(at)
+	_shake = maxf(_shake, KILL_SHAKE)
+
+
+func _on_hero_slipped(at: Vector2) -> void:
+	_sparks.ring(at)
+	_hud.show_big("SLIPPED!")
 
 
 func _on_exploded(at: Vector2) -> void:

@@ -47,7 +47,7 @@
 - **Bag**: I. A screen with his armor, weapons and supplies (bandages and bullets, with no limit). The fight waits while it is open.
 - **Armor**: the jacket (every hit hurts 25% less) and the pants (room for two more small weapons).
 - **Secret code**: up, up, down, down, left, right, left, right, D, S. Drops the bazooka, once per street run.
-- **Move list**: the four screens that show each move with its keys. The fight waits while it is open.
+- **Move list**: the five screens that show each move with its keys. The fight waits while it is open.
 - **Input display**: the row at the top of the screen with the player's last inputs and how many ticks each was held.
 - **Block**: one length of the street, with the same buildings each time. The street has four.
 - **Room**: the inside of a building. Three are open in each block, and which ones changes every run.
@@ -57,7 +57,7 @@
 - **Pull**: a hit that brings a zombie to a set distance from him instead of pushing it away.
 - **Level**: one street: its length, its waves, what he learns, and how the boss arrives. Level 1 has four waves. The long night has twelve, with every combo from the start; only the tests use it now.
 - **Basics**: what he knows at the start: punches, kicks, their chains, the jump, the drop kick and the parry.
-- **Lesson**: the special he learns when a wave is cleared. Its finisher comes with it. A weapon's own combos work as soon as he holds it.
+- **Lesson**: the special he learns when a wave is cleared: one after each wave of level 1, and a boxing move after each of the first three waves of the Old Gym. Its finisher comes with it. A weapon's own combos work as soon as he holds it.
 - **Intro**: the story before level 1. **Entrance**: the scene in which the Chief arrives. **Vial scene**: the end of level 1, where the hero finds the Doc's "vitamins" on the street. In all three, a tap goes to the next line and holding jump skips everything.
 - **The Doc**: the hero's old boxing doctor, who started the virus. His "vitamins" are why the hero is immune.
 - **Chief**: the boss at the end of the street, after the last wave. Hits hurt him but never stop him. He chops, swings low and charges, always in the same order.
@@ -76,6 +76,10 @@
 - **Sword scene**: what happens after the trade, in named beats. The amulet and the delivery are the two kinds.
 - **Old Gym**: level 2, five screens long and indoors, with no doors or hydrant. The ring is its last screen.
 - **Boxer**: a zombie with his gloves up. They stop a jab, a cross and an empty gun from the front, never low hits, kicks, specials, the axe or bullets. He drops them to punch, and he never grabs or lunges.
+- **Boxing moves**: three specials from his time in the ring. They need bare hands, so not with the axe, a gun or the sword in his hands.
+- **Weave**: down + parry. Blows go past him while he ducks under them and comes up behind the zombie. S then throws the spinning hook. Finisher: Ghost walk, through the whole crowd. In the code its id is `slip`.
+- **Flurry**: down, down + S. Fast body punches that get under a boxer's gloves; each more S adds two. Finisher: Liver shot. Its id is `body_hook`.
+- **Haymaker**: hold S and let go. Three strengths, and the full one bounces a zombie off the edge of the screen. Finisher: Knockout, which charges by itself.
 - **Rival**: Daniel, the boss of the Old Gym and the boxer the hero knocks out in the intro. He parries a move he has been hit with twice in his last 7 hits (10 below half health), then counters. A parry only makes him stagger. The screen shows what he reads.
 - **Earthquake**: the rival's special attack. He leaps away and slams the ground, and spikes run at the hero. Only a parry stops them. His fist is stuck afterward, the one time one-hit kills hurt him.
 - **Counter**: the punch right after he slips. A parry of it leaves him wide open, and he forgets what he read. A parry of any other punch only makes him stagger.

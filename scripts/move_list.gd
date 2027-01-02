@@ -5,6 +5,7 @@ extends RefCounted
 ## Keys: S punch, D kick, J jump, E pick up, T throw, A parry, F aim, Q next weapon,
 ## I bag, and arrows for a hero who faces right: r, dr, d, dl, l, u.
 ## "+" is at the same time, ">" is one after the other, "/" is either one.
+## "hold" means keep the next one down for a while, then let go.
 ## An entry with `chain` only works after two hits.
 const TWO_HITS: Array[String] = ["S", ">", "S"]
 const MOVES: Array[Dictionary] = [
@@ -31,6 +32,17 @@ const FINISHERS: Array[Dictionary] = [
 	{"move": "rocket_kick", "keys": ["d", "dr", "r", "+", "D"], "chain": true, "note": "kills all in line, then he is down"},
 	{"move": "whirlwind", "keys": ["d", "dl", "l", "+", "D"], "chain": true, "note": "throws everyone around you"},
 	{"move": "sky_breaker", "keys": ["r", "d", "dr", "+", "S"], "chain": true, "note": "launches, then jump and kick"},
+]
+## Learned in the Old Gym. They only work with bare hands.
+const BOXING: Array[Dictionary] = [
+	{"move": "slip", "keys": ["d", "+", "A", ">", "S"], "note": "ducks behind him, then hits"},
+	{"move": "body_hook", "keys": ["d", ">", "d", "+", "S"], "note": "keep tapping S for more"},
+	{"move": "haymaker", "keys": ["hold", "S"], "note": "hold longer, hit harder"},
+]
+const BOXING_FINISHERS: Array[Dictionary] = [
+	{"move": "ghost_counter", "keys": ["d", "+", "A"], "chain": true, "note": "walks through the crowd"},
+	{"move": "liver_shot", "keys": ["d", ">", "d", "+", "S"], "chain": true, "note": "fast punches, one heavy end"},
+	{"move": "knockout", "keys": ["hold", "S"], "chain": true, "note": "kills one, knocks over more"},
 ]
 const QUICK_ENDINGS: Array[Dictionary] = [
 	{"move": "low_kick", "keys": ["S"], "chain": true},

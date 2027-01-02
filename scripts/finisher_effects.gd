@@ -36,7 +36,9 @@ func _on_move_started(move: Move) -> void:
 
 
 func _on_hit_landed(at: Vector2, hit: Hit) -> void:
-	if _move != "" and hit == _arena.hero.move.hit:
+	var move := _arena.hero.move
+	# In a burst of punches only the last one gets the rays.
+	if _move != "" and hit == (move.last_hit if move.last_hit else move.hit):
 		_ring_at = at
 		_ring_age = 0
 

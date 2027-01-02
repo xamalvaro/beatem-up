@@ -2,14 +2,21 @@
 
 ## Now
 - Runs in: Claude Projects
-- In progress: level 1 with its story, waiting for Alvaro to see the video and merge
+- In progress: the Old Gym. Next: the puzzle with weights that lift the gate
 - Not picked yet from the QA sweep: KICK! prompt without a button
 - Later, not started: a point counter and slot machine (mock-ups first), puzzles, and training, endless and story modes
-- Test shortcuts to remove before a release: P (`test_trader`) and O (`test_chief`)
+- Test shortcuts to remove before a release: P (`test_trader`), O (`test_chief`), K (`test_rival`) and L (slot machine)
 - Final polish: not yet
 - Scope: https://claude.ai/artifact/Q39274NZE4pncKSpULsE9Y
 
 ## Log (newest first)
+### 2027-01-01: His old boxing moves
+- Done: the Weave, the Flurry and the Haymaker, each with a finisher, all with new drawings and old red gloves. The first three waves of the Old Gym teach one each, and the fourth is for trying them before Daniel. They have a page in the move list and stay with him on another try and in later levels.
+- Decided by Alvaro: old boxing moves, from three options. The first version was "a little too similar to the ones we have previously", so each one now does something brand new, also from three options. Approved on video: "i like it, add it to the game".
+- Chosen by Claude: the buttons, bare hands only, the order they are taught in, and the coach's lines on the cards.
+- Evidence: `tools/test.sh`. In simulated fights with a hard crowd, pressing at random won 2 of 48 with them and 6 of 48 without. Repeating any one of them won 0 of 12.
+- Not done: a hand-played run, a real gamepad.
+- Merge danger: two-way door.
 ### 2027-01-01: Old Gym, first part (not finished)
 - Done: the gym, the Boxer zombie with his guard up, and the rival who reads the hero's habits. `Level.old_gym()` plays from the lockers to the ring. Winning level 1 leads there, with everything he carries, his points and his specials. For testing, K goes straight to Daniel from anywhere.
 - Decided by Alvaro: the rival, the Boxer, a puzzle with weights that lift a gate, and his old boxing moves as the new moves, each from three options.

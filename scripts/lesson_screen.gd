@@ -15,6 +15,9 @@ const MEMORIES: Dictionary[String, Array] = {
 	"spin_sweep": ["New combo", "\"Surrounded? Clear the floor.\"", "the Chief, week 4"],
 	"flying_kick": ["New combo", "\"Door still stuck? Use your boots.\"", "the Chief, week 9"],
 	"uppercut": ["New combo", "\"Bend your knees. Then take their head off.\"", "his old boxing coach"],
+	"slip": ["Old boxing move, bare hands only", "\"Don't block it, kid. Be somewhere else.\"", "his old boxing coach"],
+	"body_hook": ["Old boxing move, bare hands only", "\"Hands up high? Then go downstairs.\"", "his old boxing coach"],
+	"haymaker": ["Old boxing move, bare hands only", "\"Throw that one when you mean it.\"", "his old boxing coach"],
 	Skills.AXE: ["New weapon combos", "", ""],
 	Skills.GUN: ["New weapon combos", "", ""],
 }
@@ -59,7 +62,7 @@ func _draw_page() -> void:
 	_canvas.draw_rect(CARD_BOX, Color("0f0e24f2"))
 	_canvas.draw_rect(CARD_BOX, GOLD_EDGE, false, 4.0)
 	_center(memory[0], 176, 22, GOLD)
-	if _what in Skills.SPECIALS:
+	if _what in Skills.SPECIALS + Skills.BOXING:
 		_draw_special()
 	else:
 		_draw_keys()
@@ -82,12 +85,14 @@ func _draw_special() -> void:
 	_box(right, true)
 	_draw_move(_what, left.position + Vector2(180, 144), 3.2)
 	_draw_move(finisher.id, right.position + Vector2(180, 144), 3.2)
-	var keys := _keys_of(_what, MoveList.MOVES)
+	var moves := MoveList.MOVES + MoveList.BOXING
+	var finishers := MoveList.FINISHERS + MoveList.BOXING_FINISHERS
+	var keys := _keys_of(_what, moves)
 	_draw_centered_row(keys, left, 156)
-	_center_in(_note_of(_what, MoveList.MOVES), left, 222, 18, SOFT)
+	_center_in(_note_of(_what, moves), left, 222, 18, SOFT)
 	_center_in("After two hits: " + finisher.title, right, 26, 19, GOLD)
-	_draw_centered_row(MoveList.TWO_HITS + [">"] + keys, right, 160, 32.0)
-	_center_in(_note_of(finisher.id, MoveList.FINISHERS), right, 222, 18, SOFT)
+	_draw_centered_row(MoveList.TWO_HITS + [">"] + _keys_of(finisher.id, finishers), right, 160, 32.0)
+	_center_in(_note_of(finisher.id, finishers), right, 222, 18, SOFT)
 
 
 func _draw_keys() -> void:

@@ -40,6 +40,61 @@ const ON_SPIN: Dictionary[Vector2i, Array] = {
 	Vector2i(0, 3): [HANGING, 5, 9], Vector2i(0, 4): [HANGING, 1, 6], Vector2i(0, 5): [HANGING, 1, 5],
 	Vector2i(0, 6): [HANGING, -2, 6], Vector2i(0, 7): [HANGING, -2, 6], Vector2i(0, 8): [HANGING, 0, 6],
 }
+const ON_BOXING: Dictionary[Vector2i, Array] = {
+	Vector2i(0, 0): [HANGING, 1, 0],
+	Vector2i(0, 1): [HANGING, 1, 2],
+	Vector2i(0, 2): [HANGING, 2, 5],
+	Vector2i(0, 3): [HANGING, 4, 4],
+	Vector2i(0, 4): [HANGING, 4, 2],
+	Vector2i(0, 5): [HANGING, 4, 0],
+	Vector2i(0, 6): [HANGING, 2, -2],
+	Vector2i(1, 0): [HANGING, 0, -1],
+	Vector2i(1, 1): [HANGING, 3, -1],
+	Vector2i(1, 2): [HANGING, 4, -1],
+	Vector2i(1, 3): [HANGING, 3, -3],
+	Vector2i(1, 4): [HANGING, 2, -3],
+	Vector2i(1, 5): [HANGING, 1, -3],
+	Vector2i(2, 0): [HANGING, 2, 1],
+	Vector2i(2, 1): [HANGING, 2, 1],
+	Vector2i(2, 2): [HANGING, 2, 1],
+	Vector2i(2, 3): [HANGING, -1, 3],
+	Vector2i(2, 4): [HANGING, 5, -1],
+	Vector2i(2, 5): [HANGING, 5, -1],
+	Vector2i(2, 6): [HANGING, 2, -2],
+	Vector2i(3, 0): [HANGING, -1, -2],
+	Vector2i(3, 1): [HANGING, -1, -3],
+	Vector2i(3, 2): [HANGING, -1, -3],
+	Vector2i(3, 3): [HANGING, -1, -2],
+	Vector2i(3, 4): [HANGING, -1, -2],
+	Vector2i(3, 5): [HANGING, -1, -2],
+	Vector2i(4, 0): [HANGING, -1, -2],
+	Vector2i(4, 1): [HANGING, -1, -3],
+	Vector2i(4, 2): [HANGING, -1, -3],
+	Vector2i(4, 3): [HANGING, -1, -2],
+	Vector2i(4, 4): [HANGING, -1, -2],
+	Vector2i(4, 5): [HANGING, -1, -2],
+	Vector2i(5, 0): [HANGING, -1, -2],
+	Vector2i(5, 1): [HANGING, -1, -3],
+	Vector2i(5, 2): [HANGING, -1, -3],
+	Vector2i(5, 3): [HANGING, -1, -2],
+	Vector2i(5, 4): [HANGING, -1, -2],
+	Vector2i(5, 5): [HANGING, -1, -2],
+	Vector2i(6, 0): [HANGING, -1, -2],
+	Vector2i(6, 1): [HANGING, 6, -1],
+	Vector2i(6, 2): [HANGING, 8, 1],
+	Vector2i(6, 3): [HANGING, 7, 4],
+	Vector2i(6, 4): [HANGING, 4, -1],
+	Vector2i(7, 0): [HANGING, -1, -2],
+	Vector2i(7, 1): [HANGING, 6, -1],
+	Vector2i(7, 2): [HANGING, 8, 1],
+	Vector2i(7, 3): [HANGING, 7, 4],
+	Vector2i(7, 4): [HANGING, 4, -1],
+	Vector2i(8, 0): [HANGING, -1, -2],
+	Vector2i(8, 1): [HANGING, 6, -1],
+	Vector2i(8, 2): [HANGING, 8, 1],
+	Vector2i(8, 3): [HANGING, 7, 4],
+	Vector2i(8, 4): [HANGING, 4, -1],
+}
 const ON_PARRY: Dictionary[Vector2i, Array] = {Vector2i(0, 2): [HANGING, 0, -3], Vector2i(0, 6): [HANGING, 0, -3]}
 const ON_KILLS: Dictionary[Vector2i, Array] = {
 	Vector2i(0, 3): [HANGING, 0, -5],
@@ -100,6 +155,8 @@ static func for_drawing(hero: Cel) -> BackAxe:
 		HeroMoves.SPIN:
 			place = ON_SPIN.get(at, UPRIGHT)
 			in_front = at in IN_FRONT_ON_SPIN
+		HeroMoves.BOXING:
+			place = ON_BOXING.get(at, UPRIGHT)
 		HeroMoves.PARRY:
 			place = ON_PARRY.get(at, UPRIGHT)
 		HeroMoves.KILLS:

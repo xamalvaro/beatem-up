@@ -78,6 +78,9 @@ static func old_gym() -> Level:
 		Wave.create(1060.0, [12, -40, 120, -240, 360, -460, 560, 660], [2, 6], [1, 4, 7]),
 	]
 	level.retry_wave = 4
+	# His old boxing comes back to him here. The last wave is for trying it out.
+	level.skills.specials = Skills.SPECIALS.duplicate()
+	level.lessons = {1: "slip", 2: "body_hook", 3: "haymaker"}
 	return level
 
 

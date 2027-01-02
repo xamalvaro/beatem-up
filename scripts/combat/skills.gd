@@ -4,6 +4,8 @@ extends RefCounted
 ## learns the rest from the story. A weapon brings its own combos with it.
 
 const SPECIALS: Array[String] = ["shove", "spin_sweep", "flying_kick", "uppercut"]
+## Learned in the Old Gym.
+const BOXING: Array[String] = ["slip", "body_hook", "haymaker"]
 const AXE := "axe"
 const GUN := "gun"
 
@@ -15,7 +17,7 @@ var weapons: Array[String] = []
 
 static func everything() -> Skills:
 	var skills := Skills.new()
-	skills.specials = SPECIALS.duplicate()
+	skills.specials = SPECIALS + BOXING
 	skills.weapons = [AXE, GUN]
 	return skills
 

@@ -371,6 +371,9 @@ func _controls_respond_at_once() -> void:
 		# Sparda's Sword is heavy: strong, but every swing starts late.
 		if SpardaMoves.uses_sword(move):
 			limit = 16
+		# The haymaker is slow on purpose, and the slip protects him from the start.
+		if move.dodges != Vector2i.ZERO or move.id == HeroMoves.HAYMAKER or move.finishes == HeroMoves.HAYMAKER:
+			limit = 37
 		_check(move.startup_ticks() <= limit, "%s starts quickly" % move.id)
 	# A press just before landing or before a move ends must not be lost.
 	arena = _arena(1, 300.0)
@@ -1654,6 +1657,9 @@ func _the_scythe_reaches_behind(side: int) -> void:
 
 func _dante_has_every_drawing() -> void:
 	for sheet in HeroClothes.JACKET_WITH_STRAP:
+		# He never boxes with the sword in his hands.
+		if sheet == HeroMoves.BOXING:
+			continue
 		_check(SpardaMoves.DANTE.has(sheet), "Dante has his own copy of %s" % sheet.resource_path)
 
 
@@ -1916,7 +1922,7 @@ func _repeating_one_sparda_button_fails() -> void:
 func _the_move_list_is_right(side: int) -> void:
 	for axe: bool in [false, true]:
 		var entries: Array[Dictionary] = MoveList.AXE_MOVES + MoveList.AXE_FINISHERS if axe \
-				else MoveList.MOVES + MoveList.FINISHERS + MoveList.QUICK_ENDINGS
+				else MoveList.MOVES + MoveList.FINISHERS + MoveList.QUICK_ENDINGS + MoveList.BOXING + MoveList.BOXING_FINISHERS
 		for entry in entries:
 			var keys: Array = entry.keys
 			if entry.get("chain", false):
@@ -1930,7 +1936,10 @@ func _the_move_list_is_right(side: int) -> void:
 				arena.zombies[0].attack_delay = 9999
 				arena.hero.has_axe = axe
 				_play(arena, _script_for(way) + " 5*24", side)
-				_check(_started.size() > 0 and _started[-1] == entry.move, "the move list's %s works (side %d), %s gave %s" % [entry.move, side, way, _started])
+				var expected: String = HeroMoves.named(entry.move).counter
+				if expected == "":
+					expected = "haymaker_2" if entry.move == HeroMoves.HAYMAKER else entry.move
+				_check(_started.size() > 0 and _started[-1] == expected, "the move list's %s works (side %d), %s gave %s" % [entry.move, side, way, _started])
 
 
 	var parrying := _arena(side, 18.0)
@@ -1984,6 +1993,7 @@ func _script_for(keys: Array) -> String:
 	var buttons: Dictionary[String, String] = {"S": "a", "D": "b", "J": "j", "E": "e", "T": "t", "A": "p", "Q": "w"}
 	var script := ""
 	var token := ""
+	var holds := false
 	for key: String in keys:
 		if key == ">":
 			script += "%s 5*%d " % [token, 12 if token.ends_with("j") else 7]
@@ -1994,8 +2004,12 @@ func _script_for(keys: Array) -> String:
 		elif key == "F":
 			script += "5f*8 "
 			token = "5f"
+		elif key == "hold":
+			holds = true
 		elif buttons.has(key):
 			token = (token if token else "5") + buttons[key]
+			if holds:
+				token += " 5%s*60" % buttons[key].to_upper()
 	return script + token
 
 
@@ -2898,10 +2912,12 @@ func _play(arena: Arena, script: String, side: int) -> void:
 		var digit := int(parts[0].left(1)) - 1
 		var direction := Vector2i((digit % 3 - 1) * side, 1 - floori(digit / 3.0))
 		var pressed: Array[String] = []
+		var held: Array[String] = []
 		for letter in parts[0].substr(1):
-			pressed.append({"a": "attack_a", "b": "attack_b", "j": "jump", "e": "pickup", "t": "throw", "p": "parry", "f": "shoot", "w": "switch"}[letter])
+			# A capital is held from before, not pressed again.
+			(pressed if letter == letter.to_lower() else held).append({"a": "attack_a", "b": "attack_b", "j": "jump", "e": "pickup", "t": "throw", "p": "parry", "f": "shoot", "w": "switch"}[letter.to_lower()])
 		for i in (int(parts[1]) if parts.size() > 1 else 1):
-			arena.step(InputFrame.create(direction, pressed))
+			arena.step(InputFrame.create(direction, pressed, pressed + held))
 
 
 func _check(passed: bool, what: String) -> void:

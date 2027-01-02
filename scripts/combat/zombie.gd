@@ -40,6 +40,8 @@ const LUNGE_TICKS := 14
 const LUNGE_SPEED := 2.6
 const LUNGE_DAMAGE := 10
 const PRONE_TICKS := 40
+const SPIN_TICKS := 32
+const STUMBLE_TICKS := 26
 ## Zombies hurry toward a hero who is down or has the axe stuck.
 const HURRY_SPEED := 1.1
 const GRAB_RANGE := 17.0
@@ -111,6 +113,9 @@ var is_heavy := false
 var edge_room := 0.0
 ## True while it slides from a shove and knocks others over.
 var is_bowling := false
+## Comes back once it reaches the edge of the screen.
+var rebounds := false
+var _spin_ticks := 0
 var bowled_over: Array[Zombie] = []
 ## False until a zombie that spawned off the street has walked onto it.
 var on_street := false
@@ -288,6 +293,16 @@ func get_parried(away: int) -> void:
 	_enter(State.STUNNED)
 
 
+## Its lunge went past him: it stops in front of him, open to his counter.
+func stumble() -> void:
+	if state != State.LUNGE:
+		return
+	velocity.x = 0.0
+	_stun_left = STUMBLE_TICKS
+	_reaction = _hit_high
+	_enter(State.STUNNED)
+
+
 ## Lets go without being thrown back, for example when the hero is knocked out.
 func release() -> void:
 	if state == State.GRABBING:
@@ -355,6 +370,8 @@ func take_hit(hit: Hit, damage: int, away: int) -> void:
 	hitstop = hit.hitstop
 	facing = -away
 	is_bowling = hit.bowls
+	rebounds = hit.rebounds
+	_spin_ticks = SPIN_TICKS if hit.spins else 0
 	bowled_over.clear()
 	flash()
 	_reaction = _thrown_back if hit.bowls else (_hit_low if hit.low else _hit_high)
@@ -431,6 +448,10 @@ func tick(hero: Hero, may_attack: bool, in_front: bool) -> void:
 				_recover()
 		State.STUNNED:
 			_stun_left -= 1
+			if _spin_ticks > 0:
+				_spin_ticks -= 1
+				if _spin_ticks % 4 == 0:
+					facing = -facing
 			if _stun_left <= 0:
 				if is_alive():
 					_recover()
@@ -530,7 +551,7 @@ func _try_grab(hero: Hero) -> void:
 	var reached := absf(gap) <= GRAB_RANGE + 3.0 and (gap == 0.0 or signf(gap) == facing) and hero.on_ground()
 	if reached and hero.try_parry(position.x):
 		get_parried(-facing)
-	elif reached and hero.get_grabbed(self):
+	elif reached and not hero.try_slip(self) and hero.get_grabbed(self):
 		_enter(State.GRABBING)
 		if _is_answering:
 			hero.lose_health(ANSWER_DAMAGE)
