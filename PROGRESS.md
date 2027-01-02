@@ -10,6 +10,12 @@
 - Scope: https://claude.ai/artifact/Q39274NZE4pncKSpULsE9Y
 
 ## Log (newest first)
+### 2027-01-02: He really carries the weight plates
+- Done: new drawings for walking, standing, picking up and hanging up a plate, in all his clothes, drawn by `tools/draw_carrying.py`. Before, his normal run played behind the plate.
+- Asked for by Alvaro: "he still runs behind the weight which makes it look a bit odd".
+- Evidence: `tools/test.sh`, 3059 checks, 0 failed, and a video.
+- Not done: a hand-played run.
+- Merge danger: two-way door.
 ### 2027-01-01: Rooms, slot machines and boxing gloves in the Old Gym
 - Done: three rooms (showers, juice bar, the Doc's office), slot machines in the last two, and boxing gloves he wears. At the locked gate he says that the Doc's notes must still be in the gym. K and G keep the gear and points he has.
 - Decided by Alvaro: rooms, slot machines and the gloves; gloves that make parries better, from three options, with "durability of 7 uses"; a story hint about the notes. Approved on video: "looks good to me".

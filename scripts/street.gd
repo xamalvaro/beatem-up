@@ -443,7 +443,7 @@ func _start_run(brings_gear := true) -> void:
 	_room_prompt = RoomPrompt.new(run, GROUND_Y)
 	arena.add_child(_room_prompt)
 	if run.gate:
-		arena.add_child(PlateView.new(run.gate, arena.hero))
+		arena.add_child(PlateView.new(run.gate))
 		_thought = GateThoughtView.new(run)
 		arena.add_child(_thought)
 	arena.next_kill = randi() % SpecialKill.ALL.size()

@@ -1,31 +1,26 @@
 class_name PlateView
 extends Node2D
-## The plate in his arms, and the key that takes, hangs up or searches.
+## Draws weight plates, and the key that takes, hangs up or searches.
 
 const SHEET: Texture2D = preload("res://assets/gym/plates.png")
 const CELL := 20.0
 const KEY_SIZE := 9.0
-const SKIN := Color("e0a878")
 const GOLD := Color(1.0, 0.84, 0.35)
 const GRAY := Color(0.72, 0.74, 0.84)
 const EDGE := Color(0.05, 0.03, 0.1)
-## From his feet to the lower edge of the plate in his arms.
-const ARMS := Vector2(6, -11)
 ## The hanging plates must stay in sight.
 const BELOW_HOOK := -50.0
 const BAR := Vector2(20, 3)
 const NEWS_TICKS := 70
 
 var _gate: GatePuzzle
-var _hero: Hero
 var _tick := 0
 var _news_at := Vector2.ZERO
 var _news_left := 0
 
 
-func _init(gate: GatePuzzle, hero: Hero) -> void:
+func _init(gate: GatePuzzle) -> void:
 	_gate = gate
-	_hero = hero
 	z_index = 2
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	gate.searched.connect(_on_searched)
@@ -52,12 +47,6 @@ static func draw_plate(canvas: CanvasItem, weight: int, bottom: Vector2, zoom :=
 
 
 func _draw() -> void:
-	if _gate.carried:
-		var at := _hero.position + Vector2(ARMS.x * _hero.facing, ARMS.y)
-		draw_plate(self, _gate.carried.weight, at)
-		for side: int in [-1, 1]:
-			draw_rect(Rect2(at + Vector2(side * 6 - 1.5, -5), Vector2(3, 3)), EDGE)
-			draw_rect(Rect2(at + Vector2(side * 6 - 1, -4.5), Vector2(2, 2)), SKIN)
 	_draw_prompt()
 	if _news_left > 0:
 		_write("NOTHING", _news_at, Color(GRAY, minf(_news_left / 20.0, 1.0)))

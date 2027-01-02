@@ -13,6 +13,7 @@ const DANTE: Dictionary[Texture2D, Texture2D] = {
 	HeroMoves.NEW: preload("res://assets/dante/hero_moves.png"),
 	HeroMoves.SPIN: preload("res://assets/dante/spinning_sweep.png"),
 	HeroMoves.PARRY: preload("res://assets/dante/parry.png"),
+	HeroMoves.CARRYING: preload("res://assets/dante/carrying.png"),
 	HeroMoves.BANDAGING: preload("res://assets/dante/bandaging.png"),
 	HeroMoves.KILLS: preload("res://assets/dante/special_kills.png"),
 	HeroMoves.CHIEF_KILL: preload("res://assets/dante/chief_kill.png"),

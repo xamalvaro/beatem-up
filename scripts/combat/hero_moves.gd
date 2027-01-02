@@ -19,6 +19,16 @@ const AIM: Texture2D = preload("res://assets/hero/aim.png")
 ## Wider drawings of his boxing moves. Made by tools/draw_boxing.py.
 const BOXING: Texture2D = preload("res://assets/hero/boxing.png")
 const BOXING_SIZE := 64
+## With a weight plate. The lower half has only the arm that goes over it.
+const CARRYING: Texture2D = preload("res://assets/hero/carrying.png")
+const CARRYING_ARM := 2
+## Where the middle of the lower edge of the plate is in each drawing.
+const PLATE_AT: Dictionary[Vector2i, Vector2] = {
+	Vector2i(0, 0): Vector2(7, -8), Vector2i(0, 1): Vector2(7, -7), Vector2i(0, 2): Vector2(7, -8), Vector2i(0, 3): Vector2(7, -9),
+	Vector2i(0, 4): Vector2(7, -8), Vector2i(0, 5): Vector2(7, -7), Vector2i(0, 6): Vector2(7, -8), Vector2i(0, 7): Vector2(7, -9),
+	Vector2i(1, 0): Vector2(7, -8), Vector2i(1, 1): Vector2(7, -7), Vector2i(1, 2): Vector2(8, 0), Vector2i(1, 3): Vector2(8, -4),
+	Vector2i(1, 4): Vector2(9, -22), Vector2i(1, 5): Vector2(7, -8), Vector2i(1, 6): Vector2(7, -8),
+}
 const PARRY: Texture2D = preload("res://assets/hero/parry.png")
 const BANDAGING: Texture2D = preload("res://assets/hero/bandaging.png")
 const KILLS: Texture2D = preload("res://assets/hero/special_kills.png")
@@ -32,6 +42,7 @@ const STRAPPED: Dictionary[Texture2D, Texture2D] = {
 	SPIN: preload("res://assets/axe/spinning_sweep_strap.png"),
 	PARRY: preload("res://assets/axe/parry_strap.png"),
 	BOXING: preload("res://assets/axe/boxing_strap.png"),
+	CARRYING: preload("res://assets/axe/carrying_strap.png"),
 	BANDAGING: preload("res://assets/axe/bandaging_strap.png"),
 	KILLS: preload("res://assets/axe/special_kills_strap.png"),
 	CHIEF_KILL: preload("res://assets/chief/finish/hero_strap.png"),
@@ -74,6 +85,15 @@ static var idle: Array[Cel] = [_body(0, 1, 14), _body(0, 2, 14), _body(0, 3, 14)
 static var run: Array[Cel] = [
 	_body(1, 6, 5), _body(1, 7, 5), _body(1, 8, 5), _body(1, 9, 5),
 	_body(1, 10, 5), _body(2, 0, 5), _body(2, 1, 5), _body(2, 2, 5)]
+static var carry_walk: Array[Cel] = [
+	_carrying(0, 0, 3), _carrying(0, 1, 3), _carrying(0, 2, 3), _carrying(0, 3, 3),
+	_carrying(0, 4, 3), _carrying(0, 5, 3), _carrying(0, 6, 3), _carrying(0, 7, 3)]
+static var carry_idle: Array[Cel] = [_carrying(1, 0, 20), _carrying(1, 1, 20)]
+static var carry_low: Array[Cel] = [_carrying(1, 3)]
+static var lift_plate: Array[Cel] = [_carrying(1, 2, 6), _carrying(1, 3, 6)]
+static var unhang_plate: Array[Cel] = [_carrying(1, 4, 8)]
+## The plate is on the hook already.
+static var hang_plate: Array[Cel] = [_carrying(1, 4, 6), _carrying(1, 5, 5), _carrying(1, 6, 5)]
 static var crouch: Array[Cel] = [_body(4, 0, 3), _body(4, 7, 1)]
 static var pre_jump: Array[Cel] = [_body(2, 4)]
 static var rise: Array[Cel] = [_body(2, 5, 6), _body(2, 6)]
@@ -679,6 +699,13 @@ static func _row(sheet: Texture2D, ticks: Array[int]) -> Array[Cel]:
 	for column in ticks.size():
 		cels.append(Cel.new(sheet, 0, column, ticks[column]))
 	return cels
+
+
+static func _carrying(row: int, column: int, ticks := 1) -> Cel:
+	var cel := Cel.new(CARRYING, row, column, ticks)
+	cel.size = 64
+	cel.middle = 32
+	return cel
 
 
 static func _new(row: int, column: int, ticks := 1) -> Cel:
