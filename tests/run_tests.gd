@@ -190,6 +190,7 @@ func _init() -> void:
 	PointsTests.new(root, _check).run()
 	GymTests.new(root, _check).run()
 	GymRoomsTests.new(root, _check).run()
+	CoachTests.new(root, _check).run()
 	print("%d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -375,6 +376,11 @@ func _controls_respond_at_once() -> void:
 		# The haymaker is slow on purpose, and the slip protects him from the start.
 		if move.dodges != Vector2i.ZERO or move.id == HeroMoves.HAYMAKER or move.finishes == HeroMoves.HAYMAKER:
 			limit = 37
+		# The coach's big punches are slow too, and the haymaker can't be stopped.
+		if move.id == "coach_hammer" or move.finishes in ["coach_uppercut", "coach_charge"]:
+			limit = 10
+		if move.is_armored:
+			limit = 48
 		_check(move.startup_ticks() <= limit, "%s starts quickly" % move.id)
 	# A press just before landing or before a move ends must not be lost.
 	arena = _arena(1, 300.0)

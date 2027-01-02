@@ -29,7 +29,7 @@ const SPECIALS: Array[Dictionary] = [
 	{"motion": "236", "button": "attack_a", "move": "coach_charge", "either_way": true},
 ]
 const STOPPED_BY_GLOVES: Array[String] = ["coach_jab", "coach_cross"]
-const WALK_SHARE := 1.15
+const WALK_SHARE := 1.1
 ## He can't be hit again this soon after a blow that didn't stop him.
 const ARMOR_SAFE := 24
 
@@ -73,7 +73,7 @@ static func _add_straights(moves: Dictionary[String, Move]) -> void:
 	jab.active = [_cel(2, 1, 3)]
 	jab.recovery = [_cel(2, 2, 3), _cel(2, 3, 4)]
 	jab.leap = Vector2(1.2, 0)
-	jab.hit = _hit(Rect2(0, -30, 23, 16), 6, 5, 18, 0.7)
+	jab.hit = _hit(Rect2(0, -30, 23, 16), 4, 5, 15, 0.8)
 	jab.chains = {"a": "coach_cross", "b": "coach_hook", "down_a": "coach_gut", "down_b": "coach_scoop"}
 
 	var cross := _move(moves, "coach_cross", "Cross")
@@ -81,7 +81,7 @@ static func _add_straights(moves: Dictionary[String, Move]) -> void:
 	cross.active = [_cel(3, 1, 3)]
 	cross.recovery = [_cel(3, 2, 5), _cel(3, 3, 5)]
 	cross.leap = Vector2(1.9, 0)
-	cross.hit = _hit(Rect2(0, -30, 25, 16), 8, 7, 22, 1.0)
+	cross.hit = _hit(Rect2(0, -30, 25, 16), 5, 7, 19, 1.1)
 	cross.chains = {"a": "coach_rip", "b": "coach_turn", "down_a": "coach_gut", "down_b": "coach_scoop"}
 
 	var rip := _move(moves, "coach_rip", "Rip")
@@ -89,7 +89,7 @@ static func _add_straights(moves: Dictionary[String, Move]) -> void:
 	rip.active = [_cel(4, 1, 4)]
 	rip.recovery = [_cel(4, 2, 7), _cel(4, 3, 5), _cel(4, 4, 3)]
 	rip.leap = Vector2(1.8, 0)
-	rip.hit = _hit(Rect2(-2, -38, 24, 36), 15, 11, 0, 0.0)
+	rip.hit = _hit(Rect2(-2, -38, 24, 36), 13, 11, 0, 0.0)
 	rip.hit.launch = Vector2(1.2, -4.2)
 	rip.hit.shake = 3.0
 
@@ -101,7 +101,7 @@ static func _add_hooks(moves: Dictionary[String, Move]) -> void:
 	hook.active = [_cel(5, 1, 3)]
 	hook.recovery = [_cel(5, 2, 6), _cel(5, 3, 6)]
 	hook.leap = Vector2(1.6, 0)
-	hook.hit = _hit(Rect2(0, -24, 23, 20), 11, 8, 26, 0.9)
+	hook.hit = _hit(Rect2(0, -24, 23, 20), 6, 8, 20, 1.1)
 	hook.hit.low = true
 	hook.chains = {"a": "coach_cross", "b": "coach_turn", "down_a": "coach_gut", "down_b": "coach_scoop"}
 
@@ -110,9 +110,8 @@ static func _add_hooks(moves: Dictionary[String, Move]) -> void:
 	turn.active = [_cel(6, 1, 3)]
 	turn.recovery = [_cel(6, 2, 7), _cel(6, 3, 6)]
 	turn.leap = Vector2(1.9, 0)
-	turn.hit = _hit(Rect2(0, -28, 24, 24), 12, 9, 30, 1.0)
+	turn.hit = _hit(Rect2(0, -28, 24, 24), 7, 9, 24, 1.2)
 	turn.hit.shake = 2.0
-	turn.hit.low = true
 	turn.chains = {"a": "coach_rip", "b": "coach_hammer", "down_a": "coach_gut", "down_b": "coach_scoop"}
 
 	var hammer := _move(moves, "coach_hammer", "Hammer")
@@ -120,7 +119,7 @@ static func _add_hooks(moves: Dictionary[String, Move]) -> void:
 	hammer.active = [_cel(7, 2, 4)]
 	hammer.recovery = [_cel(7, 3, 11), _cel(7, 4, 7)]
 	hammer.leap = Vector2(2.2, 0)
-	hammer.hit = _hit(Rect2(-2, -38, 28, 36), 20, 14, 36, 4.0)
+	hammer.hit = _hit(Rect2(-2, -38, 28, 36), 15, 14, 36, 4.0)
 	hammer.hit.bowls = true
 	hammer.hit.shake = 5.0
 
@@ -131,7 +130,7 @@ static func _add_low_and_air(moves: Dictionary[String, Move]) -> void:
 	gut.active = [_cel(8, 1, 3)]
 	gut.recovery = [_cel(8, 2, 6), _cel(8, 3, 5)]
 	gut.leap = Vector2(1.6, 0)
-	gut.hit = _hit(Rect2(0, -20, 25, 16), 8, 7, 26, 0.6)
+	gut.hit = _hit(Rect2(0, -20, 25, 16), 4, 7, 18, 0.9)
 	gut.hit.low = true
 	gut.chains = {"a": "coach_cross", "b": "coach_turn", "down_b": "coach_scoop"}
 
@@ -140,7 +139,7 @@ static func _add_low_and_air(moves: Dictionary[String, Move]) -> void:
 	scoop.active = [_cel(9, 1, 4)]
 	scoop.recovery = [_cel(9, 2, 8), _cel(9, 3, 6)]
 	scoop.leap = Vector2(1.6, 0)
-	scoop.hit = _hit(Rect2(0, -16, 24, 16), 9, 8, 0, 0.0)
+	scoop.hit = _hit(Rect2(0, -16, 24, 16), 6, 8, 0, 0.0)
 	scoop.hit.launch = Vector2(0.9, -2.8)
 	scoop.hit.low = true
 
@@ -150,7 +149,7 @@ static func _add_low_and_air(moves: Dictionary[String, Move]) -> void:
 	dive.startup = [_cel(10, 0, 5)]
 	dive.active = [_cel(10, 1, 5), _cel(10, 2, 40)]
 	dive.landing = [_cel(8, 3, 16)]
-	dive.hit = _hit(Rect2(0, -24, 20, 24), 10, 8, 22, 1.4)
+	dive.hit = _hit(Rect2(0, -24, 20, 24), 5, 8, 14, 1.6)
 	dive.hit.one_target = true
 
 
