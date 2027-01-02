@@ -2,19 +2,27 @@
 
 ## Now
 - Runs in: Claude Projects
-- In progress: PR 18 (guns, bag, special kills, rooms, 12 waves), waiting for Alvaro to try it and merge
-- Not picked yet from the QA sweep: no pause when the window loses focus, KICK! prompt without a button
-- Next up: the pizza trader and Sparda's Sword inside the rooms (storyboards first), then puzzles
+- In progress: level 1 with its story, waiting for Alvaro to see the video and merge
+- Not picked yet from the QA sweep: KICK! prompt without a button
+- Later, not started: a point counter and slot machine (mock-ups first), puzzles, and training, endless and story modes
+- Test shortcuts to remove before a release: P (`test_trader`) and O (`test_chief`)
 - Final polish: not yet
 - Scope: https://claude.ai/artifact/Q39274NZE4pncKSpULsE9Y
 
 ## Log (newest first)
 ### 2027-01-01: Points, the slot machine and the Hydro ray
 - Done: the hits of a combo fill a pot (10, 20, 30 up to 50 a hit). A finisher doubles it, a dropped combo pays half, and getting hit loses it. One room in every block has a slot machine: 500 points a spin, three of a kind wins. Its rarest prize is the Hydro ray, which shoots rings of water. `tools/draw_slots.py` draws all of it.
-- Decided by Alvaro: the combo pot, the slot machine and its prizes as in the mock-up, 2 in 100 for the ray, and shots that look like rings. Claude's choices, easy to change: the price, the other chances, 10 shots, one machine per block, pants or the points back when he already has the jacket, nothing for Dante, and another try from wave 10 starts with the points he brought there.
-- For testing: O starts a new run at a slot machine with 5,000 points. Take `test_slots` out before a release.
+- Decided by Alvaro: the combo pot, the slot machine and its prizes as in the mock-up, 2 in 100 for the ray, and shots that look like rings. Claude's choices, easy to change: the price, the other chances, 10 shots, one machine per block, pants or the points back when he already has the jacket, nothing for Dante, and another try at the Chief starts with the points he had at that wave.
+- For testing: L starts a new run at a slot machine with 5,000 points. Take `test_slots` out before a release.
 - Evidence: tests for the pot, every prize in every room, the real chances over 40,000 rolls, and the ray at every angle, both ways. In 48 simulated runs of four waves each, with up to three spins after every wave: random pressing won 0 (0 without the machine), S S D 19 (19), combos with specials 36 (35). Good play earned about 7 times the points of random pressing.
 - Merge danger: two-way door, only the game.
+
+### 2027-01-01: Level 1 with its story
+- Done: start screen, pause menu (Esc or Start, and by itself when the window loses focus or the gamepad disconnects), an intro, a level of four waves, the Chief's entrance, and combos that are learned: one special with its finisher after each wave, and a weapon's combos with the weapon.
+- Decided by Alvaro: the order, story unlocks, one special per wave, the amateur boxer, the Chief after wave 4, and the lines of the scene. Claude's choices, easy to change: the Chief once saved him from a burning ring, the fire engine, the order shove, spinning sweep, flying kick, uppercut, and losing to the Chief restarts at wave 4 without the scene.
+- The name "Dumpster Fire" is a placeholder until Alvaro picks one.
+- Evidence: tests for both scenes (untouched, mashed and skipped), every lesson both ways, the pause and the next try. In 12 simulated runs, random pressing reached the Chief once and never won, and a player who used what he learned reached him 9 times.
+- Merge danger: two-way door, only the game. The twelve waves are kept as `Level.long_night()`.
 
 ### 2026-12-28: He can leave a room from the wall
 - Done: walking left until the wall stopped him put him 1 px out of the exit's reach, so holding up did nothing (found by Alvaro after the pizza trade, but it was true in every room). The whole left end now counts.

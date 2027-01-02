@@ -24,6 +24,9 @@ const VENTS: Array[int] = [260, 620, 910]
 const FAULTY_SIGNS: Array[Rect2] = [Rect2(155, 41, 44, 16), Rect2(819, 31, 41, 21)]
 const BEACON := Rect2(76, 52, 6, 4)
 
+## How many blocks the street has.
+var blocks := 1
+
 var _tick := 0
 var _view_left := 0.0
 var _skyline := Node2D.new()
@@ -56,8 +59,8 @@ func _draw_skyline() -> void:
 
 func _draw() -> void:
 	# Only the blocks he can see.
-	var first := clampi(floori((_view_left - MARGIN) / StreetRun.BLOCK), 0, StreetRun.BLOCKS - 1)
-	for block in range(first, mini(first + 2, StreetRun.BLOCKS)):
+	var first := clampi(floori((_view_left - MARGIN) / StreetRun.BLOCK), 0, blocks - 1)
+	for block in range(first, mini(first + 2, blocks)):
 		draw_set_transform(Vector2(block * StreetRun.BLOCK, 0))
 		_draw_block()
 

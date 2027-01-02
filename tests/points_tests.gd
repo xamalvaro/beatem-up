@@ -155,8 +155,8 @@ func _the_ray_lies_in_his_bag() -> void:
 func _one_slot_machine_per_block() -> void:
 	var seen: Dictionary = {}
 	for luck in 200:
-		var run := StreetRun.new(luck)
-		for block in StreetRun.BLOCKS:
+		var run := StreetRun.new(luck, Level.first() if luck % 2 else Level.long_night())
+		for block in run.level.blocks:
 			var open := run.rooms.slice(block * 3, block * 3 + 3).filter(func(room: Room) -> bool: return room.has_slots)
 			if open.size() != 1 or open[0].has_trader:
 				_check.call(false, "block %d of run %d has one slot machine away from the trader" % [block, luck])
@@ -323,8 +323,8 @@ func _another_try_gives_the_points_back() -> void:
 	var lost := StreetRun.new()
 	_root.add_child(lost.arena)
 	lost.pot.points = 1700
-	lost.wave_index = StreetRun.RETRY_WAVE - 1
-	lost._put_hero(StreetRun.RETRY_BLOCK + 1.0)
+	lost.wave_index = lost.level.retry_wave - 1
+	lost._put_hero(lost.level.last_block() + 1.0)
 	lost.step(InputFrame.new())
 	lost.pot.points = 200
 	var again := StreetRun.new()
