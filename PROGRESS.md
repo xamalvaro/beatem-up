@@ -9,6 +9,13 @@
 - Scope: https://claude.ai/artifact/Q39274NZE4pncKSpULsE9Y
 
 ## Log (newest first)
+### 2027-01-01: Points, the slot machine and the Hydro ray
+- Done: the hits of a combo fill a pot (10, 20, 30 up to 50 a hit). A finisher doubles it, a dropped combo pays half, and getting hit loses it. One room in every block has a slot machine: 500 points a spin, three of a kind wins. Its rarest prize is the Hydro ray, which shoots rings of water. `tools/draw_slots.py` draws all of it.
+- Decided by Alvaro: the combo pot, the slot machine and its prizes as in the mock-up, 2 in 100 for the ray, and shots that look like rings. Claude's choices, easy to change: the price, the other chances, 10 shots, one machine per block, pants or the points back when he already has the jacket, nothing for Dante, and another try from wave 10 starts with the points he brought there.
+- For testing: O starts a new run at a slot machine with 5,000 points. Take `test_slots` out before a release.
+- Evidence: tests for the pot, every prize in every room, the real chances over 40,000 rolls, and the ray at every angle, both ways. In 48 simulated runs of four waves each, with up to three spins after every wave: random pressing won 0 (0 without the machine), S S D 19 (19), combos with specials 36 (35). Good play earned about 7 times the points of random pressing.
+- Merge danger: two-way door, only the game.
+
 ### 2026-12-28: He can leave a room from the wall
 - Done: walking left until the wall stopped him put him 1 px out of the exit's reach, so holding up did nothing (found by Alvaro after the pizza trade, but it was true in every room). The whole left end now counts.
 - Evidence: every room's test now walks to the wall before leaving.

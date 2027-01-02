@@ -8,6 +8,7 @@ signal combo_changed(hits: int, damage: int)
 signal axe_stuck(at: Vector2)
 signal hero_hurt(at: Vector2)
 signal zombie_cut(at: Vector2)
+signal zombie_washed(at: Vector2)
 ## A zombie took no notice, because the player keeps repeating one attack.
 signal hit_shrugged_off(at: Vector2)
 signal bullet_flew(gun: Gun, from: Vector2, to: Vector2)
@@ -55,6 +56,7 @@ var armor: Array[ArmorPickup] = []
 var thrown_axes: Array[ThrownAxe] = []
 var acids: Array[Acid] = []
 var rockets: Array[Rocket] = []
+var water_shots: Array[WaterShot] = []
 var fires: Array[StreetFire] = []
 var combo_hits := 0
 var combo_damage := 0
@@ -160,6 +162,7 @@ func step(frame: InputFrame) -> void:
 	_land_bowling_hits()
 	_fly_axes()
 	_fly_rockets()
+	_fly_water()
 	_pick_up_supplies()
 	_land_zombie_strikes()
 	_fly_acid()
@@ -179,7 +182,7 @@ func _maybe_glow(zombie: Zombie) -> void:
 
 ## True when nothing is moving but him.
 func is_quiet() -> bool:
-	return zombies.is_empty() and thrown_axes.is_empty() and acids.is_empty() and rockets.is_empty()
+	return zombies.is_empty() and thrown_axes.is_empty() and acids.is_empty() and rockets.is_empty() and water_shots.is_empty()
 
 
 func glowing_zombie() -> Zombie:
@@ -276,6 +279,13 @@ func _on_shot_fired(gun: Gun, from: Vector2, direction: Vector2) -> void:
 	if gun.is_bazooka:
 		_launch_rocket(gun, from)
 		return
+	if gun.is_ray:
+		var shot := WaterShot.new(from, direction, gun.hit)
+		water_shots.append(shot)
+		add_child(shot)
+		# First in line, so the far half of its rings is behind everyone.
+		move_child(shot, 0)
+		return
 	# From well behind the muzzle, so a zombie right against him is hit too.
 	var at := from - direction * BULLET_BACK
 	var flown := 0.0
@@ -310,6 +320,22 @@ func _fly_rockets() -> void:
 			_explode(rocket)
 			rockets.remove_at(i)
 			rocket.queue_free()
+
+
+## Goes through everyone, and ends once its last ring is out of view.
+func _fly_water() -> void:
+	for i in range(water_shots.size() - 1, -1, -1):
+		var shot := water_shots[i]
+		shot.tick()
+		for zombie in zombies:
+			if shot.hits_the_ground():
+				break
+			if zombie not in shot.struck and zombie.is_alive() and zombie.can_be_hit() and shot.hit_box().intersects(zombie.body_box()):
+				shot.struck.append(zombie)
+				_apply(shot.hit, zombie, 1 if zombie.position.x >= hero.position.x else -1)
+		if shot.is_gone(maxf(left_wall, view_left) - EDGE, minf(right_wall, view_right) + EDGE):
+			water_shots.remove_at(i)
+			shot.queue_free()
 
 
 func _explode(rocket: Rocket) -> void:
@@ -527,6 +553,9 @@ func _apply(hit: Hit, zombie: Zombie, away: int, power := 1.0) -> void:
 		hit_bounced_off.emit(zombie.position + Vector2(-5 * away, -18))
 		return
 	zombie.take_hit(hit, damage, away)
+	if hit.washes and not zombie.is_alive() and not zombie is Chief:
+		zombie.wash_away()
+		zombie_washed.emit(zombie.position)
 	combo_hits += 1
 	combo_damage += damage
 	hit_landed.emit(zombie.position + Vector2(-5 * away, -18), hit)

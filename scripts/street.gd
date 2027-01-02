@@ -20,6 +20,8 @@ const RESTART_DELAY := 70
 const STICK_MOVED := 0.4
 ## How long the dark after a door takes to clear.
 const FADE_TICKS := 18
+## For testing: O starts a run at a slot machine with this much to spend.
+const TEST_POINTS := 5000
 
 var run: StreetRun
 var _camera := Camera2D.new()
@@ -32,6 +34,7 @@ var _dark := ColorRect.new()
 var _hud: CombatHud
 var _move_list := MoveListScreen.new()
 var _bag := BagScreen.new()
+var _slot_screen := SlotScreen.new()
 var _weapon_bar: WeaponBar
 var _bandage_meter: BandageMeter
 var _kill_prompt: KillPrompt
@@ -68,6 +71,8 @@ func _ready() -> void:
 	add_child(_move_list)
 	_bag.visible = false
 	add_child(_bag)
+	_slot_screen.visible = false
+	add_child(_slot_screen)
 	add_child(_restart)
 	_restart.restarted.connect(_on_restart_asked)
 	add_child(_broken_screen)
@@ -88,6 +93,9 @@ func _physics_process(_delta: float) -> void:
 	if Input.is_action_just_pressed("test_trader"):
 		_visit_trader()
 		return
+	if Input.is_action_just_pressed("test_slots"):
+		_visit_slots()
+		return
 	# The fight waits while the player reads.
 	if _move_list.visible:
 		_restart.wait_for_release()
@@ -97,11 +105,11 @@ func _physics_process(_delta: float) -> void:
 		_restart.wait_for_release()
 		_tick_bag()
 		return
-	var is_scene := run.visit != null and run.visit.scene != null
-	if Input.is_action_just_pressed("open_bag") and _ended_for == 0 and not is_scene:
+	var is_busy := run.visit != null and run.visit.is_busy()
+	if Input.is_action_just_pressed("open_bag") and _ended_for == 0 and not is_busy:
 		_bag.open(run.arena.hero)
 		return
-	if Input.is_action_just_pressed("toggle_help") and _ended_for == 0 and not is_scene:
+	if Input.is_action_just_pressed("toggle_help") and _ended_for == 0 and not is_busy:
 		_move_list.open(run.arena.hero.has_sparda)
 		return
 	_restart.tick(Input.is_action_pressed("restart"))
@@ -126,6 +134,8 @@ func _physics_process(_delta: float) -> void:
 	_bandage_meter.tick()
 	_kill_prompt.tick()
 	_room_prompt.tick()
+	_room_backdrop.tick()
+	_slot_screen.tick(run.visit.slots if run.visit else null)
 	_dark.modulate.a = maxf(_dark.modulate.a - 1.0 / FADE_TICKS, 0.0)
 	_hud.show_spare_bullets(run.arena.hero.bag_bullets)
 	_hud.tick(run.arena.combo_hits > 0)
@@ -199,6 +209,7 @@ func _start_run() -> void:
 	_hydrant.position = Vector2(StreetRun.HYDRANT_AT, HYDRANT_Y)
 	_backdrop.add_child(_hydrant)
 	_hud = CombatHud.new()
+	_hud.show_pot(run.pot)
 	add_child(_hud)
 	var arena := run.arena
 	arena.position.y = GROUND_Y
@@ -235,6 +246,7 @@ func _start_run() -> void:
 	arena.special_kill_landed.connect(_on_special_kill_landed)
 	arena.hero.bandage_earned.connect(_hud.show_big.bind("+1 BANDAGE"))
 	arena.bullet_flew.connect(_gun_effects.shot)
+	arena.zombie_washed.connect(_gun_effects.splash)
 	arena.exploded.connect(_on_exploded)
 	arena.hero.shot_fired.connect(func(gun: Gun, _from: Vector2, _way: Vector2) -> void: _shake = maxf(_shake, RIFLE_SHAKE if gun.pierces or gun.is_bazooka else GUN_SHAKE))
 	arena.hero.bullets_changed.connect(_hud.show_bullets)
@@ -280,6 +292,8 @@ func _on_went_inside(visit: RoomVisit) -> void:
 		_room_backdrop.queue_redraw())
 	_sword_scene.forget()
 	visit.scene_started.connect(_on_scene_started)
+	visit.prize_dropped.connect(_room_prompt.tell_prize)
+	visit.paid_back.connect(_room_prompt.tell_paid_back)
 	visit.ambushed.connect(func() -> void: _hud.show_banner("AMBUSH!", false))
 	_show_place()
 
@@ -341,6 +355,13 @@ func _visit_trader() -> void:
 	_next_trader = SwordScene.Kind.DELIVERY if _next_trader == SwordScene.Kind.AMULET else SwordScene.Kind.AMULET
 
 
+func _visit_slots() -> void:
+	_move_list.visible = false
+	_bag.visible = false
+	_start_run()
+	run.skip_to_slots(TEST_POINTS)
+
+
 func _on_scene_started(scene: SwordScene) -> void:
 	_sword_scene.play(scene)
 	scene.beat_started.connect(_on_scene_beat)
@@ -373,7 +394,7 @@ func _on_ended(won: bool) -> void:
 		next = "Press any button to try again from wave %d" % StreetRun.RETRY_WAVE
 	_hud.show_end(
 		"STREET CLEAR" if won else "KNOCKED OUT",
-		"Time %d:%02d     Best combo %d" % [seconds / 60, seconds % 60, run.best_combo],
+		"Time %d:%02d     Best combo %d     Points %s" % [seconds / 60, seconds % 60, run.best_combo, PotMeter.with_commas(run.pot.points)],
 		next)
 
 

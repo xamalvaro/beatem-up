@@ -62,5 +62,9 @@
 - **Lash**: a blow with the hose, from far away. The low lash can be jumped, the high one can't. A parry of either stuns him.
 - **Thrown hose**: the Chief spins the hose over his head and throws it. It holds the hero and pulls him into a punch, unless he breaks free by mashing. It can be jumped or parried.
 - **Kneel**: the beaten Chief waits on one knee, glowing, until the hero ends it with E. That special kill is his alone and earns no bandage.
+- **Points**: what he earns with combos and spends at the slot machine.
+- **Pot**: points the current combo has collected. A finisher doubles them, a dropped combo pays half, and getting hit loses them.
+- **Slot machine**: stands in one room of each block. 500 points a spin, and three of a kind wins. Luck picks the prize first, then the reels show it.
+- **Hydro ray**: the slot machine's rarest prize. Ten shots of water rings that wash away everyone in the line. It can't be loaded, and bounces off the Chief like any one-hit kill.
 - **Pizza trader**: the man with the shopping cart in one of a hundred rooms. He gives a slice of pizza for everything the hero carries and wears.
 - **Sword scene**: what happens after the trade, in named beats. The amulet and the delivery are the two kinds.

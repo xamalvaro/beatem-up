@@ -107,7 +107,7 @@ func _draw_footer() -> void:
 	x = maxf(x, 1052.0) if KeyIcons.for_gamepad else x + 14.0
 	x += KeyIcons.draw_key(_canvas, "TAB", Vector2(x, 652), 34) + 8.0
 	_write("open / close", Vector2(x, 676), 18, SOFT)
-	_write("For testing: P goes straight to the pizza trader. Press it again for his other scene.", Vector2(LEFT, 708), 16, SOFT, ThemeDB.fallback_font)
+	_write("For testing: P goes to the pizza trader (again for his other scene), O to a slot machine with 5,000 points.", Vector2(LEFT, 708), 16, SOFT, ThemeDB.fallback_font)
 
 
 func _draw_special_action(entry: Dictionary, cels: Array[Cel], card: Rect2) -> void:

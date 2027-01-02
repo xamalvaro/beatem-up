@@ -14,6 +14,8 @@ const HANDGUN_MUZZLES: Array[Vector2] = [
 const RIFLE_MUZZLES: Array[Vector2] = [
 	Vector2(0, -1), Vector2(9, -3), Vector2(13, -7), Vector2(16, -17), Vector2(18, -24),
 	Vector2(17, -27), Vector2(11, -35), Vector2(5, -37), Vector2(1, -38)]
+## Its nozzle is this much longer than the handgun.
+const RAY_LONGER := 5.0
 const BAZOOKA_MUZZLE := Vector2(11, -21)
 
 var id := ""
@@ -35,6 +37,8 @@ var sheet: Texture2D
 var picture := 0
 ## Fires a rocket, only straight ahead, and is thrown away once empty.
 var is_bazooka := false
+## The Hydro ray: shoots rings of water, and is thrown away once empty.
+var is_ray := false
 ## What S does once it is empty.
 var empty_move := ""
 
@@ -98,6 +102,32 @@ static func bazooka() -> Gun:
 	gun.hit.launch = Vector2(3.4, -4.2)
 	gun.hit.shake = 7.0
 	return gun
+
+
+## The one from the slot machine. Nobody it hits is left, but it can't be loaded.
+static func ray() -> Gun:
+	var gun := Gun.new()
+	gun.id = "ray"
+	gun.title = "Hydro ray"
+	gun.capacity = 10
+	gun.bullets = 10
+	gun.shot_ticks = 24
+	gun.is_ray = true
+	for i in HANDGUN_MUZZLES.size():
+		gun.muzzles.append(HANDGUN_MUZZLES[i] + direction(i + LOWEST, 1) * RAY_LONGER)
+	gun.sheet = preload("res://assets/guns/ray.png")
+	gun.picture = 3
+	gun.hit.damage = Zombie.MAX_HEALTH
+	gun.hit.kills = true
+	gun.hit.washes = true
+	gun.hit.hitstop = 0
+	gun.hit.shake = 2.0
+	return gun
+
+
+## These can't be loaded again, so he doesn't keep them.
+func is_used_up() -> bool:
+	return bullets == 0 and (is_bazooka or is_ray)
 
 
 ## Loads what fits, and returns how many bullets it took from the bag.

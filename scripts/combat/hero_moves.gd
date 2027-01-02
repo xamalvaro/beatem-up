@@ -12,6 +12,7 @@ const WHIRLWIND: Texture2D = preload("res://assets/axe/axe_whirlwind.png")
 const CHOP: Texture2D = preload("res://assets/axe/falling_chop.png")
 const HANDGUN_HIT: Texture2D = preload("res://assets/guns/handgun_hit.png")
 const RIFLE_HIT: Texture2D = preload("res://assets/guns/rifle_hit.png")
+const RAY_DRAW: Texture2D = preload("res://assets/guns/ray_draw.png")
 const HANDGUN_DRAW: Texture2D = preload("res://assets/guns/handgun_draw.png")
 const RIFLE_DRAW: Texture2D = preload("res://assets/guns/rifle_draw.png")
 const AIM: Texture2D = preload("res://assets/hero/aim.png")
@@ -498,6 +499,8 @@ static func drawing_steps(weapon: CarriedWeapon) -> Array[Cel]:
 		return [axe_reach, axe_reach, shouldered, shouldered]
 	var sheet := RIFLE_DRAW if weapon.is_big() else HANDGUN_DRAW
 	var bodies: Array[Cel] = [_new(1, 1), _new(1, 1), Cel.new(AIM, 0, 2), Cel.new(BODY, 7, 1)]
+	if weapon.gun.is_ray:
+		sheet = RAY_DRAW
 	if weapon.is_big():
 		bodies = [axe_reach, axe_reach, Cel.new(AIM, 0, 6), Cel.new(BODY, 7, 1)]
 	for step in range(1, 4):

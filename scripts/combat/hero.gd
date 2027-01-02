@@ -223,7 +223,7 @@ func tick(frame: InputFrame) -> void:
 	if state not in [State.ATTACK, State.STUCK]:
 		_break_worn_axe()
 	if state != State.AIM:
-		_throw_empty_bazooka_away()
+		_throw_used_up_gun_away()
 		_load_gun()
 	_wish_ticks = maxi(_wish_ticks - 1, 0)
 	_reload_left = maxi(_reload_left - 1, 0)
@@ -773,7 +773,7 @@ func _forget_old_chain() -> void:
 func _tick_aim(frame: InputFrame) -> void:
 	velocity.x = 0.0
 	_shot_ticks = maxi(_shot_ticks - 1, 0)
-	if _shot_ticks == 0 and _throw_empty_bazooka_away():
+	if _shot_ticks == 0 and _throw_used_up_gun_away():
 		_enter(State.FREE)
 		_tick_free(frame)
 		return
@@ -796,8 +796,8 @@ func _tick_aim(frame: InputFrame) -> void:
 			return
 
 
-func _throw_empty_bazooka_away() -> bool:
-	if gun == null or not gun.is_bazooka or gun.bullets > 0:
+func _throw_used_up_gun_away() -> bool:
+	if gun == null or not gun.is_used_up():
 		return false
 	gun = null
 	bullets_changed.emit(null)
@@ -1253,7 +1253,7 @@ func _on_body(cel: Cel, hands_full: bool) -> Array[HeldCel]:
 		var in_hand := hands_full and i == 0 and (gun or has_axe)
 		var part: HeldCel = null
 		if not weapon.is_big():
-			part = BodyPlaces.holster(cel, small, in_hand)
+			part = BodyPlaces.holster(cel, small, in_hand, weapon.gun.is_ray)
 			small += 1
 		elif not in_hand:
 			part = _on_back(cel, weapon)
