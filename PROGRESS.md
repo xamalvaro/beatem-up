@@ -14,7 +14,7 @@
 - Reported by Alvaro after a full game: the entrance scene was skipped, the hose animation got cut off, and "make the parry only stagger the boss".
 - Entrance: it always played on the first meeting, in full games with real button presses, but not on another try after a loss, and mashing rushed through its lines. Now it plays on every try, a line stays for over a second, and skipping takes a longer hold. Which of these Alvaro hit isn't known.
 - Hose: nothing was drawn between tearing it off and holding it. Now it comes off the hydrant, goes over his head and cracks on the street.
-- Parry: a stagger of 34 ticks (50 with the hose) instead of a stun of 60 to 150. Claude's stand-in until Alvaro picks: a charge that misses ends at the wall and stuns him for 110 ticks, the only opening for one-hit kills.
+- Parry: a stagger of 34 ticks (50 with the hose) instead of a stun of 60 to 150. Alvaro picked "Make him run into the wall": a charge that misses ends at the wall and stuns him for 110 ticks, the only opening for one-hit kills.
 - Simulated, 12 fights each: random pressing and S S D never win, a player who answers 60% of his attacks wins 11, 90% wins 12. The fight takes about 70 to 95 seconds.
 - Merge danger: two-way door, numbers in `chief.gd`.
 
