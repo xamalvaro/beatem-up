@@ -54,6 +54,9 @@
 - **Piece**: a cupboard, box or machine in a room that he can search. It is empty more often than not. In the drugstore, the first piece he searches always holds a bandage, and each of the others has a 5% chance of one.
 - **Ambush**: two zombies that come from both sides of a room. He can't search or leave until they are dead.
 - **Sparda's Sword**: the reward for trading with the pizza trader. The buttons of the combo pick its form: sword, scythe or whip. While he has it he is Dante, and can't use other weapons or wear armor.
+- **Coach**: an old man on a bench, in one of a hundred rooms of the Old Gym. He gives the hero his green gloves for all weapons and armor. Not the red **boxing gloves**, which are worn and tear.
+- **KO Meter**: shown while he wears the coach's gloves. The second and third punch of a chain, specials, parries and blows he takes fill it. Loose and stale hits don't.
+- **Knockout**: what a special becomes with a full KO Meter: KO Uppercut, KO Charge or KO Haymaker. If it hits nobody, half of the meter stays.
 - **Pull**: a hit that brings a zombie to a set distance from him instead of pushing it away.
 - **Level**: one street: its length, its waves, what he learns, and how the boss arrives. Level 1 has four waves. The long night has twelve, with every combo from the start; only the tests use it now.
 - **Basics**: what he knows at the start: punches, kicks, their chains, the jump, the drop kick and the parry.

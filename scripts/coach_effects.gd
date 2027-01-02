@@ -74,7 +74,7 @@ func _spark(at: Vector2, speed: Vector2) -> void:
 func _on_hit_landed(at: Vector2, hit: Hit) -> void:
 	if not hit.is_knockout:
 		return
-	_word_at = Vector2(at.x, minf(at.y - 20.0, -44.0))
+	_word_at = Vector2(at.x, clampf(at.y - 40.0, -80.0, -74.0))
 	_word_age = 0
 	closeness = 0.22
 	close_to = at
@@ -103,10 +103,10 @@ func _draw_twinkle(at: Vector2, size: float) -> void:
 func _draw_word() -> void:
 	var left := 1.0 - maxf(_word_age - WORD_LIFE + 14, 0) / 14.0
 	var size := 1.25 - minf(_word_age, 5) * 0.05
-	_draw_star(_word_at, 34.0 * size, Color(INK, left))
-	_draw_star(_word_at, 31.0 * size, Color(RED, left))
-	_draw_star(_word_at, 24.0 * size, Color(GOLD, left))
-	var letters := int(24 * size)
+	_draw_star(_word_at, 29.0 * size, Color(INK, left))
+	_draw_star(_word_at, 26.5 * size, Color(RED, left))
+	_draw_star(_word_at, 20.0 * size, Color(GOLD, left))
+	var letters := int(20 * size)
 	var wide := KeyIcons.bold.get_string_size("KO!", HORIZONTAL_ALIGNMENT_LEFT, -1, letters).x
 	var at := _word_at + Vector2(-wide / 2.0, letters * 0.36)
 	draw_string_outline(KeyIcons.bold, at, "KO!", HORIZONTAL_ALIGNMENT_LEFT, -1, letters, 6, Color(INK, left))

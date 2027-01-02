@@ -12,6 +12,8 @@ const SNACK: Array[Array] = [[Pose.HOLDS_BAR, 70], [Pose.BITES, 16], [Pose.CHEWS
 const TALK_TICKS := 9
 const HEAD := Vector2(-2, -37)
 const CLOSE_UP := 0.3
+## Only while nobody speaks, or the bubbles would be cut off.
+const CLOSE_BEATS: Array[String] = ["glove", "bonk", "blackout", "toss", "leave"]
 const INK := Color(0.05, 0.03, 0.1)
 const GOLD := Color("ffc43a")
 
@@ -60,7 +62,7 @@ func tick() -> void:
 	if beat != "" and _scene.is_away():
 		closeness = 0.0
 	else:
-		closeness = move_toward(closeness, 0.0 if beat in ["", "bye"] else CLOSE_UP, 0.014)
+		closeness = move_toward(closeness, CLOSE_UP if beat in CLOSE_BEATS else 0.0, 0.03)
 	queue_redraw()
 	_front.queue_redraw()
 

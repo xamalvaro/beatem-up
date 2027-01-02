@@ -30,7 +30,7 @@ const INK := Color(0.05, 0.03, 0.1)
 const GOLD := Color("ffc43a")
 const HOT := Color("fff4b0")
 const RED := Color("e0484e")
-const DEAD_LIGHT := Color(0.36, 0.5, 0.52)
+const DEAD_LIGHT := Color(0.62, 0.8, 0.86)
 const GLOOM := Color(0.02, 0.0, 0.08, 0.62)
 const SEATS := 15
 
@@ -126,6 +126,7 @@ func _shadow(x: float, wide := 11.0) -> void:
 
 func _draw_ring() -> void:
 	draw_texture(RING, CORNER)
+	_cover(GLOOM)
 	_draw_dead_crowd()
 	for rope in ROPES:
 		draw_rect(Rect2(24, rope - 1, 276, 4), INK)
@@ -133,7 +134,6 @@ func _draw_ring() -> void:
 	# The posts stay in front of the ropes.
 	for x: float in [30.0, 306.0]:
 		draw_texture_rect_region(RING, Rect2(x - 15, -64, 16, 48), Rect2(x + 1, 94, 16, 48))
-	_cover(GLOOM)
 	_draw_light(MIDDLE)
 	if _scene.beat == "count":
 		_draw_count()
@@ -150,12 +150,12 @@ func _draw_dead_crowd() -> void:
 		var bob := absf(sin(_tick * 0.07 + i * 1.9)) * (3.0 if cheers else 0.6)
 		var cels := Zombie._idle if (i * 7) % 3 != 0 else Zombie._walk
 		var feet := Vector2(x, (-36.0 if is_back else -23.0) - bob)
-		_cel(Cel.at(cels, _tick + i * 23, true), feet, i % 2 == 0, DEAD_LIGHT.darkened(0.35 if is_back else 0.0))
+		_cel(Cel.at(cels, _tick + i * 23, true), feet, i % 2 == 0, DEAD_LIGHT.darkened(0.45 if is_back else 0.0))
 		if (_tick + i * 41) % 130 > 6:
 			draw_rect(Rect2((feet + Vector2(-1, -25)).round(), Vector2(1, 1)), Color(0.7, 1.0, 0.4))
 			draw_rect(Rect2((feet + Vector2(2, -25)).round(), Vector2(1, 1)), Color(0.7, 1.0, 0.4))
 	# Their legs are below the mat.
-	draw_texture_rect_region(RING, Rect2(-16, MAT - 1, 352, 76), Rect2(0, 136, 352, 76))
+	draw_texture_rect_region(RING, Rect2(-16, MAT - 1, 352, 76), Rect2(0, 136, 352, 76), Color(0.5, 0.46, 0.6))
 
 
 func _draw_light(x: float) -> void:

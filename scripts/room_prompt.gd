@@ -108,6 +108,8 @@ func _write_centered(text: String, at: Vector2, color: Color) -> void:
 
 
 func _draw_offer(offer: Array[String], x: float, bob: float) -> void:
+	# Signs on the wall would hide the words.
+	draw_rect(Rect2(x - 70, -94, 140, 24), Color(EDGE, 0.75))
 	_draw_key("E", Vector2(x, -58.0 - bob))
 	for i in offer.size():
 		var at := Vector2(x - 80, -84.0 + i * 10)

@@ -270,7 +270,7 @@ func _scene_makes_him_a_boxer(kind: CoachScene.Kind, skips: bool) -> void:
 	while run.is_in_scene() and ticks < 3000:
 		var held: Array[String] = []
 		if skips and ticks > 40:
-			held.append("attack_a")
+			held.append("jump")
 		run.step(InputFrame.create(Vector2i.ZERO, [], held))
 		ticks += 1
 	_check.call(not run.is_in_scene() and (ticks < 300 if skips else ticks >= CoachScene.length_of(kind)), "it ends (kind %d, skipped %s, %d ticks)" % [kind, skips, ticks])
