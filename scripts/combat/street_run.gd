@@ -38,6 +38,7 @@ signal went_inside(visit: RoomVisit)
 signal went_outside
 
 var arena := Arena.new()
+var pot := ComboPot.new(arena)
 var state := State.WALKING
 var wave_index := 0
 var ticks := 0
@@ -49,6 +50,7 @@ var chief: Chief
 var entrance: ChiefEntrance
 ## What the hero had on the way to the retry wave.
 var retry_gear: Gear
+var retry_points := 0
 ## Stays true on later tries, also when he loses before he is back at him.
 var has_met_chief := false
 var rooms: Array[Room] = []
@@ -59,6 +61,7 @@ var visit: RoomVisit
 var _door_ticks := 0
 ## Holding up through a door must not take him straight back.
 var _let_go_of_up := true
+var _slot_luck := RandomNumberGenerator.new()
 var _secret := SecretCode.new()
 var _secret_is_out := false
 ## Nothing further left can be reached.
@@ -83,6 +86,9 @@ func _init(luck_seed := 0, p_level := Level.long_night()) -> void:
 	fate.seed = hash([luck_seed, "trader"])
 	for room in rooms:
 		room.roll_trader(fate)
+	_slot_luck.seed = hash([luck_seed, "slots"])
+	for block in level.blocks:
+		Room.place_slots(rooms.slice(block * Room.GROUPS.size(), (block + 1) * Room.GROUPS.size()), _slot_luck)
 	arena.hero.position.x = START_X
 	arena.combo_changed.connect(func(hits: int, _damage: int) -> void: best_combo = maxi(best_combo, hits))
 	for block in level.blocks:
@@ -111,6 +117,7 @@ func step(frame: InputFrame) -> void:
 		if entrance.step(frame):
 			_end_entrance()
 	arena.step(fight_frame)
+	pot.tick()
 	if state == State.WON or state == State.LOST:
 		return
 	ticks += 1
@@ -125,6 +132,7 @@ func step(frame: InputFrame) -> void:
 	elif state == State.WALKING:
 		if not retry_gear and wave_index == level.retry_wave - 1 and arena.hero.position.x >= level.last_block():
 			retry_gear = Gear.of(arena.hero)
+			retry_points = pot.points
 		if _waves_are_done:
 			if arena.hero.position.x >= level.chief_at():
 				_meet_chief()
@@ -183,7 +191,7 @@ func _use_door(frame: InputFrame) -> void:
 
 func _go_inside(room: Room) -> void:
 	state = State.INSIDE
-	visit = RoomVisit.new(room, arena)
+	visit = RoomVisit.new(room, arena, pot, _slot_luck)
 	arena.left_wall = room.left + Arena.EDGE
 	arena.right_wall = room.left + VIEW - Arena.EDGE
 	_put_hero(room.left + Room.EXIT)
@@ -240,6 +248,15 @@ func skip_to_trader(scene: SwordScene.Kind) -> void:
 	_go_inside(rooms[0])
 
 
+## Goes straight to a slot machine, with points to spend.
+func skip_to_slots(points: int) -> void:
+	pot.points = points
+	var room: Room = rooms.filter(func(one: Room) -> bool: return one.has_slots)[0]
+	room.has_ambush = false
+	_go_inside(room)
+	_put_hero(visit.slots_x())
+
+
 ## Goes straight to the last fight.
 func skip_to_chief() -> void:
 	_waves_are_done = true
@@ -257,6 +274,8 @@ func can_retry() -> bool:
 ## The street behind him is closed, or he could collect all of it again.
 func retry(lost: StreetRun) -> void:
 	retry_gear = lost.retry_gear
+	retry_points = lost.retry_points
+	pot.points = retry_points
 	has_met_chief = true
 	ticks = lost.ticks
 	best_combo = lost.best_combo

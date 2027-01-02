@@ -28,6 +28,9 @@ const LOOT_CHANCE := 25
 const AMBUSH_CHANCE := 33
 ## The pizza trader is in one of a hundred rooms.
 const TRADER_CHANCE := 1
+## Where the slot machine stands, from the left of each room, clear of the furniture he can search.
+const SLOTS_AT: Dictionary[String, float] = {
+	"pizza": 227.0, "hotel": 249.0, "laundry": 240.0, "drugstore": 268.0, "cinema": 95.0, "bar": 249.0, "grocery": 266.0}
 const BULLETS_SHARE := 60
 const AXE_SHARE := 20
 ## For each room: its door on the street, the top of its open sign, and the
@@ -55,6 +58,7 @@ var left := 0.0
 var pieces: Array[Piece] = []
 var has_ambush := false
 var has_trader := false
+var has_slots := false
 ## Which of the two scenes his pizza starts.
 var trader_scene := SwordScene.Kind.AMULET
 ## The delivery demon stays, still holding out the bill.
@@ -80,6 +84,13 @@ static func pick_three(luck: RandomNumberGenerator, block: int) -> Array[Room]:
 	return rooms
 
 
+## One room of each block has a slot machine, never the one with the trader.
+static func place_slots(rooms: Array[Room], luck: RandomNumberGenerator) -> void:
+	var free := rooms.filter(func(room: Room) -> bool: return not room.has_trader)
+	if free:
+		free[luck.randi_range(0, free.size() - 1)].has_slots = true
+
+
 ## Rolled apart from the rest, so the same seed still fills the rooms the same way.
 func roll_trader(luck: RandomNumberGenerator) -> void:
 	var is_here := luck.randi_range(1, 100) <= TRADER_CHANCE
@@ -91,6 +102,7 @@ func roll_trader(luck: RandomNumberGenerator) -> void:
 ## Nobody ambushes a room with the trader in it.
 func bring_trader(scene: SwordScene.Kind) -> void:
 	has_trader = true
+	has_slots = false
 	trader_scene = scene
 	has_ambush = false
 

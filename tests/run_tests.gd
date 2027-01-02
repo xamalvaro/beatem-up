@@ -183,6 +183,7 @@ func _init() -> void:
 	_choices_go_around()
 	_another_try_starts_at_wave_ten()
 	_another_try_keeps_the_sword()
+	PointsTests.new(root, _check).run()
 	print("%d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 

@@ -16,7 +16,14 @@ const SIZE := Vector2(352, 212)
 ## The pictures start this far outside the room, to cover screen shake.
 const MARGIN := Vector2(16, 16)
 
+const SLOTS: Texture2D = preload("res://assets/slots/machine_in_room.png")
+const FLOOR := 125.0
+const BLINK := 24
+## The light on top of the slot machine.
+const LIGHT := Rect2(12, 1, 4, 4)
+
 var _room: Room
+var _tick := 0
 
 
 func show_room(room: Room) -> void:
@@ -28,6 +35,13 @@ func show_room(room: Room) -> void:
 	queue_redraw()
 
 
+## The light on the slot machine blinks.
+func tick() -> void:
+	_tick += 1
+	if _room and _room.has_slots and _tick % BLINK == 0:
+		queue_redraw()
+
+
 func _draw() -> void:
 	if _room == null:
 		return
@@ -37,3 +51,8 @@ func _draw() -> void:
 		if piece.is_searched:
 			var from := Rect2(piece.place.position + MARGIN + Vector2(0, SIZE.y), piece.place.size)
 			draw_texture_rect_region(picture, piece.place, from)
+	if _room.has_slots:
+		var at := Vector2(Room.SLOTS_AT[_room.id] - 14.0, FLOOR - SLOTS.get_height())
+		draw_texture(SLOTS, at)
+		if _tick / BLINK % 2 == 1:
+			draw_rect(Rect2(at + LIGHT.position, LIGHT.size), Color("ffe0b0"))

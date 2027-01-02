@@ -60,6 +60,8 @@ const ATTACK_DELAY := 80
 ## Each zombie waits a little longer than the last, so they don't move as one.
 const DELAY_SPREAD := 19
 const DEAD_TICKS := 70
+## A zombie that turned to water keeps the combo going this long.
+const WASHED_TICKS := 45
 ## A combo that leaves it at this much of its health or less makes it glow.
 const GLOW_SHARE := 0.67
 const GLOW_TICKS := 240
@@ -123,6 +125,7 @@ var _falls_back := false
 ## Attacking because the player repeated a move.
 var _is_answering := false
 var is_cut := false
+var is_washed := false
 ## Ticks since a cut zombie reached the ground, where the halves come apart.
 var _cut_ticks := 0
 var _glow_left := 0
@@ -215,6 +218,8 @@ func end_special_kill() -> void:
 
 
 func is_reeling() -> bool:
+	if is_washed and _state_tick < WASHED_TICKS:
+		return true
 	return state in [State.STUNNED, State.AIRBORNE, State.DOWN, State.STUCK, State.DYING]
 
 
@@ -308,6 +313,13 @@ func cut_in_half() -> void:
 	else:
 		velocity = Vector2(0, CUT_FALL_SPEED)
 		_enter(State.AIRBORNE)
+
+
+## Turns to water on the spot. Only for one that was just killed.
+func wash_away() -> void:
+	is_washed = true
+	velocity = Vector2.ZERO
+	_enter(State.DEAD)
 
 
 ## What a hit really does to it. 0 means that it bounces off.
@@ -526,7 +538,7 @@ func _enter(new_state: State) -> void:
 
 func _show() -> void:
 	if state == State.DEAD:
-		modulate.a = clampf(2.0 - 2.0 * _state_tick / DEAD_TICKS, 0.0, 1.0)
+		modulate.a = 0.0 if is_washed else clampf(2.0 - 2.0 * _state_tick / DEAD_TICKS, 0.0, 1.0)
 	if _corpse:
 		show_cel(_corpse, _head)
 		return
