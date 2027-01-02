@@ -11,7 +11,7 @@
 
 ## Log (newest first)
 ### 2027-01-02: The Doc has two arms
-- Done: Alvaro saw three arms on the Doc in the intro. The arm holding out the vial was drawn over the one hanging at his side; now it is the same arm. His notes also have a hand on them.
+- Done: Alvaro saw three arms on the Doc in the intro. The arm holding out the vial was drawn over the one hanging at his side; now it is the same arm. His notes also have a hand on them. When the hero drinks, the vial now rests on his raised glove instead of hanging in the air (found by the build thread).
 - Evidence: every drawing of him looked at up close and in the intro; `tools/test.sh`.
 - Merge danger: two-way door, one picture.
 ### 2027-01-01: Rooms, slot machines and boxing gloves in the Old Gym
