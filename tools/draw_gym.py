@@ -219,6 +219,20 @@ class Gym(Room):
         self.box(x, 154, 336, 46, (136, 34, 44))
         for at in range(x, x + 336, 8):
             self.box(at, 154, 2, 46, (110, 26, 38))
+        # The near corner comes toward us, so the mat ends in a slant with a
+        # rim and a shadow on the floor boards.
+        for y in range(WALL_BOTTOM - 1, 200):
+            out = min(y - WALL_BOTTOM + 1, 26) * 2 // 3
+            self.box(x - out - 9, y, 9, 1, (58, 34, 34))
+            if y < 154:
+                self.box(x - out, y, out + 1, 1, (176, 172, 178))
+                self.box(x - out, y, 4, 1, (222, 218, 224))
+            else:
+                self.box(x - out, y, out + 1, 1, (136, 34, 44))
+            self.box(x - out - 2, y, 2, 1, INK)
+        self.box(x - 17, 151, 18, 3, (222, 218, 224))
+        for at in range(x - 16, x, 8):
+            self.box(at, 154, 2, 46, (110, 26, 38))
         for y, colour in ((90, RED), (101, CREAM), (112, BLUE)):
             self.box(x + 12, y - 1, 290, 4, INK)
             self.box(x + 12, y, 290, 2, colour)
