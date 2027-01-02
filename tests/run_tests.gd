@@ -133,6 +133,7 @@ func _init() -> void:
 	_only_one_zombie_answers_a_shrug()
 	_mashing_one_command_loses_the_street()
 	_rooms_open_and_close()
+	_the_drugstore_has_bandages()
 	_ambushes()
 	_patient_chops_lose_the_street()
 	_he_carries_two_small_weapons()
@@ -2500,6 +2501,7 @@ func _visit_room(id: String) -> void:
 		piece.loot = Room.Loot.NOTHING
 		_check(piece.center() > StreetRun.VIEW * 0.1 and piece.center() < StreetRun.VIEW - Arena.EDGE - 2.0, "%s: he can stand at every piece" % id)
 	room.has_ambush = false
+	room.owes_bandage = false
 	room.pieces[0].loot = Room.Loot.BULLETS
 	room.pieces[1].loot = Room.Loot.HANDGUN
 	var hero := run.arena.hero
@@ -2547,6 +2549,45 @@ func _visit_room(id: String) -> void:
 		run.step(InputFrame.create(Vector2i.UP))
 	_check(run.visit != null and room.pieces.all(func(piece: Room.Piece) -> bool: return piece.is_searched), "%s: what he searched stays open" % id)
 	run.arena.free()
+
+
+func _the_drugstore_has_bandages() -> void:
+	var others := 0
+	var extra := 0
+	var stocked := 0
+	for luck in 2000:
+		var run := StreetRun.new(luck, Level.first())
+		for room in run.rooms:
+			var held := room.pieces.filter(func(piece: Room.Piece) -> bool: return piece.loot == Room.Loot.BANDAGE).size()
+			if room.id == Room.HOSPITAL:
+				stocked += room.pieces.size()
+				extra += held
+			else:
+				others += held + int(room.owes_bandage)
+		run.arena.free()
+	_check(others == 0, "only the drugstore has bandages")
+	_check(absf(extra * 100.0 / stocked - 5.0) < 1.0, "5 in 100 of its pieces hold one more, %d of %d" % [extra, stocked])
+	# Whichever piece he starts with, that one has the bandage.
+	for first in 3:
+		var run := _street_with(Room.HOSPITAL)
+		var room := run.rooms.filter(func(open: Room) -> bool: return open.id == Room.HOSPITAL)[0] as Room
+		for piece in room.pieces:
+			piece.loot = Room.Loot.NOTHING
+		room.has_ambush = false
+		_check(room.owes_bandage, "the drugstore always has a bandage")
+		var hero := run.arena.hero
+		hero.position.x = room.door
+		run.wave_index = run.waves.size() - 1
+		for i in StreetRun.DOOR_TICKS:
+			run.step(InputFrame.create(Vector2i.UP))
+		run.step(InputFrame.new())
+		for i in 3:
+			_walk_to(run, room.left + room.pieces[(first + i) % 3].center())
+			for t in RoomVisit.SEARCH_TICKS:
+				run.step(InputFrame.create(Vector2i.ZERO, [], ["pickup"]))
+			run.step(InputFrame.new())
+			_check(hero.bandages == 1, "the first piece he searches gives the bandage, the empty ones none (%d, %d)" % [first, i])
+		run.arena.free()
 
 
 func _ambushes() -> void:

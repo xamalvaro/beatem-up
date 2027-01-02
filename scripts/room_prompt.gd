@@ -15,6 +15,7 @@ const NEWS: Dictionary = {
 	Room.Loot.BULLETS: "BULLETS!",
 	Room.Loot.AXE: "AN AXE!",
 	Room.Loot.HANDGUN: "A HANDGUN!",
+	Room.Loot.BANDAGE: "A BANDAGE!",
 }
 const PRIZES: Dictionary = {
 	SlotMachine.Prize.BULLETS: "BULLETS!",
