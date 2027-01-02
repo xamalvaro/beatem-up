@@ -22,6 +22,8 @@ func _init() -> void:
 		_the_flying_kick_bounces_off_and_falls(side)
 		_the_rocket_kick_goes_through_a_crowd(side)
 		_drop_kicks_always_kill(side)
+		_unknown_specials_stay_normals(side)
+		_a_weapon_brings_its_own_finishers(side)
 		_the_drop_kick_flies_far(side)
 	_controls_respond_at_once()
 	_extra_presses_do_not_block_later_ones()
@@ -168,6 +170,16 @@ func _init() -> void:
 	_the_axe_sticks_in_the_chief()
 	_the_chief_comes_after_the_last_wave()
 	_only_good_play_beats_the_chief()
+	_the_first_level_has_four_waves()
+	_each_wave_teaches_a_combo()
+	_the_first_level_can_be_won()
+	_the_chief_makes_an_entrance()
+	_the_entrance_can_be_skipped()
+	_the_next_try_has_no_scene()
+	_the_intro_plays_and_can_be_skipped()
+	_the_pause_stops_everything()
+	_lessons_wait_for_a_quiet_moment()
+	_choices_go_around()
 	_another_try_starts_at_wave_ten()
 	_another_try_keeps_the_sword()
 	print("%d checks, %d failed" % [_checks, _failures])
@@ -1977,8 +1989,9 @@ func _inputs_are_shown_as_pressed() -> void:
 
 func _the_fight_waits_for_the_move_list() -> void:
 	var street: Node2D = load("res://scenes/street.tscn").instantiate()
+	street.make_level = Level.long_night
 	street._ready()
-	_check(street._move_list.visible, "the game starts with the move list")
+	_check(street._move_list.visible, "without lessons the game starts with the move list")
 	for i in 30:
 		street._physics_process(0.0)
 	_check(street.run.ticks == 0, "the fight waits while the move list is open")
@@ -2392,7 +2405,7 @@ func _the_street_can_be_won() -> void:
 		too_many += int(alive.size() > run.waves[run.wave_index].max_alive)
 		most_spitters = maxi(most_spitters, alive.filter(func(z: Zombie) -> bool: return z is Spitter).size())
 	_check(run.state == StreetRun.State.WON, "a simple player reaches the end, got to wave %d" % (run.wave_index + 1))
-	_check(run.view_left() == StreetRun.LENGTH - StreetRun.VIEW, "the camera stays put after winning")
+	_check(run.view_left() == run.level.length() - StreetRun.VIEW, "the camera stays put after winning")
 	_check(run.chief != null, "the Chief is the last fight")
 	_check(run.waves.size() == 12, "the street has 12 waves")
 	for i in range(1, run.waves.size()):
@@ -2418,7 +2431,7 @@ func _rooms_open_and_close() -> void:
 	for luck in 400:
 		var run := StreetRun.new(luck)
 		if luck == 0:
-			_check(run.rooms.size() == 3 * StreetRun.BLOCKS, "three doors are open in every block")
+			_check(run.rooms.size() == 3 * run.level.blocks, "three doors are open in every block")
 		for room in run.rooms:
 			seen[room.id] = true
 			traps += int(room.has_ambush)
@@ -2426,8 +2439,8 @@ func _rooms_open_and_close() -> void:
 				loot += int(piece.loot != Room.Loot.NOTHING)
 		run.arena.free()
 	_check(seen.size() == 7, "every room comes up sooner or later, saw %d" % seen.size())
-	_check(absi(loot - 900 * StreetRun.BLOCKS) < 300, "about a quarter of the furniture holds something, %d of 14400" % loot)
-	_check(absi(traps - 396 * StreetRun.BLOCKS) < 150, "about a third of the rooms are a trap, %d of 4800" % traps)
+	_check(absi(loot - 900 * 4) < 300, "about a quarter of the furniture holds something, %d of 14400" % loot)
+	_check(absi(traps - 396 * 4) < 150, "about a third of the rooms are a trap, %d of 4800" % traps)
 	for group: Dictionary in Room.GROUPS:
 		for id: String in group:
 			_visit_room(id)
@@ -3156,8 +3169,8 @@ func _another_try_keeps_the_sword() -> void:
 		var lost := _street()
 		if not trades_late:
 			lost.arena.hero.take_sparda()
-		lost.wave_index = StreetRun.RETRY_WAVE - 1
-		lost._put_hero(StreetRun.RETRY_BLOCK + 1.0)
+		lost.wave_index = lost.level.retry_wave - 1
+		lost._put_hero(lost.level.last_block() + 1.0)
 		lost.step(InputFrame.new())
 		if trades_late:
 			lost.arena.hero.take_sparda()
@@ -3184,11 +3197,11 @@ func _another_try_starts_at_wave_ten() -> void:
 	var handgun := Gun.handgun()
 	handgun.bullets = handgun.capacity
 	hero._take(CarriedWeapon.of_gun(handgun))
-	run.wave_index = StreetRun.RETRY_WAVE - 1
-	run._put_hero(StreetRun.RETRY_BLOCK - 1.0)
+	run.wave_index = run.level.retry_wave - 1
+	run._put_hero(run.level.last_block() - 1.0)
 	run.step(InputFrame.new())
 	_check(run.retry_gear == null, "his gear isn't kept before he gets to the last block")
-	run._put_hero(StreetRun.RETRY_BLOCK + 1.0)
+	run._put_hero(run.level.last_block() + 1.0)
 	run.step(InputFrame.new())
 	_check(run.retry_gear != null, "his gear is kept on the way to wave 10")
 	# All of it gets used up before he loses.
@@ -3213,7 +3226,7 @@ func _another_try_starts_at_wave_ten() -> void:
 		_check(again.ticks == lost.ticks, "the clock goes on, got %d" % again.ticks)
 		for i in 200:
 			again.step(InputFrame.create(Vector2i.LEFT))
-		_check(he.position.x >= StreetRun.RETRY_BLOCK and again.view_left() >= StreetRun.RETRY_BLOCK, "he can't go back for the things behind him, got %.0f" % he.position.x)
+		_check(he.position.x >= run.level.last_block() and again.view_left() >= run.level.last_block(), "he can't go back for the things behind him, got %.0f" % he.position.x)
 		he.position.x = again.waves[9].center
 		again.step(InputFrame.new())
 		_check(again.state == StreetRun.State.FIGHTING, "wave 10 starts when he gets there")
@@ -3236,3 +3249,241 @@ func _another_try_starts_at_wave_ten() -> void:
 	early.step(InputFrame.new())
 	_check(early.state == StreetRun.State.LOST and not early.can_retry(), "losing before the Chief starts the street over")
 	early.arena.queue_free()
+
+
+func _first_level() -> StreetRun:
+	var run := StreetRun.new(0, Level.first())
+	root.add_child(run.arena)
+	return run
+
+
+func _the_first_level_has_four_waves() -> void:
+	var level := Level.first()
+	_check(level.waves.size() == 4, "level 1 has four waves, got %d" % level.waves.size())
+	for i in level.waves.size():
+		_check(i == 0 or level.waves[i].center > level.waves[i - 1].center and level.waves[i].arrivals.size() > level.waves[i - 1].arrivals.size(), "wave %d comes later and is bigger" % (i + 1))
+	_check(level.waves[-1].center >= level.last_block() and level.waves[-1].center < level.chief_at(), "the last wave is in the block where another try starts")
+	_check(level.lessons.size() == Skills.SPECIALS.size(), "every special is taught")
+	_check(Level.long_night().waves.size() == 12, "the twelve waves are still there")
+
+
+const INPUTS: Dictionary[String, String] = {"shove": "2*2 3*2 6a", "flying_kick": "2*2 3*2 6b", "spin_sweep": "2*2 1*2 4b", "uppercut": "6*2 2*2 3a"}
+
+
+func _unknown_specials_stay_normals(side: int) -> void:
+	for special: String in Skills.SPECIALS:
+		for knows: bool in [false, true]:
+			var arena := _arena(side, 18.0)
+			arena.hero.skills = Skills.new()
+			if knows:
+				arena.hero.skills.learn(special)
+			_play(arena, INPUTS[special] + " 5*6", side)
+			_check((special in _started) == knows, "%s works only once it is learned (%s, side %d), got %s" % [special, knows, side, _started])
+			_check(knows or _started.size() == 1, "before that, the button still gives a normal (side %d), got %s" % [side, _started])
+			arena = _arena(side, 18.0)
+			arena.hero.skills = Skills.new()
+			if knows:
+				arena.hero.skills.learn(special)
+			_play(arena, "5a 5*8 5a 5*8 " + INPUTS[special] + " 5*6", side)
+			var finisher := HeroMoves.named(special).finisher
+			_check((finisher in _started) == knows, "%s comes with its special (%s, side %d), got %s" % [finisher, knows, side, _started])
+
+
+## Holding the axe or the sword is enough for their own finishers.
+func _a_weapon_brings_its_own_finishers(side: int) -> void:
+	for special: String in ["uppercut", "spin_sweep"]:
+		var arena := _arena(side, 18.0)
+		arena.hero.skills = Skills.new()
+		arena.hero.has_axe = true
+		_play(arena, "5a 5*9 5a 5*9 " + INPUTS[special] + " 5*6", side)
+		_check(HeroMoves.named(special).axe_finisher in _started, "the axe brings %s (side %d), got %s" % [HeroMoves.named(special).axe_finisher, side, _started])
+	var sword := _sparda_arena(side, 26.0)
+	sword.hero.skills = Skills.new()
+	_play(sword, "5a 5*20 5a 5*18 " + INPUTS["uppercut"] + " 5*40", side)
+	_check("greatsword_slam" in _started, "the sword brings its finishers (side %d), got %s" % [side, _started])
+
+
+func _each_wave_teaches_a_combo() -> void:
+	var run := _first_level()
+	var learned: Array[String] = []
+	var found: Array[String] = []
+	run.lesson_learned.connect(learned.append)
+	run.weapon_found.connect(found.append)
+	_check(run.arena.hero.skills.specials.is_empty(), "he starts with the basics")
+	for wave in run.level.waves.size():
+		run.arena.hero.position.x = run.waves[wave].center
+		run.step(InputFrame.new())
+		_beat_everyone(run)
+		_check(learned.size() == wave + 1 and learned[-1] == run.level.lessons[wave + 1], "wave %d teaches one special, got %s" % [wave + 1, learned])
+	_check(run.arena.hero.skills.specials.size() == 4, "he knows all four when he meets the Chief")
+	run.arena.hero.has_axe = true
+	for i in 3:
+		run.step(InputFrame.new())
+	run.arena.hero.has_axe = false
+	run.arena.hero.gun = Gun.handgun()
+	run.step(InputFrame.new())
+	_check(found == [Skills.AXE, Skills.GUN], "each kind of weapon is announced once, got %s" % [found])
+	run.arena.queue_free()
+
+
+func _the_first_level_can_be_won() -> void:
+	var run := _first_level()
+	for i in 60 * 60 * 10:
+		if run.state == StreetRun.State.WON:
+			break
+		run.arena.hero.health = Hero.MAX_HEALTH
+		run.step(_simple_player(run.arena, i))
+	_check(run.state == StreetRun.State.WON, "a simple player gets through level 1, got to wave %d" % (run.wave_index + 1))
+	_check(run.arena.hero.is_at_rest(), "he can move again at the end")
+	run.arena.queue_free()
+
+
+## At the end of the street, just before the scene.
+func _before_the_chief() -> StreetRun:
+	var run := _first_level()
+	run.skip_to_chief()
+	for i in 300:
+		if run.entrance:
+			break
+		run.step(InputFrame.create(Vector2i(1, 0)))
+	_check(run.state == StreetRun.State.ENTRANCE and run.chief == null, "the scene plays before the Chief can be fought")
+	return run
+
+
+func _the_chief_makes_an_entrance() -> void:
+	# Once untouched, and once with every button mashed.
+	for mashes: bool in [false, true]:
+		var run := _before_the_chief()
+		var beats: Array[String] = []
+		run.entrance.beat_started.connect(beats.append)
+		var ticks := 0
+		var is_calm := true
+		while run.state == StreetRun.State.ENTRANCE and ticks < 3000:
+			ticks += 1
+			var pressed: Array[String] = []
+			if mashes and ticks % 3 == 0:
+				pressed.assign(InputFrame.BUTTONS)
+			run.step(InputFrame.create(Vector2i(ticks % 3 - 1, 0) if mashes else Vector2i.ZERO, pressed))
+			is_calm = is_calm and run.arena.hero.health == Hero.MAX_HEALTH and run.arena.zombies.size() <= 1
+		_check(is_calm, "nobody gets hurt in the scene")
+		_check(beats.size() == ChiefEntrance.BEATS.size(), "mashing doesn't skip the scene (mashing %s), got %s" % [mashes, beats])
+		_check(mashes or absi(ticks - ChiefEntrance.total_ticks()) <= 2, "it takes as long as planned, %d" % ticks)
+		_check(run.state == StreetRun.State.FIGHTING and run.chief != null, "then the fight starts (mashing %s)" % mashes)
+		var gap := run.arena.hero.position.x - run.chief.position.x
+		_check(gap > 100.0 and run.chief.facing == 1 and run.arena.hero.facing == -1, "they face each other from a distance, %.0f" % gap)
+		_check(run.arena.hero.is_at_rest() or mashes, "he can move right away")
+		run.arena.queue_free()
+
+
+func _the_entrance_can_be_skipped() -> void:
+	var run := _before_the_chief()
+	var none: Array[String] = []
+	var jump: Array[String] = ["jump"]
+	for i in SkipHold.HOLD_TICKS * 2:
+		run.step(InputFrame.create(Vector2i.ZERO, none, jump))
+	_check(run.state == StreetRun.State.ENTRANCE, "a button held since before the scene doesn't skip it")
+	run.step(InputFrame.new())
+	for i in SkipHold.HOLD_TICKS + 1:
+		run.step(InputFrame.create(Vector2i.ZERO, none, jump))
+	_check(run.state == StreetRun.State.FIGHTING and run.chief != null, "holding jump skips it")
+	run.arena.queue_free()
+
+
+func _the_next_try_has_no_scene() -> void:
+	var lost := _first_level()
+	lost.wave_index = lost.level.retry_wave - 1
+	for special in ["shove", "spin_sweep", "flying_kick"]:
+		lost.arena.hero.skills.learn(special)
+	lost._put_hero(lost.level.last_block() + 1.0)
+	lost.step(InputFrame.new())
+	lost.skip_to_chief()
+	lost.has_met_chief = true
+	lost._meet_chief()
+	lost.arena.hero.lose_health(1000)
+	lost.step(InputFrame.new())
+	_check(lost.can_retry(), "after the Chief he can try again")
+	var again := _first_level()
+	again.retry(lost)
+	_check(again.wave_index == 3, "another try starts at wave 4, got %d" % (again.wave_index + 1))
+	_check(again.arena.hero.skills.specials.size() == 3, "he still knows what waves 1 to 3 taught him, got %s" % [again.arena.hero.skills.specials])
+	again.skip_to_chief()
+	for i in 300:
+		if again.chief:
+			break
+		again.step(InputFrame.create(Vector2i(1, 0)))
+	_check(again.chief != null and again.entrance == null, "the Chief walks in without the scene")
+	again.arena.queue_free()
+	lost.arena.queue_free()
+
+
+func _the_intro_plays_and_can_be_skipped() -> void:
+	for skips: bool in [false, true]:
+		var intro := Intro.new()
+		var ends := [0]
+		intro.finished.connect(func() -> void: ends[0] += 1)
+		intro._ready()
+		var ticks := 0
+		var none: Array[String] = []
+		var jump: Array[String] = ["jump"]
+		while ends[0] == 0 and ticks < 5000:
+			ticks += 1
+			intro.step(InputFrame.create(Vector2i.ZERO, none, jump if skips and ticks > 5 else none))
+		intro.step(InputFrame.new())
+		_check(ends[0] == 1, "the intro ends once")
+		_check(ticks <= 5 + SkipHold.HOLD_TICKS if skips else ticks == Intro.total_ticks(), "at the right time (skipped %s), %d" % [skips, ticks])
+		intro.free()
+
+
+func _the_pause_stops_everything() -> void:
+	var street: Node2D = load("res://scenes/street.tscn").instantiate()
+	street._ready()
+	street._knows_basics = true
+	street._start_run()
+	street._physics_process(0.0)
+	_check(street.run.ticks == 1, "the level starts without the move list")
+	street.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	_check(street._pause.visible, "leaving the window pauses")
+	for i in 30:
+		street._physics_process(0.0)
+	_check(street.run.ticks == 1, "the fight waits while it is paused")
+	street._pause.visible = false
+	street._physics_process(0.0)
+	_check(street.run.ticks == 2, "and goes on afterward")
+	street._ended_for = 1
+	street._open_pause()
+	_check(not street._pause.visible, "the end screen can't be paused")
+	street.run.arena.free()
+	street.free()
+
+
+func _lessons_wait_for_a_quiet_moment() -> void:
+	var street: Node2D = load("res://scenes/street.tscn").instantiate()
+	street._ready()
+	street._physics_process(0.0)
+	_check(street._lesson.visible and street._lesson._what == LessonScreen.BASICS, "the level opens with what he already knows")
+	street._lesson.visible = false
+	street._physics_process(0.0)
+	var zombie: Zombie = street.run.arena.add_zombie(300.0)
+	street.run.arena.hero.has_axe = true
+	street._physics_process(0.0)
+	street._physics_process(0.0)
+	_check(not street._lesson.visible and street._lessons == [Skills.AXE], "a weapon's card waits while zombies are around")
+	street.run.arena.zombies.erase(zombie)
+	zombie.free()
+	street._physics_process(0.0)
+	_check(street._lesson.visible and street._lesson._what == Skills.AXE, "and comes once it is quiet")
+	street.run.arena.free()
+	street.free()
+
+
+func _choices_go_around() -> void:
+	var list := ChoiceList.new(["a", "b", "c"], Vector2(640, 300))
+	list.move(-1)
+	_check(list.chosen == 2, "up from the first choice goes to the last")
+	list.move(1)
+	_check(list.chosen == 0, "and down from the last to the first")
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = Vector2(640, 300 + ChoiceList.ROW) / 4.0
+	_check(list.mouse(click) == 1, "a click picks the choice under the mouse")
